@@ -23,6 +23,19 @@ Set `RELOAD=1` to run with autoreload during development.
 The first start seeds one admin from `ADMIN_USERNAME` / `ADMIN_PASSWORD` with
 `must_change_password = true`, plus two default rooms (Team Lounge, Shared Files).
 
+## The web UI
+
+The API serves its own front end, so there is one host and no CORS:
+
+- <http://127.0.0.1:8000/> redirects to <http://127.0.0.1:8000/app/>
+- `/app/` is the login page; after signing in it walks the member through the
+  password change and profile form, then shows the team leader the roster and the
+  add-member form.
+
+It is three static files (`app/static/index.html`, `app.css`, `app.js`) mounted
+with `StaticFiles`. No framework, no build step, no separate deployment. The token
+lives in `localStorage`; every call goes to the same API the docs describe.
+
 ## Environment variables
 
 | Variable | Default | What it does |
@@ -74,6 +87,7 @@ app/
   realtime.py     websocket fan-out per room
   security.py     argon2 hashing, password generation, JWT
   db.py           connection pool and transaction boundary
+  static/         the web UI served at /app (index.html, app.css, app.js)
   migrate.py      migration runner
   bootstrap.py    first-run seeding (admin, default rooms)
   seed_demo.py    demo members, posts, tasks, meetings and chat
