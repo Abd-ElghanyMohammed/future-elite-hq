@@ -62,7 +62,7 @@ class Member:
     username: str
     email: str | None
     role: str | None
-    department: str | None
+    department: str
     avatar: Avatar
     desk_slot: int | None
     joined_at: dt.datetime
@@ -96,7 +96,7 @@ class MemberView:
     display_name: str
     username: str
     role: str | None
-    department: str | None
+    department: str
     avatar: Avatar
     desk_slot: int | None
     joined_at: dt.datetime
@@ -125,7 +125,7 @@ class MeView:
     username: str
     email: str | None
     role: str | None
-    department: str | None
+    department: str
     avatar: Avatar
     desk_slot: int | None
     joined_at: dt.datetime
@@ -322,7 +322,7 @@ class Message:
 class ActivityEntry:
     member: MemberSummary
     role: str | None
-    department: str | None
+    department: str
     last_seen_at: dt.datetime | None
     is_online: bool
     days_inactive: float | None
