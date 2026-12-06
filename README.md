@@ -58,7 +58,7 @@ on every run, so it must not be a database you care about.
 
 `migrations/` holds ordered plain-SQL files. `python -m app.migrate` applies any
 file not yet recorded in `schema_migrations`, each in its own transaction, and is
-safe to run on every boot. To change the schema, add `migrations/002_what_changed.sql`;
+safe to run on every boot. To change the schema, add `migrations/003_what_changed.sql`;
 never edit a file that has already been applied.
 
 ## Layout
@@ -102,6 +102,12 @@ Two first-login gates, in this order:
 
 The login response carries both flags and, when relevant, `away_notice`.
 
+Every member is in the same department, `Cybersecurity`. It is not a choice: no
+request model accepts a department, no screen edits it, and `GET /api/meta`
+publishes the single value for the front end to display read-only. It is defined
+once in `app/constants.py` (`DEPARTMENT`) and written on insert; `section` is the
+editable field next to it.
+
 Passwords are argon2id. Generated passwords look like `maple-otter-canyon73`.
 No endpoint ever returns an existing password; create and reset return the new
 one exactly once.
@@ -111,7 +117,7 @@ one exactly once.
 | Method | Path | Who |
 | --- | --- | --- |
 | GET | `/health` | public |
-| GET | `/api/meta` | public (emojis, departments, upload limits) |
+| GET | `/api/meta` | public (emojis, the team department, upload limits) |
 | POST | `/api/auth/login` | public |
 | GET | `/api/members` | member: public shape; admin: admin shape |
 | GET | `/api/admin/members` | admin |
@@ -123,7 +129,7 @@ one exactly once.
 | GET | `/api/me` | self |
 | PATCH | `/api/me` | self (username, avatar) |
 | PATCH | `/api/me/password` | self (current password required) |
-| PATCH | `/api/me/profile` | self (student code, phone, department, section) |
+| PATCH | `/api/me/profile` | self (student code, phone, section) |
 | GET | `/api/posts?limit=30&before=` | any member |
 | POST | `/api/posts` | any member |
 | DELETE | `/api/posts/{id}` | author or admin |
