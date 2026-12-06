@@ -89,7 +89,6 @@ def test_first_login_gates_until_password_and_profile_are_done(client):
         json={
             "student_code": "SC-2026-0001",
             "phone": "0101 234 5678",
-            "department": "Computer Science",
             "section": "Section 3",
         },
         headers=headers,
@@ -97,6 +96,7 @@ def test_first_login_gates_until_password_and_profile_are_done(client):
     assert completed.status_code == 200
     assert completed.json()["profile_completed"] is True
     assert completed.json()["phone"] == "01012345678"
+    assert completed.json()["department"] == "Cybersecurity"
 
     assert client.get("/api/posts", headers=headers).status_code == 200
 
