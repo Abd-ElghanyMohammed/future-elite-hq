@@ -1,0 +1,629 @@
+"""Request and response models for the HTTP API.
+
+One module so the front end can be generated from (or read against) a single
+source of truth: every route declares one of these as its body and response model.
+Request models reject unknown fields so a contract mismatch fails loudly.
+
+Timestamps are ISO 8601. A timestamp without an offset is read as UTC.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import re
+import uuid
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from .constants import DEPARTMENTS, MAX_MESSAGE_LENGTH, MAX_POST_LENGTH
+from .models import MeetingKind, MeetingStatus, MessageKind, RoomKind, TaskStatus
+
+Emoji = Literal["🔥", "👏", "😂", "🎯", "👍"]
+
+USERNAME_PATTERN = re.compile(r"^[a-z0-9][a-z0-9._-]{2,31}$")
+EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+STUDENT_CODE_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9/-]{2,29}$")
+_PHONE_SEPARATORS = re.compile(r"[\s().-]+")
+
+
+def normalise_phone(value: str) -> str:
+    cleaned = _PHONE_SEPARATORS.sub("", value.strip())
+    if cleaned.startswith("00"):
+        cleaned = "+" + cleaned[2:]
+    digits = cleaned[1:] if cleaned.startswith("+") else cleaned
+    if not digits.isdigit() or not 8 <= len(digits) <= 15:
+        raise ValueError("phone must be 8-15 digits, optionally starting with +")
+    return f"+{digits}" if cleaned.startswith("+") else digits
+
+
+def check_department(value: str | None) -> str | None:
+    if value is None:
+        return None
+    value = value.strip()
+    if value == "":
+        return None
+    if value not in DEPARTMENTS:
+        raise ValueError(f"department must be one of: {', '.join(DEPARTMENTS)}")
+    return value
+
+
+Avatar = dict[str, str | int | float | bool | None]
+
+
+def _as_utc(value: dt.datetime | None) -> dt.datetime | None:
+    if value is not None and value.tzinfo is None:
+        return value.replace(tzinfo=dt.timezone.utc)
+    return value
+
+
+class InModel(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class OutModel(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+
+# --------------------------------------------------------------------------- auth
+
+
+class LoginIn(InModel):
+    username: str = Field(min_length=1, max_length=64)
+    password: str = Field(min_length=1, max_length=200)
+
+    @field_validator("username")
+    @classmethod
+    def _normalise_username(cls, value: str) -> str:
+        return value.strip().lower()
+
+
+class MemberSummaryOut(OutModel):
+    id: uuid.UUID
+    display_name: str
+    username: str
+    avatar: Avatar = Field(default_factory=dict)
+
+
+class MemberPublicOut(OutModel):
+    """Roster shape. Cannot carry student_code, phone, email or credential state."""
+
+    id: uuid.UUID
+    display_name: str
+    username: str
+    role: str | None = None
+    department: str | None = None
+    avatar: Avatar = Field(default_factory=dict)
+    desk_slot: int | None = None
+    joined_at: dt.datetime
+    is_admin: bool
+    section: str | None = None
+
+
+class MemberAdminOut(MemberPublicOut):
+    """Admin shape: adds contact details, profile data and activity."""
+
+    email: str | None = None
+    must_change_password: bool | None = None
+    profile_completed: bool | None = None
+    student_code: str | None = None
+    phone: str | None = None
+    last_seen_at: dt.datetime | None = None
+
+
+class MeOut(MemberAdminOut):
+    """The signed-in member's own record."""
+
+    must_change_password: bool
+    profile_completed: bool
+
+
+class MemberListOut(OutModel):
+    members: list[MemberPublicOut]
+
+
+class AdminMemberListOut(OutModel):
+    members: list[MemberAdminOut]
+
+
+class LoginOut(OutModel):
+    token: str
+    member: MeOut
+    must_change_password: bool
+    profile_completed: bool
+    away_notice: AwayNoticeOut | None = None
+
+
+class MemberCreateIn(InModel):
+    display_name: str = Field(min_length=1, max_length=80)
+    username: str = Field(min_length=3, max_length=32)
+    email: str | None = Field(default=None, max_length=254)
+    role: str | None = Field(default=None, max_length=80)
+    department: str | None = Field(default=None, max_length=80)
+    desk_slot: int | None = Field(default=None, ge=1, le=999)
+    section: str | None = Field(default=None, min_length=1, max_length=20)
+    avatar: Avatar | None = None
+    is_admin: bool = False
+
+    @field_validator("username")
+    @classmethod
+    def _valid_username(cls, value: str) -> str:
+        value = value.strip().lower()
+        if not USERNAME_PATTERN.match(value):
+            raise ValueError(
+                "username must be 3-32 characters of lowercase letters, digits, '.', '_' or '-'"
+            )
+        return value
+
+    @field_validator("display_name")
+    @classmethod
+    def _strip_display_name(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("display_name cannot be blank")
+        return value
+
+    @field_validator("email")
+    @classmethod
+    def _valid_email(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip().lower()
+        if value == "":
+            return None
+        if not EMAIL_PATTERN.match(value):
+            raise ValueError("email is not a valid address")
+        return value
+
+    @field_validator("department")
+    @classmethod
+    def _valid_department(cls, value: str | None) -> str | None:
+        return check_department(value)
+
+    @field_validator("section")
+    @classmethod
+    def _valid_section(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        if not value:
+            raise ValueError("section cannot be blank")
+        return value
+
+
+class MemberCreatedOut(OutModel):
+    member: MemberAdminOut
+    password: str = Field(description="Generated password. Shown once, never retrievable again.")
+
+
+class MemberUpdateIn(InModel):
+    username: str | None = Field(default=None, min_length=3, max_length=32)
+    email: str | None = Field(default=None, max_length=254)
+    role: str | None = Field(default=None, max_length=80)
+    department: str | None = Field(default=None, max_length=80)
+    desk_slot: int | None = Field(default=None, ge=1, le=999)
+    student_code: str | None = Field(default=None, min_length=3, max_length=30)
+    phone: str | None = Field(default=None, min_length=6, max_length=30)
+    section: str | None = Field(default=None, min_length=1, max_length=20)
+
+    @field_validator("student_code")
+    @classmethod
+    def _valid_student_code(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        if not STUDENT_CODE_PATTERN.match(value):
+            raise ValueError("student_code must be 3-30 letters, digits, '/' or '-'")
+        return value
+
+    @field_validator("phone")
+    @classmethod
+    def _valid_phone(cls, value: str | None) -> str | None:
+        return normalise_phone(value) if value is not None else None
+
+    @field_validator("section")
+    @classmethod
+    def _valid_section(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        if not value:
+            raise ValueError("section cannot be blank")
+        return value
+
+    @field_validator("username")
+    @classmethod
+    def _valid_username(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip().lower()
+        if not USERNAME_PATTERN.match(value):
+            raise ValueError(
+                "username must be 3-32 characters of lowercase letters, digits, '.', '_' or '-'"
+            )
+        return value
+
+    @field_validator("email")
+    @classmethod
+    def _valid_email(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip().lower()
+        if value == "":
+            return None
+        if not EMAIL_PATTERN.match(value):
+            raise ValueError("email is not a valid address")
+        return value
+
+    @field_validator("department")
+    @classmethod
+    def _valid_department(cls, value: str | None) -> str | None:
+        return check_department(value)
+
+
+class PasswordResetOut(OutModel):
+    member: MemberAdminOut
+    password: str = Field(description="New password. Shown once, never retrievable again.")
+
+
+class ProfileUpdateIn(InModel):
+    """The first-login profile form. Completing it flips profile_completed."""
+
+    student_code: str = Field(min_length=3, max_length=30)
+    phone: str = Field(min_length=6, max_length=30)
+    department: str = Field(min_length=1, max_length=80)
+    section: str = Field(min_length=1, max_length=20)
+    display_name: str | None = Field(default=None, min_length=1, max_length=80)
+
+    @field_validator("student_code")
+    @classmethod
+    def _valid_student_code(cls, value: str) -> str:
+        value = value.strip()
+        if not STUDENT_CODE_PATTERN.match(value):
+            raise ValueError("student_code must be 3-30 letters, digits, '/' or '-'")
+        return value
+
+    @field_validator("phone")
+    @classmethod
+    def _valid_phone(cls, value: str) -> str:
+        return normalise_phone(value)
+
+    @field_validator("department")
+    @classmethod
+    def _required_department(cls, value: str) -> str:
+        checked = check_department(value)
+        if checked is None:
+            raise ValueError("department is required")
+        return checked
+
+    @field_validator("section")
+    @classmethod
+    def _valid_section(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("section is required")
+        return value
+
+    @field_validator("display_name")
+    @classmethod
+    def _strip_name(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        if not value:
+            raise ValueError("display_name cannot be blank")
+        return value
+
+
+class MeUpdateIn(InModel):
+    username: str | None = Field(default=None, min_length=3, max_length=32)
+    avatar: Avatar | None = None
+
+    @field_validator("username")
+    @classmethod
+    def _valid_username(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip().lower()
+        if not USERNAME_PATTERN.match(value):
+            raise ValueError(
+                "username must be 3-32 characters of lowercase letters, digits, '.', '_' or '-'"
+            )
+        return value
+
+
+class PasswordChangeIn(InModel):
+    current_password: str = Field(min_length=1, max_length=200)
+    new_password: str = Field(min_length=10, max_length=200)
+
+
+# --------------------------------------------------------------------------- posts
+
+
+class PostCreateIn(InModel):
+    text: str = Field(min_length=1, max_length=MAX_POST_LENGTH)
+
+    @field_validator("text")
+    @classmethod
+    def _not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("text cannot be blank")
+        return value
+
+
+class ReactionOut(OutModel):
+    emoji: str
+    count: int
+    member_ids: list[uuid.UUID]
+    by_me: bool
+
+
+class PostOut(OutModel):
+    id: uuid.UUID
+    text: str
+    created_at: dt.datetime
+    updated_at: dt.datetime
+    author: MemberSummaryOut
+    reactions: list[ReactionOut]
+    reaction_total: int
+
+
+class PostListOut(OutModel):
+    posts: list[PostOut]
+    next_cursor: str | None = Field(
+        default=None, description="created_at of the oldest post in this page; pass as ?before="
+    )
+
+
+class AwayNoticeOut(OutModel):
+    days_away: float = Field(description="Days since the member last used the app")
+    threshold_days: int = Field(description="INACTIVITY_NOTICE_DAYS at the time of the response")
+
+
+class BoardSummaryOut(OutModel):
+    unseen_posts: int
+    total_posts: int
+    last_seen_at: dt.datetime | None
+    latest_post_at: dt.datetime | None
+    away_notice: AwayNoticeOut | None = None
+
+
+class BoardSeenIn(InModel):
+    post_id: uuid.UUID | None = Field(
+        default=None, description="Mark one post seen. Omit to mark every current post seen."
+    )
+
+
+class BoardSeenOut(OutModel):
+    marked: int
+    unseen_posts: int
+    last_seen_at: dt.datetime | None
+
+
+# --------------------------------------------------------------------------- tasks
+
+
+class TaskCreateIn(InModel):
+    title: str = Field(min_length=1, max_length=200)
+    description: str | None = Field(default=None, max_length=5000)
+    assignee_id: uuid.UUID
+    due_at: dt.datetime | None = None
+
+    @field_validator("title")
+    @classmethod
+    def _strip_title(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("title cannot be blank")
+        return value
+
+    @field_validator("due_at")
+    @classmethod
+    def _tz(cls, value: dt.datetime | None) -> dt.datetime | None:
+        return _as_utc(value)
+
+
+class TaskUpdateIn(InModel):
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    description: str | None = Field(default=None, max_length=5000)
+    assignee_id: uuid.UUID | None = None
+    due_at: dt.datetime | None = None
+    status: TaskStatus | None = None
+
+    @field_validator("due_at")
+    @classmethod
+    def _tz(cls, value: dt.datetime | None) -> dt.datetime | None:
+        return _as_utc(value)
+
+
+class TaskOut(OutModel):
+    id: uuid.UUID
+    title: str
+    description: str | None
+    assignee: MemberSummaryOut
+    assignee_id: uuid.UUID
+    created_by: uuid.UUID
+    due_at: dt.datetime | None
+    status: TaskStatus
+    created_at: dt.datetime
+    updated_at: dt.datetime
+    submission_count: int
+    is_overdue: bool
+
+
+class TaskListOut(OutModel):
+    tasks: list[TaskOut]
+
+
+class SubmissionOut(OutModel):
+    id: uuid.UUID
+    task_id: uuid.UUID
+    member_id: uuid.UUID
+    text: str | None
+    file_path: str | None
+    file_url: str | None
+    file_name: str | None
+    file_size: int | None
+    mime_type: str | None
+    created_at: dt.datetime
+
+
+class SubmissionListOut(OutModel):
+    task: TaskOut
+    submissions: list[SubmissionOut]
+
+
+# ------------------------------------------------------------------------ meetings
+
+
+class MeetingCreateIn(InModel):
+    kind: MeetingKind
+    with_member_id: uuid.UUID | None = None
+    scheduled_at: dt.datetime
+    task_id: uuid.UUID | None = None
+    notes: str | None = Field(default=None, max_length=2000)
+
+    @field_validator("scheduled_at")
+    @classmethod
+    def _tz(cls, value: dt.datetime) -> dt.datetime:
+        return value if value.tzinfo else value.replace(tzinfo=dt.timezone.utc)
+
+
+class MeetingOut(OutModel):
+    id: uuid.UUID
+    kind: MeetingKind
+    with_member: MemberSummaryOut | None
+    created_by: uuid.UUID
+    task_id: uuid.UUID | None
+    task_title: str | None
+    scheduled_at: dt.datetime
+    status: MeetingStatus
+    notes: str | None
+    created_at: dt.datetime
+
+
+class MeetingListOut(OutModel):
+    meetings: list[MeetingOut]
+
+
+# --------------------------------------------------------------------------- rooms
+
+
+class RoomOut(OutModel):
+    id: uuid.UUID
+    name: str
+    kind: RoomKind
+    last_message_at: dt.datetime | None
+    last_message_preview: str | None
+    last_message_kind: MessageKind | None
+    last_read_seq: int
+    unread_count: int
+
+
+class RoomListOut(OutModel):
+    rooms: list[RoomOut]
+
+
+class RoomCreateIn(InModel):
+    name: str = Field(min_length=1, max_length=80)
+    kind: RoomKind = RoomKind.CHAT
+
+    @field_validator("name")
+    @classmethod
+    def _strip_name(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("name cannot be blank")
+        return value
+
+
+class MessageCreateIn(InModel):
+    body: str = Field(min_length=1, max_length=MAX_MESSAGE_LENGTH)
+    client_message_id: uuid.UUID | None = Field(
+        default=None,
+        description="Optional client id; resending the same id returns the original message.",
+    )
+
+    @field_validator("body")
+    @classmethod
+    def _not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("body cannot be blank")
+        return value
+
+
+class MessageOut(OutModel):
+    id: uuid.UUID
+    room_id: uuid.UUID
+    seq: int = Field(
+        description="Monotonic sequence. Order and de-duplicate by seq, never by timestamp."
+    )
+    author: MemberSummaryOut
+    body: str | None
+    kind: MessageKind
+    file_path: str | None
+    file_url: str | None
+    file_size: int | None
+    mime_type: str | None
+    duration_ms: int | None
+    created_at: dt.datetime
+    edited_at: dt.datetime | None
+    deleted_at: dt.datetime | None
+
+
+class MessageListOut(OutModel):
+    messages: list[MessageOut]
+    next_cursor: int | None = Field(
+        default=None, description="seq of the oldest message in this page; pass as ?before="
+    )
+
+
+class ReadIn(InModel):
+    seq: int = Field(ge=0)
+
+
+class ReadOut(OutModel):
+    room_id: uuid.UUID
+    last_read_seq: int
+
+
+# ---------------------------------------------------------------------------- misc
+
+
+class HealthOut(OutModel):
+    status: str
+    database: str
+    version: str
+
+
+class ActivityEntryOut(OutModel):
+    member: MemberSummaryOut
+    role: str | None = None
+    department: str | None = None
+    last_seen_at: dt.datetime | None = None
+    is_online: bool
+    days_inactive: float | None = None
+
+
+class ActivityListOut(OutModel):
+    members: list[ActivityEntryOut]
+    online_count: int
+    inactive_count: int
+    inactive_days: int
+
+
+class MetaOut(OutModel):
+    emojis: list[str]
+    max_post_length: int
+    max_submission_mb: int
+    max_voice_mb: int
+    submission_types: list[str]
+    voice_types: list[str]
+    task_statuses: list[str]
+    meeting_kinds: list[str]
+    room_kinds: list[str]
+
+
+class ErrorOut(OutModel):
+    detail: str
+    code: str

@@ -1,0 +1,112 @@
+from __future__ import annotations
+
+import os
+import secrets
+from dataclasses import dataclass, field
+from functools import lru_cache
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+
+def load_dotenv(path: Path) -> None:
+    """Minimal .env loader: KEY=VALUE lines, # comments, no interpolation."""
+    if not path.is_file():
+        return
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        value = value.strip().strip('"').strip("'")
+        os.environ.setdefault(key, value)
+
+
+def _bool(name: str, default: bool) -> bool:
+    raw = os.environ.get(name)
+    if raw is None or raw.strip() == "":
+        return default
+    return raw.strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _int(name: str, default: int) -> int:
+    raw = os.environ.get(name)
+    if raw is None or raw.strip() == "":
+        return default
+    try:
+        return int(raw)
+    except ValueError as exc:
+        raise RuntimeError(f"{name} must be an integer, got {raw!r}") from exc
+
+
+@dataclass(frozen=True)
+class Settings:
+    database_url: str
+    secret_key: str
+    token_ttl_minutes: int
+    upload_dir: Path
+    storage_backend: str
+    max_submission_bytes: int
+    max_voice_bytes: int
+    admin_username: str | None
+    admin_password: str | None
+    admin_display_name: str
+    cors_origins: tuple[str, ...]
+    sweep_interval_seconds: int
+    activity_write_interval_seconds: int
+    online_window_seconds: int
+    inactivity_notice_days: int
+    secret_key_is_ephemeral: bool = field(default=False)
+
+
+def _default_database_url() -> str:
+    user = os.environ.get("PGUSER") or os.environ.get("USER") or "postgres"
+    host = os.environ.get("PGHOST") or "127.0.0.1"
+    port = os.environ.get("PGPORT") or "5432"
+    db = os.environ.get("PGDATABASE") or "future_elite_hq"
+    return f"postgresql://{user}@{host}:{port}/{db}"
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    load_dotenv(BASE_DIR / ".env")
+
+    secret_key = os.environ.get("SECRET_KEY", "").strip()
+    ephemeral = False
+    if not secret_key or secret_key == "change-me-in-production":
+        # Development convenience only: tokens stop working after a restart.
+        secret_key = secrets.token_urlsafe(48)
+        ephemeral = True
+
+    origins = tuple(
+        origin.strip()
+        for origin in os.environ.get(
+            "CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"
+        ).split(",")
+        if origin.strip()
+    )
+
+    upload_dir = Path(os.environ.get("UPLOAD_DIR", str(BASE_DIR / "uploads"))).expanduser()
+    if not upload_dir.is_absolute():
+        upload_dir = (BASE_DIR / upload_dir).resolve()
+
+    return Settings(
+        database_url=os.environ.get("DATABASE_URL", "").strip() or _default_database_url(),
+        secret_key=secret_key,
+        token_ttl_minutes=_int("TOKEN_TTL_MINUTES", 7 * 24 * 60),
+        upload_dir=upload_dir,
+        storage_backend=os.environ.get("STORAGE_BACKEND", "local").strip().lower(),
+        max_submission_bytes=_int("MAX_SUBMISSION_MB", 10) * 1024 * 1024,
+        max_voice_bytes=_int("MAX_VOICE_MB", 10) * 1024 * 1024,
+        admin_username=(os.environ.get("ADMIN_USERNAME", "").strip().lower() or None),
+        admin_password=(os.environ.get("ADMIN_PASSWORD", "").strip() or None),
+        admin_display_name=os.environ.get("ADMIN_DISPLAY_NAME", "Team Leader").strip()
+        or "Team Leader",
+        cors_origins=origins,
+        sweep_interval_seconds=_int("SWEEP_INTERVAL_SECONDS", 60),
+        activity_write_interval_seconds=_int("ACTIVITY_WRITE_INTERVAL_SECONDS", 60),
+        online_window_seconds=_int("ONLINE_WINDOW_SECONDS", 300),
+        inactivity_notice_days=_int("INACTIVITY_NOTICE_DAYS", 7),
+        secret_key_is_ephemeral=ephemeral,
+    )
