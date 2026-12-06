@@ -1,0 +1,121 @@
+from __future__ import annotations
+
+from .conftest import ADMIN_PASSWORD, ADMIN_USERNAME
+from .helpers import DEFAULT_MEMBER_PASSWORD, activate, auth, create_member, login
+
+
+def test_health_needs_no_token(client):
+    response = client.get("/health")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "ok"
+    assert body["database"] == "ok"
+
+
+def test_login_returns_token_and_flags(client):
+    response = client.post(
+        "/api/auth/login", json={"username": ADMIN_USERNAME, "password": ADMIN_PASSWORD}
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["token"]
+    assert body["member"]["username"] == ADMIN_USERNAME
+    assert body["member"]["is_admin"] is True
+    assert body["must_change_password"] is False
+    assert body["profile_completed"] is True
+    assert "password_hash" not in body["member"]
+    assert "password" not in body["member"]
+
+
+def test_login_is_case_insensitive_on_username(client):
+    response = client.post(
+        "/api/auth/login", json={"username": ADMIN_USERNAME.upper(), "password": ADMIN_PASSWORD}
+    )
+    assert response.status_code == 200
+
+
+def test_login_rejects_wrong_password(client):
+    response = client.post(
+        "/api/auth/login", json={"username": ADMIN_USERNAME, "password": "wrong-password"}
+    )
+    assert response.status_code == 401
+    assert response.json()["code"] == "unauthorized"
+
+
+def test_login_rejects_unknown_user(client):
+    response = client.post(
+        "/api/auth/login", json={"username": "nobody-here", "password": "whatever-123"}
+    )
+    assert response.status_code == 401
+
+
+def test_protected_route_needs_a_token(client):
+    assert client.get("/api/me").status_code == 401
+    assert client.get("/api/me", headers=auth("not-a-token")).status_code == 401
+
+
+def test_me_returns_private_profile_fields(client):
+    token = login(client, ADMIN_USERNAME, ADMIN_PASSWORD)
+    body = client.get("/api/me", headers=auth(token)).json()
+    assert body["student_code"] == "ADMIN-0001"
+    assert body["phone"] == "+201000000001"
+    assert body["profile_completed"] is True
+    assert "password_hash" not in body
+
+
+def test_first_login_gates_until_password_and_profile_are_done(client):
+    admin = auth(login(client, ADMIN_USERNAME, ADMIN_PASSWORD))
+    created = create_member(client, admin)
+    token = login(client, created["member"]["username"], created["password"])
+    headers = auth(token)
+
+    blocked = client.get("/api/posts", headers=headers)
+    assert blocked.status_code == 403
+    assert blocked.json()["code"] == "password_change_required"
+
+    changed = client.patch(
+        "/api/me/password",
+        json={"current_password": created["password"], "new_password": DEFAULT_MEMBER_PASSWORD},
+        headers=headers,
+    )
+    assert changed.status_code == 204
+
+    still_blocked = client.get("/api/posts", headers=headers)
+    assert still_blocked.status_code == 403
+    assert still_blocked.json()["code"] == "profile_incomplete"
+
+    completed = client.patch(
+        "/api/me/profile",
+        json={
+            "student_code": "SC-2026-0001",
+            "phone": "0101 234 5678",
+            "department": "Computer Science",
+            "section": "Section 3",
+        },
+        headers=headers,
+    )
+    assert completed.status_code == 200
+    assert completed.json()["profile_completed"] is True
+    assert completed.json()["phone"] == "01012345678"
+
+    assert client.get("/api/posts", headers=headers).status_code == 200
+
+
+def test_password_change_requires_the_current_password(client):
+    admin = auth(login(client, ADMIN_USERNAME, ADMIN_PASSWORD))
+    created = create_member(client, admin)
+    activate(client, created["member"]["username"], created["password"])
+
+    fresh = login(client, created["member"]["username"], DEFAULT_MEMBER_PASSWORD)
+    wrong = client.patch(
+        "/api/me/password",
+        json={"current_password": "not-the-password", "new_password": "another-password-1"},
+        headers=auth(fresh),
+    )
+    assert wrong.status_code == 403
+
+    old_login = client.post(
+        "/api/auth/login",
+        json={"username": created["member"]["username"], "password": created["password"]},
+    )
+    assert old_login.status_code == 401
