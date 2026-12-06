@@ -13,6 +13,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import __version__, bootstrap, db
 from .api import (
@@ -37,6 +38,19 @@ from .services.sweep import sweep_quietly
 log = logging.getLogger(__name__)
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
+FRONTEND_DIR = STATIC_DIR / "frontend"
+
+
+class SPAStaticFiles(StaticFiles):
+    """Static files that fall back to index.html so client-side routes work."""
+
+    async def get_response(self, path: str, scope):
+        try:
+            return await super().get_response(path, scope)
+        except StarletteHTTPException as exc:
+            if exc.status_code == 404:
+                return await super().get_response("index.html", scope)
+            raise
 
 
 async def _sweep_forever(interval_seconds: int) -> None:
@@ -133,7 +147,13 @@ def create_app() -> FastAPI:
             app.include_router(admin_router)
 
     # The web UI ships with the API: one host, one origin, no CORS, no build step.
-    app.mount("/app", StaticFiles(directory=STATIC_DIR, html=True), name="ui")
+    # A built single-page front end dropped at app/static/frontend/ takes over /app/
+    # and serves its index.html for unknown paths so client-side routes work.
+    # Until that folder exists, the scaffold in app/static/ is served unchanged.
+    if (FRONTEND_DIR / "index.html").is_file():
+        app.mount("/app", SPAStaticFiles(directory=FRONTEND_DIR, html=True), name="ui")
+    else:
+        app.mount("/app", StaticFiles(directory=STATIC_DIR, html=True), name="ui")
 
     @app.get("/", include_in_schema=False)
     def root() -> RedirectResponse:
