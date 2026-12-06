@@ -50,7 +50,6 @@ def update_profile(member: Member, payload: ProfileUpdateIn) -> MeView:
             display_name=payload.display_name,
             student_code=payload.student_code,
             phone=payload.phone,
-            department=payload.department,
             section=payload.section,
         )
     if updated is None:
@@ -80,7 +79,6 @@ def create_member(actor: Member, payload: MemberCreateIn) -> tuple[Member, str]:
             must_change_password=True,
             email=payload.email,
             role=payload.role,
-            department=payload.department,
             avatar=payload.avatar or {},
             desk_slot=desk_slot,
             is_admin=payload.is_admin,
