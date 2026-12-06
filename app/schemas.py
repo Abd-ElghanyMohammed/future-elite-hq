@@ -16,7 +16,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from .constants import DEPARTMENTS, MAX_MESSAGE_LENGTH, MAX_POST_LENGTH
+from .constants import MAX_MESSAGE_LENGTH, MAX_POST_LENGTH
 from .models import MeetingKind, MeetingStatus, MessageKind, RoomKind, TaskStatus
 
 Emoji = Literal["🔥", "👏", "😂", "🎯", "👍"]
@@ -35,17 +35,6 @@ def normalise_phone(value: str) -> str:
     if not digits.isdigit() or not 8 <= len(digits) <= 15:
         raise ValueError("phone must be 8-15 digits, optionally starting with +")
     return f"+{digits}" if cleaned.startswith("+") else digits
-
-
-def check_department(value: str | None) -> str | None:
-    if value is None:
-        return None
-    value = value.strip()
-    if value == "":
-        return None
-    if value not in DEPARTMENTS:
-        raise ValueError(f"department must be one of: {', '.join(DEPARTMENTS)}")
-    return value
 
 
 Avatar = dict[str, str | int | float | bool | None]
@@ -92,7 +81,7 @@ class MemberPublicOut(OutModel):
     display_name: str
     username: str
     role: str | None = None
-    department: str | None = None
+    department: str
     avatar: Avatar = Field(default_factory=dict)
     desk_slot: int | None = None
     joined_at: dt.datetime
@@ -139,7 +128,6 @@ class MemberCreateIn(InModel):
     username: str = Field(min_length=3, max_length=32)
     email: str | None = Field(default=None, max_length=254)
     role: str | None = Field(default=None, max_length=80)
-    department: str | None = Field(default=None, max_length=80)
     desk_slot: int | None = Field(default=None, ge=1, le=999)
     section: str | None = Field(default=None, min_length=1, max_length=20)
     avatar: Avatar | None = None
@@ -175,11 +163,6 @@ class MemberCreateIn(InModel):
             raise ValueError("email is not a valid address")
         return value
 
-    @field_validator("department")
-    @classmethod
-    def _valid_department(cls, value: str | None) -> str | None:
-        return check_department(value)
-
     @field_validator("section")
     @classmethod
     def _valid_section(cls, value: str | None) -> str | None:
@@ -200,7 +183,6 @@ class MemberUpdateIn(InModel):
     username: str | None = Field(default=None, min_length=3, max_length=32)
     email: str | None = Field(default=None, max_length=254)
     role: str | None = Field(default=None, max_length=80)
-    department: str | None = Field(default=None, max_length=80)
     desk_slot: int | None = Field(default=None, ge=1, le=999)
     student_code: str | None = Field(default=None, min_length=3, max_length=30)
     phone: str | None = Field(default=None, min_length=6, max_length=30)
@@ -255,11 +237,6 @@ class MemberUpdateIn(InModel):
             raise ValueError("email is not a valid address")
         return value
 
-    @field_validator("department")
-    @classmethod
-    def _valid_department(cls, value: str | None) -> str | None:
-        return check_department(value)
-
 
 class PasswordResetOut(OutModel):
     member: MemberAdminOut
@@ -271,7 +248,6 @@ class ProfileUpdateIn(InModel):
 
     student_code: str = Field(min_length=3, max_length=30)
     phone: str = Field(min_length=6, max_length=30)
-    department: str = Field(min_length=1, max_length=80)
     section: str = Field(min_length=1, max_length=20)
     display_name: str | None = Field(default=None, min_length=1, max_length=80)
 
@@ -287,14 +263,6 @@ class ProfileUpdateIn(InModel):
     @classmethod
     def _valid_phone(cls, value: str) -> str:
         return normalise_phone(value)
-
-    @field_validator("department")
-    @classmethod
-    def _required_department(cls, value: str) -> str:
-        checked = check_department(value)
-        if checked is None:
-            raise ValueError("department is required")
-        return checked
 
     @field_validator("section")
     @classmethod
@@ -599,7 +567,7 @@ class HealthOut(OutModel):
 class ActivityEntryOut(OutModel):
     member: MemberSummaryOut
     role: str | None = None
-    department: str | None = None
+    department: str
     last_seen_at: dt.datetime | None = None
     is_online: bool
     days_inactive: float | None = None
@@ -614,6 +582,7 @@ class ActivityListOut(OutModel):
 
 class MetaOut(OutModel):
     emojis: list[str]
+    department: str
     max_post_length: int
     max_submission_mb: int
     max_voice_mb: int
@@ -622,6 +591,7 @@ class MetaOut(OutModel):
     task_statuses: list[str]
     meeting_kinds: list[str]
     room_kinds: list[str]
+    message_kinds: list[str]
 
 
 class ErrorOut(OutModel):
