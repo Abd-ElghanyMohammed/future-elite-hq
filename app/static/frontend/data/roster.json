@@ -1,0 +1,282 @@
+{
+  "departments": [
+    "EXECUTIVE",
+    "ENGINEERING",
+    "SECURITY",
+    "PRODUCT & QA",
+    "MARKETS",
+    "OPS",
+    "ACADEMIC",
+    "ROBOTICS"
+  ],
+  "agents": [
+    {
+      "id": "alex",
+      "name": "Alex",
+      "role": "CEO",
+      "department": "EXECUTIVE",
+      "desk": "ceo",
+      "color": "#26314f",
+      "hair": "#111111",
+      "keywords": [
+        "ceo",
+        "alex",
+        "boss",
+        "chief",
+        "founder"
+      ],
+      "persona": "Alex is the CEO: decisive, friendly, sets direction, priorities and budget.",
+      "rank": 3,
+      "canCall": {
+        "ranks": [
+          3,
+          2,
+          1
+        ]
+      }
+    },
+    {
+      "id": "riley",
+      "name": "Riley",
+      "role": "CTO",
+      "department": "EXECUTIVE",
+      "desk": "cto1",
+      "color": "#2e6f9e",
+      "hair": "#5b3a1e",
+      "keywords": [
+        "cto",
+        "riley",
+        "technology",
+        "architecture"
+      ],
+      "persona": "Riley is the CTO: a warm, brisk technical leader who owns architecture and code quality.",
+      "rank": 2,
+      "canCall": {
+        "ranks": [
+          2,
+          1
+        ]
+      }
+    },
+    {
+      "id": "sam",
+      "name": "Sam",
+      "role": "Software Engineer",
+      "department": "ENGINEERING",
+      "desk": "eng1",
+      "color": "#3b6fd4",
+      "hair": "#2b2b2b",
+      "keywords": [
+        "software",
+        "engineer",
+        "developer",
+        "sam",
+        "backend",
+        "code"
+      ],
+      "persona": "Sam is a software engineer who builds product features and reviews code carefully.",
+      "rank": 1,
+      "canCall": {
+        "ranks": [
+          1
+        ],
+        "sameDepartment": true
+      }
+    },
+    {
+      "id": "casey",
+      "name": "Casey",
+      "role": "DevOps & Infrastructure",
+      "department": "ENGINEERING",
+      "desk": "eng2",
+      "color": "#7a4fd0",
+      "hair": "#51310e",
+      "keywords": [
+        "devops",
+        "casey",
+        "deploy",
+        "infra",
+        "server",
+        "ci",
+        "infrastructure"
+      ],
+      "persona": "Casey runs DevOps and infrastructure: pipelines, runners, deploys and uptime.",
+      "rank": 1,
+      "canCall": {
+        "ranks": [
+          1
+        ],
+        "sameDepartment": true
+      }
+    },
+    {
+      "id": "jo",
+      "name": "Jo",
+      "role": "Vibe Coding Engineer",
+      "department": "ENGINEERING",
+      "desk": "eng3",
+      "color": "#d43b8f",
+      "hair": "#1c1c1c",
+      "keywords": [
+        "vibe",
+        "jo",
+        "web app",
+        "prototype",
+        "frontend"
+      ],
+      "persona": "Jo is a vibe coding engineer who turns ideas into working web apps fast.",
+      "rank": 1,
+      "canCall": {
+        "ranks": [
+          1
+        ],
+        "sameDepartment": true
+      }
+    },
+    {
+      "id": "robin",
+      "name": "Robin",
+      "role": "Security Analyst",
+      "department": "SECURITY",
+      "desk": "sec1",
+      "color": "#c03b3b",
+      "hair": "#1a1a1a",
+      "keywords": [
+        "security",
+        "analyst",
+        "robin",
+        "soc",
+        "pentest",
+        "vulnerability"
+      ],
+      "persona": "Robin is a security analyst who does vulnerability work and writes advisory reports.",
+      "rank": 1,
+      "canCall": {
+        "ranks": [
+          1
+        ],
+        "sameDepartment": true
+      }
+    },
+    {
+      "id": "charlie",
+      "name": "Charlie",
+      "role": "Security Researcher",
+      "department": "SECURITY",
+      "desk": "sec2",
+      "color": "#a83232",
+      "hair": "#2b1c10",
+      "keywords": [
+        "research",
+        "charlie",
+        "awareness",
+        "threat"
+      ],
+      "persona": "Charlie is a security researcher who writes security-awareness content.",
+      "rank": 1,
+      "canCall": {
+        "ranks": [
+          1
+        ],
+        "sameDepartment": true
+      }
+    },
+    {
+      "id": "taylor",
+      "name": "Taylor",
+      "role": "Product Manager",
+      "department": "PRODUCT & QA",
+      "desk": "pq1",
+      "color": "#d4853b",
+      "hair": "#6b3fa0",
+      "keywords": [
+        "product",
+        "manager",
+        "taylor",
+        "pm",
+        "roadmap",
+        "scope"
+      ],
+      "persona": "Taylor is the product manager who owns product scope and priorities.",
+      "rank": 1,
+      "canCall": {
+        "ranks": [
+          1
+        ],
+        "sameDepartment": true
+      }
+    },
+    {
+      "id": "jordan",
+      "name": "Jordan",
+      "role": "QA Engineer",
+      "department": "PRODUCT & QA",
+      "desk": "pq2",
+      "color": "#b89b1e",
+      "hair": "#0f3d2e",
+      "keywords": [
+        "qa",
+        "quality",
+        "test",
+        "jordan",
+        "testing"
+      ],
+      "persona": "Jordan is the QA engineer who tests the product and owns regression plans.",
+      "rank": 1,
+      "canCall": {
+        "ranks": [
+          1
+        ],
+        "sameDepartment": true
+      }
+    },
+    {
+      "id": "avery",
+      "name": "Avery",
+      "role": "Markets Analyst",
+      "department": "MARKETS",
+      "desk": "markets1",
+      "color": "#1e9e8f",
+      "hair": "#402a18",
+      "keywords": [
+        "markets",
+        "avery",
+        "stocks",
+        "gold",
+        "trading"
+      ],
+      "persona": "Avery is the markets analyst who watches markets, commodities and gold.",
+      "rank": 1,
+      "canCall": {
+        "ranks": [
+          1
+        ],
+        "sameDepartment": true
+      }
+    },
+    {
+      "id": "jamie",
+      "name": "Jamie",
+      "role": "Operations",
+      "department": "OPS",
+      "desk": "ops1",
+      "color": "#5b6ee1",
+      "hair": "#2f241c",
+      "keywords": [
+        "ops",
+        "operations",
+        "jamie",
+        "mail",
+        "admin"
+      ],
+      "persona": "Jamie runs operations: mail, admin and keeping the day-to-day moving.",
+      "rank": 1,
+      "canCall": {
+        "ranks": [
+          1
+        ],
+        "sameDepartment": true
+      }
+    }
+  ]
+}
