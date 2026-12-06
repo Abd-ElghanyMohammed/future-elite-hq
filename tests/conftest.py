@@ -71,7 +71,6 @@ def client(database):
     from fastapi.testclient import TestClient
 
     from app import db, security
-    from app.constants import DEPARTMENTS
     from app.main import create_app
     from app.repositories import members as members_repo
 
@@ -93,7 +92,6 @@ def client(database):
             must_change_password=False,
             email="leader@example.com",
             role="Team Lead",
-            department=DEPARTMENTS[0],
             avatar={},
             desk_slot=1,
             is_admin=True,
@@ -104,7 +102,6 @@ def client(database):
             display_name=None,
             student_code="ADMIN-0001",
             phone="+201000000001",
-            department=DEPARTMENTS[0],
             section="A",
         )
 
