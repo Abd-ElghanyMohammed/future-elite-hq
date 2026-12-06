@@ -24,11 +24,11 @@ from .repositories import tasks as tasks_repo
 from .services.sweep import sweep_missed_tasks
 
 DEMO_MEMBERS = [
-    ("Nour Hassan", "nour.hassan", "Design", "UI designer, likes dark mode", "A"),
-    ("Youssef Adel", "youssef.adel", "Computer Science", "Backend, keeps the API honest", "B"),
-    ("Mariam Fouad", "mariam.fouad", "Information Systems", "Coordinates the team calendar", "A"),
-    ("Omar Khaled", "omar.khaled", "Software Engineering", "Ships the 3D office", "C"),
-    ("Salma Tarek", "salma.tarek", "Data Science", "Analytics and the board metrics", "B"),
+    ("Nour Hassan", "nour.hassan", "UI Designer", "A"),
+    ("Youssef Adel", "youssef.adel", "Backend Developer", "B"),
+    ("Mariam Fouad", "mariam.fouad", "Team Coordinator", "A"),
+    ("Omar Khaled", "omar.khaled", "3D Developer", "C"),
+    ("Salma Tarek", "salma.tarek", "Data Analyst", "B"),
 ]
 
 DEMO_POSTS = [
@@ -46,7 +46,7 @@ DEMO_CHAT = [
 ]
 
 
-def _get_or_create_member(cur, display_name, username, department, role, section):
+def _get_or_create_member(cur, display_name, username, role, section):
     credentials = members_repo.find_credentials(cur, username)
     if credentials is not None:
         return credentials.member, None
@@ -59,7 +59,6 @@ def _get_or_create_member(cur, display_name, username, department, role, section
         must_change_password=False,
         email=f"{username}@futureelite.example",
         role=role,
-        department=department,
         avatar={"skin": 2, "hair": 3, "outfit": 1, "gender": "unspecified"},
         desk_slot=members_repo.next_free_desk_slot(cur),
         is_admin=False,
@@ -71,7 +70,6 @@ def _get_or_create_member(cur, display_name, username, department, role, section
         display_name=None,
         student_code=f"FE-{username.split('.')[0].upper()}",
         phone="+2010" + str(abs(hash(username)) % 10**7).zfill(7),
-        department=department,
         section=section,
     )
     return member, password
@@ -84,10 +82,8 @@ def main() -> int:
     with db.session() as cur:
         members = {}
         printed = []
-        for display_name, username, department, role, section in DEMO_MEMBERS:
-            member, password = _get_or_create_member(
-                cur, display_name, username, department, role, section
-            )
+        for display_name, username, role, section in DEMO_MEMBERS:
+            member, password = _get_or_create_member(cur, display_name, username, role, section)
             members[display_name] = member
             if password:
                 printed.append((username, password))
