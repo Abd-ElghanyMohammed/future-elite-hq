@@ -6,6 +6,7 @@ from typing import Any
 
 from psycopg2.extras import Json, RealDictCursor
 
+from ..constants import DEPARTMENT
 from ..models import Credentials, Member
 
 COLUMNS = (
@@ -13,11 +14,12 @@ COLUMNS = (
     "joined_at, is_admin, must_change_password, section, student_code, phone, "
     "profile_completed, last_seen_at"
 )
+# department is deliberately absent: it is fixed for the whole team and is only
+# written on insert, from the constant.
 UPDATABLE = (
     "username",
     "email",
     "role",
-    "department",
     "desk_slot",
     "display_name",
     "student_code",
@@ -84,7 +86,6 @@ def create(
     must_change_password: bool,
     email: str | None,
     role: str | None,
-    department: str | None,
     avatar: dict[str, Any],
     desk_slot: int | None,
     is_admin: bool,
@@ -105,7 +106,7 @@ def create(
             must_change_password,
             email,
             role,
-            department,
+            DEPARTMENT,
             Json(avatar or {}),
             desk_slot,
             is_admin,
@@ -171,7 +172,6 @@ def set_profile(
     display_name: str | None,
     student_code: str,
     phone: str,
-    department: str,
     section: str,
 ) -> Member | None:
     cur.execute(
@@ -179,14 +179,13 @@ def set_profile(
         UPDATE members
         SET student_code = %s,
             phone = %s,
-            department = %s,
             section = %s,
             display_name = COALESCE(%s, display_name),
             profile_completed = true
         WHERE id = %s AND deleted_at IS NULL
         RETURNING {COLUMNS}
         """,
-        (student_code, phone, department, section, display_name, member_id),
+        (student_code, phone, section, display_name, member_id),
     )
     row = cur.fetchone()
     return _to_member(row) if row else None
