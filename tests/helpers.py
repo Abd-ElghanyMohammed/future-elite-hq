@@ -2,8 +2,6 @@ from __future__ import annotations
 
 import uuid
 
-from app.constants import DEPARTMENTS
-
 DEFAULT_MEMBER_PASSWORD = "member-password-123"
 
 
@@ -30,7 +28,6 @@ def create_member(client, admin_headers: dict, **overrides) -> dict:
         "username": f"member{suffix}",
         "email": f"member{suffix}@example.com",
         "role": "Member",
-        "department": DEPARTMENTS[0],
         "section": "A",
     }
     payload.update(overrides)
@@ -58,7 +55,6 @@ def activate(
         json={
             "student_code": f"SC-{uuid.uuid4().hex[:10]}",
             "phone": "+201012345678",
-            "department": DEPARTMENTS[1],
             "section": "B",
         },
         headers=headers,
