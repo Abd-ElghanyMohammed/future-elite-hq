@@ -65,7 +65,6 @@ def test_admin_updates_member_fields(client):
         f"/api/admin/members/{member_id}",
         json={
             "username": "renamed.member",
-            "department": "Cybersecurity",
             "desk_slot": 42,
             "section": "C",
         },
@@ -78,12 +77,63 @@ def test_admin_updates_member_fields(client):
     conflict = client.patch(f"/api/admin/members/{member_id}", json={"desk_slot": 1}, headers=admin)
     assert conflict.status_code == 409
 
-    bad_department = client.patch(
-        f"/api/admin/members/{member_id}",
-        json={"department": "Underwater Basket Weaving"},
+
+def test_department_is_fixed_and_not_editable(client):
+    admin = auth(login(client, ADMIN_USERNAME, ADMIN_PASSWORD))
+
+    # Department is not part of the create contract, so sending one is rejected.
+    rejected_create = client.post(
+        "/api/admin/members",
+        json={"display_name": "Wrong Dept", "username": "wrong.dept", "department": "Design"},
         headers=admin,
     )
-    assert bad_department.status_code == 422
+    assert rejected_create.status_code == 422
+
+    created = create_member(client, admin)
+    assert created["member"]["department"] == "Cybersecurity"
+
+    # The admin editor cannot change it either.
+    rejected_update = client.patch(
+        f"/api/admin/members/{created['member']['id']}",
+        json={"department": "Software Engineering"},
+        headers=admin,
+    )
+    assert rejected_update.status_code == 422
+
+    detail = client.get(f"/api/admin/members/{created['member']['id']}", headers=admin)
+    assert detail.json()["department"] == "Cybersecurity"
+
+    # The profile form cannot set it, and the member still reads it back.
+    token = login(client, created["member"]["username"], created["password"])
+    headers = auth(token)
+    client.patch(
+        "/api/me/password",
+        json={"current_password": created["password"], "new_password": "member-password-123"},
+        headers=headers,
+    )
+    rejected_profile = client.patch(
+        "/api/me/profile",
+        json={
+            "student_code": "SC-DEPT-0001",
+            "phone": "+201012345678",
+            "department": "Design",
+            "section": "B",
+        },
+        headers=headers,
+    )
+    assert rejected_profile.status_code == 422
+
+    completed = client.patch(
+        "/api/me/profile",
+        json={"student_code": "SC-DEPT-0001", "phone": "+201012345678", "section": "B"},
+        headers=headers,
+    )
+    assert completed.status_code == 200, completed.text
+    assert completed.json()["department"] == "Cybersecurity"
+
+    # It is read-only everywhere it is shown, including the roster.
+    roster = client.get("/api/members", headers=headers).json()["members"]
+    assert all(entry["department"] == "Cybersecurity" for entry in roster)
 
 
 def test_duplicate_username_is_rejected(client):
