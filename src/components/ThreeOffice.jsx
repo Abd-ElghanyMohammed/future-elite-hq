@@ -522,7 +522,7 @@ export default function ThreeOffice({ members, me, department, onOpenBoard, boar
   const crowded = members.length > 8;
   // crowded rooms get a fixed small tag: scaling a readable pill down by a
   // viewport factor is what made sixteen names run together on a phone
-  const tagScale = crowded ? (size.w < 520 ? 0.7 : 0.9) : size.w < 520 ? 1.7 : size.w < 900 ? 1.4 : 1;
+  const tagScale = crowded ? (size.w < 520 ? 0.6 : 0.9) : size.w < 520 ? 1.7 : size.w < 900 ? 1.4 : 1;
 
   const goFullscreen = async () => {
     setFsError('');
@@ -607,7 +607,7 @@ export default function ThreeOffice({ members, me, department, onOpenBoard, boar
           {/* furnishing: what makes it read as an office rather than a diagram */}
           <Bookshelf x={-8.6} z={-ROOM_D / 2 + 0.5} />
           <Bookshelf x={8.6} z={-ROOM_D / 2 + 0.5} />
-          <Whiteboard x={-ROOM_W / 2 + 0.12} z={-1.5} rotY={Math.PI / 2} />
+          <Whiteboard x={0} z={-ROOM_D / 2 + 0.12} rotY={0} />
           <FloorLamp x={-ROOM_W / 2 + 1.6} z={-ROOM_D / 2 + 2.2} />
           <FloorLamp x={ROOM_W / 2 - 1.6} z={-ROOM_D / 2 + 2.2} />
           <SideTable x={ROOM_W / 2 - 2.4} z={-ROOM_D / 2 + 5.4} />
@@ -621,7 +621,7 @@ export default function ThreeOffice({ members, me, department, onOpenBoard, boar
             }),
           )}
           {rows.map((row, ri) =>
-            row.members.map((m) => {
+            row.members.map((m, ci) => {
               const seat = seats[m.id];
               if (!seat) return null;
               return (
@@ -631,7 +631,7 @@ export default function ThreeOffice({ members, me, department, onOpenBoard, boar
                   seat={seat}
                   showTag
                   tagScale={tagScale}
-                  lift={ri % 2 === 1 ? 0.85 : 0}
+                  lift={ci % 2 === 1 ? 0.6 : 0}
                 />
               );
             }),
