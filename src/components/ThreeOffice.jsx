@@ -522,7 +522,7 @@ export default function ThreeOffice({ members, me, department, onOpenBoard, boar
   const crowded = members.length > 8;
   // crowded rooms get a fixed small tag: scaling a readable pill down by a
   // viewport factor is what made sixteen names run together on a phone
-  const tagScale = crowded ? (size.w < 520 ? 0.7 : 0.9) : size.w < 520 ? 1.7 : size.w < 900 ? 1.4 : 1;
+  const tagScale = crowded ? (size.w < 520 ? 0.6 : 0.9) : size.w < 520 ? 1.7 : size.w < 900 ? 1.4 : 1;
 
   const goFullscreen = async () => {
     setFsError('');
@@ -631,7 +631,7 @@ export default function ThreeOffice({ members, me, department, onOpenBoard, boar
                   seat={seat}
                   showTag
                   tagScale={tagScale}
-                  lift={(ri % 2 === 1 ? 0.85 : 0) + (ci % 2 === 1 ? 0.5 : 0)}
+                  lift={ci % 2 === 1 ? 0.6 : 0}
                 />
               );
             }),
