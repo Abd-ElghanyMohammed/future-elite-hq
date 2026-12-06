@@ -1,0 +1,235 @@
+# Future Elite HQ - API
+
+The backend for the team's office app: a board, tasks with submissions, meetings,
+and a chat that is meant to replace the group chat. Python, FastAPI, Postgres.
+The 3D front end is a separate project; this repo is the API it talks to.
+
+## Requirements
+
+- Python 3.10+ (tested on 3.10.12)
+- PostgreSQL 13+ (uses `gen_random_uuid()`)
+
+## Run it (one command)
+
+```bash
+cp .env.example .env     # then edit DATABASE_URL, SECRET_KEY, ADMIN_PASSWORD
+./run.sh
+```
+
+`run.sh` creates `.venv`, installs `requirements.txt`, applies migrations, and
+starts uvicorn on <http://127.0.0.1:8000>. Interactive docs: `/docs`.
+Set `RELOAD=1` to run with autoreload during development.
+
+The first start seeds one admin from `ADMIN_USERNAME` / `ADMIN_PASSWORD` with
+`must_change_password = true`, plus two default rooms (Team Lounge, Shared Files).
+
+## Environment variables
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `DATABASE_URL` | `postgresql://$USER@127.0.0.1:5432/future_elite_hq` | libpq URL. Neon: `postgresql://user:pass@ep-xxx-pooler.region.aws.neon.tech/db?sslmode=require` (no `channel_binding`) |
+| `SECRET_KEY` | random per process | Signs bearer tokens. **Set it in production**, otherwise every restart logs everyone out |
+| `ADMIN_USERNAME` | - | Username for the seeded leader account |
+| `ADMIN_PASSWORD` | - | Its first password (change on first login) |
+| `ADMIN_DISPLAY_NAME` | `Team Leader` | Display name for that account |
+| `TOKEN_TTL_MINUTES` | `10080` (7 days) | Token lifetime |
+| `UPLOAD_DIR` | `./uploads` | Local storage root for submissions and voice notes |
+| `STORAGE_BACKEND` | `local` | Storage implementation. Only `local` exists; anything else fails at startup |
+| `MAX_SUBMISSION_MB` | `10` | Submission upload cap |
+| `MAX_VOICE_MB` | `10` | Voice note cap |
+| `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Comma-separated origins for the 3D front end |
+| `SWEEP_INTERVAL_SECONDS` | `60` | Background missed-deadline sweep interval |
+| `ACTIVITY_WRITE_INTERVAL_SECONDS` | `60` | At most one `last_seen_at` write per member per interval |
+| `ONLINE_WINDOW_SECONDS` | `300` | A member counts as "online now" if seen within this window |
+| `INACTIVITY_NOTICE_DAYS` | `7` | A member returning after this many days gets the in-app welcome-back notice |
+
+## Tests and lint
+
+```bash
+./check.sh          # ruff + black --check + pytest
+./check.sh -k task  # extra pytest arguments are passed through
+```
+
+Tests run against a real Postgres database: `DATABASE_URL` with a `_test`
+suffix, or set `TEST_DATABASE_URL`. The test database is dropped and recreated
+on every run, so it must not be a database you care about.
+
+## Migrations
+
+`migrations/` holds ordered plain-SQL files. `python -m app.migrate` applies any
+file not yet recorded in `schema_migrations`, each in its own transaction, and is
+safe to run on every boot. To change the schema, add `migrations/002_what_changed.sql`;
+never edit a file that has already been applied.
+
+## Layout
+
+```
+app/
+  api/            HTTP layer: routing, status codes, response models, dependencies
+  services/       business rules, authorisation, transactions
+  repositories/   SQL - the only place that knows about tables
+  models.py       domain dataclasses passed between layers
+  schemas.py      every request and response model (one file, for the front end)
+  storage.py      file storage interface + local-disk implementation
+  realtime.py     websocket fan-out per room
+  security.py     argon2 hashing, password generation, JWT
+  db.py           connection pool and transaction boundary
+  migrate.py      migration runner
+  bootstrap.py    first-run seeding (admin, default rooms)
+  seed_demo.py    demo members, posts, tasks, meetings and chat
+tests/            pytest suite against a real Postgres database
+```
+
+Rules the layering keeps: routes never write SQL, services never touch HTTP,
+repositories never decide permissions.
+
+## Auth and roles
+
+Login only, no signup: `POST /api/auth/login` returns a bearer token, the member,
+and two flags.
+
+Two roles: `admin` (the team leader) and `member`. `is_admin` is the permission
+flag; `role` is a job title shown in the roster.
+
+Two first-login gates, in this order:
+
+1. `must_change_password` - only `/api/me*` is reachable until
+   `PATCH /api/me/password` succeeds. Blocked calls return
+   `403 {"code": "password_change_required"}`.
+2. `profile_completed` - only `/api/me*` is reachable until
+   `PATCH /api/me/profile` succeeds. Blocked calls return
+   `403 {"code": "profile_incomplete"}`.
+
+The login response carries both flags and, when relevant, `away_notice`.
+
+Passwords are argon2id. Generated passwords look like `maple-otter-canyon73`.
+No endpoint ever returns an existing password; create and reset return the new
+one exactly once.
+
+## Endpoints
+
+| Method | Path | Who |
+| --- | --- | --- |
+| GET | `/health` | public |
+| GET | `/api/meta` | public (emojis, departments, upload limits) |
+| POST | `/api/auth/login` | public |
+| GET | `/api/members` | member: public shape; admin: admin shape |
+| GET | `/api/admin/members` | admin |
+| GET | `/api/admin/members/{id}` | admin |
+| POST | `/api/admin/members` | admin - returns the generated password once |
+| PATCH | `/api/admin/members/{id}` | admin |
+| DELETE | `/api/admin/members/{id}` | admin (soft delete) |
+| POST | `/api/admin/members/{id}/reset-password` | admin - returns the new password once |
+| GET | `/api/me` | self |
+| PATCH | `/api/me` | self (username, avatar) |
+| PATCH | `/api/me/password` | self (current password required) |
+| PATCH | `/api/me/profile` | self (student code, phone, department, section) |
+| GET | `/api/posts?limit=30&before=` | any member |
+| POST | `/api/posts` | any member |
+| DELETE | `/api/posts/{id}` | author or admin |
+| PUT | `/api/posts/{id}/reactions/{emoji}` | any member (idempotent) |
+| DELETE | `/api/posts/{id}/reactions/{emoji}` | any member |
+| GET | `/api/board/summary` | any member (unread count, welcome-back notice) |
+| POST | `/api/board/seen` | any member (all posts, or one with `{"post_id": ...}`) |
+| GET | `/api/tasks?status=&assignee_id=&limit=` | member: own only; admin: all |
+| POST | `/api/admin/tasks` | admin |
+| PATCH | `/api/admin/tasks/{id}` | admin |
+| POST | `/api/tasks/{id}/submissions` | assignee only (multipart: `text`, `file`) |
+| GET | `/api/tasks/{id}/submissions` | assignee or admin |
+| GET | `/api/meetings` | member: own; admin: all |
+| POST | `/api/admin/meetings` | admin |
+| GET | `/api/rooms` | any member (unread counts) |
+| GET | `/api/rooms/{id}/messages?before=&limit=` | any member of the room |
+| POST | `/api/rooms/{id}/messages` | any member of the room |
+| POST | `/api/rooms/{id}/messages/voice` | any member of the room (multipart audio) |
+| POST | `/api/rooms/{id}/read` | any member of the room |
+| DELETE | `/api/rooms/{id}/messages/{message_id}` | author or admin |
+| POST | `/api/admin/rooms` | admin |
+| GET | `/api/admin/activity?inactive_days=` | admin (who is online, who has gone quiet) |
+| GET | `/api/files/{key}` | any member (submission files: owner or admin) |
+| WS | `/ws/rooms/{id}?token=&after_seq=` | any member of the room |
+
+Errors are JSON: `{"detail": "...", "code": "..."}`. Validation failures return
+`422` with `errors`.
+
+## The rules that matter
+
+**Task visibility.** A task is visible to its assignee and the admin, nobody else.
+A member asking for someone else's task gets `404`, not `403`, so the API does not
+confirm that it exists. The filter is applied in the service, not by the client.
+
+**Missed deadlines.** A task past `due_at` with no submission becomes `missed`,
+and one `one_to_one` meeting is created with the leader carrying the task title and
+the missed deadline. The sweep runs from a background task every
+`SWEEP_INTERVAL_SECONDS` and again on read of `/api/tasks` and `/api/meetings`, so
+state is right even if the loop was down. It takes row locks and checks for an
+existing meeting, so repeated runs never duplicate the meeting.
+
+**Board unread counts.** `board_seen` records which posts a member has seen;
+`/api/board/summary` returns how many posts they have not seen (their own posts
+never count). Marking seen is an upsert, so it is safe to call repeatedly.
+
+**Chat reliability.**
+- Every message has a global monotonic `seq`. Clients order and de-duplicate by
+  `seq`, never by timestamp.
+- `client_message_id` makes sending idempotent: a retried send returns the original
+  message instead of a duplicate.
+- Read state is `room_reads.last_read_seq` per member per room; unread counts are
+  derived from it, and `POST /api/rooms/{id}/read` can only move forward.
+- `GET /api/rooms/{id}/messages` pages by `before=<seq>`, returning messages in
+  ascending order with `next_cursor`.
+- The websocket sends `hello` with the room's `last_seq`, then streams
+  `{"type": "message", ...}`. Connect with `after_seq` to replay what was missed
+  while offline; `{"type": "ping"}` gets `{"type": "pong"}`.
+- Voice notes are stored through the storage interface with mime type, size and
+  duration; `file_url` streams them back.
+
+**Activity.** `last_seen_at` is written on authenticated requests, throttled per
+member. `GET /api/admin/activity` returns who is online now and who has gone quiet,
+indexed so it stays cheap. When a member comes back after `INACTIVITY_NOTICE_DAYS`,
+the login response and `/api/board/summary` carry
+`away_notice: {"days_away": 9.4, "threshold_days": 7}` and the front end shows the
+"you have not opened the dashboard in N days" notice. There is no SMS, WhatsApp or
+email anywhere in this product.
+
+**Uploads.** Submissions and voice notes go through `app/storage.py` (`Storage`
+interface, local-disk implementation, chosen by `STORAGE_BACKEND`). Types and sizes
+are validated while streaming; a rejected or failed upload leaves no partial file.
+
+## Demo data
+
+```bash
+python -m app.seed_demo
+```
+
+Creates five members (passwords printed once), a handful of posts with reactions,
+an open task, a missed task with its meeting, a team meeting and some chat
+messages. Safe to run repeatedly.
+
+## Deploying
+
+Start command:
+
+```bash
+python -m app.migrate && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+```
+
+- Set `PYTHON_VERSION=3.10.12` (a `.python-version` file is included).
+- Set `SECRET_KEY`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `DATABASE_URL` and
+  `CORS_ORIGINS` (the deployed front-end origin).
+- `DATABASE_URL` for Neon's pooled host: `?sslmode=require`, no `channel_binding`.
+- Run a single uvicorn worker: websocket fan-out is in-process. With several
+  workers, replace `app/realtime.py` with Postgres `LISTEN/NOTIFY` or Redis
+  pub/sub; message replay via `after_seq` already covers pushes missed during a
+  restart.
+- Uploads on an ephemeral disk (Render free tier) disappear on deploy or
+  spin-down. Add an S3/R2 implementation of `Storage` before real use.
+
+## Known gaps
+
+- No rate limiting on login. Add it at the proxy or as middleware before this is
+  public.
+- Tokens cannot be revoked individually; a password reset does not invalidate
+  existing tokens. Add a token version column if that matters.
+- `room_members` restricts `meeting` rooms; `chat` and `upload` rooms are open to
+  every active member. Direct messages are not implemented.
