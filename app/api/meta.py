@@ -4,7 +4,7 @@ from fastapi import APIRouter
 
 from .. import storage
 from ..config import get_settings
-from ..constants import DEPARTMENTS, MAX_POST_LENGTH
+from ..constants import DEPARTMENT, MAX_POST_LENGTH
 from ..models import EMOJIS, MeetingKind, MessageKind, RoomKind, TaskStatus
 from ..schemas import MetaOut
 
@@ -29,5 +29,5 @@ def meta() -> MetaOut:
         meeting_kinds=[kind.value for kind in MeetingKind],
         room_kinds=[kind.value for kind in RoomKind],
         message_kinds=[kind.value for kind in MessageKind],
-        departments=list(DEPARTMENTS),
+        department=DEPARTMENT,
     )
