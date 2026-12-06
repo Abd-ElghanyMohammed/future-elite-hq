@@ -42,7 +42,6 @@ def seed_admin(settings: Settings) -> None:
             must_change_password=True,
             email=None,
             role="Team Lead",
-            department=None,
             avatar={},
             desk_slot=members_repo.next_free_desk_slot(cur),
             is_admin=True,
