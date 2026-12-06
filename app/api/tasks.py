@@ -1,0 +1,78 @@
+from __future__ import annotations
+
+import uuid
+
+from fastapi import APIRouter, File, Form, Query, UploadFile, status
+
+from ..models import TaskStatus
+from ..schemas import (
+    SubmissionListOut,
+    SubmissionOut,
+    TaskCreateIn,
+    TaskListOut,
+    TaskOut,
+    TaskUpdateIn,
+)
+from ..services import tasks as tasks_service
+from .deps import AdminMember, ReadyMember
+
+router = APIRouter(prefix="/api", tags=["tasks"])
+admin_router = APIRouter(prefix="/api/admin/tasks", tags=["admin"])
+
+
+@router.get(
+    "/tasks",
+    response_model=TaskListOut,
+    summary="Members see only their own tasks; admins see all and can filter",
+)
+def list_tasks(
+    member: ReadyMember,
+    task_status: TaskStatus | None = Query(default=None, alias="status"),
+    assignee_id: uuid.UUID | None = Query(default=None, description="Admins only"),
+    limit: int = Query(default=100, ge=1, le=500),
+) -> TaskListOut:
+    tasks = tasks_service.list_tasks(
+        member, status=task_status, assignee_id=assignee_id, limit=limit
+    )
+    return TaskListOut(tasks=[TaskOut.model_validate(task) for task in tasks])
+
+
+@admin_router.post(
+    "", response_model=TaskOut, status_code=status.HTTP_201_CREATED, summary="Assign a task"
+)
+def create_task(payload: TaskCreateIn, actor: AdminMember) -> TaskOut:
+    return TaskOut.model_validate(tasks_service.create_task(actor, payload))
+
+
+@admin_router.patch("/{task_id}", response_model=TaskOut, summary="Edit a task")
+def update_task(task_id: uuid.UUID, payload: TaskUpdateIn, actor: AdminMember) -> TaskOut:
+    return TaskOut.model_validate(tasks_service.update_task(actor, task_id, payload))
+
+
+@router.post(
+    "/tasks/{task_id}/submissions",
+    response_model=SubmissionOut,
+    status_code=status.HTTP_201_CREATED,
+    summary="Submit your work (assignee only); multipart with optional note and file",
+)
+def create_submission(
+    task_id: uuid.UUID,
+    member: ReadyMember,
+    text: str | None = Form(default=None),
+    file: UploadFile | None = File(default=None),
+) -> SubmissionOut:
+    submission = tasks_service.create_submission(member, task_id, text=text, upload=file)
+    return SubmissionOut.model_validate(submission)
+
+
+@router.get(
+    "/tasks/{task_id}/submissions",
+    response_model=SubmissionListOut,
+    summary="Submissions for a task (assignee or admin)",
+)
+def list_submissions(task_id: uuid.UUID, member: ReadyMember) -> SubmissionListOut:
+    task, submissions = tasks_service.list_submissions(member, task_id)
+    return SubmissionListOut(
+        task=TaskOut.model_validate(task),
+        submissions=[SubmissionOut.model_validate(s) for s in submissions],
+    )
