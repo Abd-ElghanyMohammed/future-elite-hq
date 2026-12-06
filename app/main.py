@@ -5,12 +5,14 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 
 from . import __version__, bootstrap, db
 from .api import (
@@ -33,6 +35,8 @@ from .realtime import hub
 from .services.sweep import sweep_quietly
 
 log = logging.getLogger(__name__)
+
+STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 
 async def _sweep_forever(interval_seconds: int) -> None:
@@ -127,6 +131,13 @@ def create_app() -> FastAPI:
         admin_router = getattr(module, "admin_router", None)
         if admin_router is not None:
             app.include_router(admin_router)
+
+    # The web UI ships with the API: one host, one origin, no CORS, no build step.
+    app.mount("/app", StaticFiles(directory=STATIC_DIR, html=True), name="ui")
+
+    @app.get("/", include_in_schema=False)
+    def root() -> RedirectResponse:
+        return RedirectResponse(url="/app/")
 
     return app
 
