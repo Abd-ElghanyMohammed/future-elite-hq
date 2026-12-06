@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>Future Elite HQ</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234c9aff'/%3E%3Ctext x='16' y='22' font-family='sans-serif' font-size='13' font-weight='700' text-anchor='middle' fill='%2304101f'%3EFE%3C/text%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="/app/app.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">FE</span>
+        <span class="brand-text">
+          <strong>Future Elite HQ</strong>
+          <span class="brand-sub" id="brand-sub">Team workspace</span>
+        </span>
+      </div>
+      <div class="topbar-right" id="session-bar" hidden>
+        <span class="chip" id="session-name"></span>
+        <span class="chip chip-quiet" id="session-role"></span>
+        <button class="btn btn-ghost" type="button" id="logout-button">Sign out</button>
+      </div>
+    </header>
+
+    <main class="page">
+      <!-- ---------------------------------------------------------------- login -->
+      <section class="view auth-view" id="view-login" hidden>
+        <div class="card">
+          <h1 class="card-title">Sign in</h1>
+          <p class="card-sub">Use the username and password your team leader gave you.</p>
+
+          <form id="login-form" novalidate>
+            <label class="field">
+              <span class="label">Username</span>
+              <input
+                id="login-username"
+                name="username"
+                type="text"
+                autocomplete="username"
+                autocapitalize="none"
+                spellcheck="false"
+                required
+              />
+            </label>
+
+            <label class="field">
+              <span class="label">Password</span>
+              <input
+                id="login-password"
+                name="password"
+                type="password"
+                autocomplete="current-password"
+                required
+              />
+            </label>
+
+            <p class="error" id="login-error" role="alert" hidden></p>
+
+            <button class="btn btn-primary btn-block" type="submit" id="login-submit">
+              Sign in
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <!-- ------------------------------------------------------------- password -->
+      <section class="view auth-view" id="view-password" hidden>
+        <div class="card">
+          <h1 class="card-title">Choose a new password</h1>
+          <p class="card-sub">
+            This is your first sign-in, so the password you were given has to be replaced.
+          </p>
+
+          <form id="password-form" novalidate>
+            <label class="field">
+              <span class="label">Current password</span>
+              <input id="password-current" type="password" autocomplete="current-password" required />
+            </label>
+
+            <label class="field">
+              <span class="label">New password</span>
+              <input
+                id="password-new"
+                type="password"
+                autocomplete="new-password"
+                minlength="10"
+                required
+              />
+              <span class="hint">At least 10 characters.</span>
+            </label>
+
+            <label class="field">
+              <span class="label">Repeat new password</span>
+              <input id="password-confirm" type="password" autocomplete="new-password" required />
+            </label>
+
+            <p class="error" id="password-error" role="alert" hidden></p>
+
+            <button class="btn btn-primary btn-block" type="submit">Save password</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- -------------------------------------------------------------- profile -->
+      <section class="view auth-view" id="view-profile" hidden>
+        <div class="card">
+          <h1 class="card-title">Your details</h1>
+          <p class="card-sub">Fill this in once. Only the team leader can see these details.</p>
+
+          <form id="profile-form" novalidate>
+            <label class="field">
+              <span class="label">Full name</span>
+              <input id="profile-name" type="text" autocomplete="name" required />
+            </label>
+
+            <label class="field">
+              <span class="label">Student code</span>
+              <input id="profile-student-code" type="text" autocapitalize="characters" required />
+            </label>
+
+            <label class="field">
+              <span class="label">Phone</span>
+              <input id="profile-phone" type="tel" autocomplete="tel" required />
+              <span class="hint">Digits, with or without a leading +.</span>
+            </label>
+
+            <div class="field">
+              <span class="label">Department</span>
+              <input id="profile-department" type="text" readonly value="Cybersecurity" />
+              <span class="hint">Fixed for the whole team.</span>
+            </div>
+
+            <label class="field">
+              <span class="label">Section</span>
+              <input id="profile-section" type="text" required />
+              <span class="hint">For example A, B or Section 3.</span>
+            </label>
+
+            <p class="error" id="profile-error" role="alert" hidden></p>
+
+            <button class="btn btn-primary btn-block" type="submit">Save and continue</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- ---------------------------------------------------------------- admin -->
+      <section class="view wide-view" id="view-admin" hidden>
+        <div class="page-head">
+          <div>
+            <h1 class="page-title">Team roster</h1>
+            <p class="page-sub" id="admin-sub">Department: Cybersecurity</p>
+          </div>
+          <button class="btn btn-ghost" type="button" id="admin-refresh">Refresh</button>
+        </div>
+
+        <div class="grid">
+          <section class="panel panel-wide">
+            <div class="panel-head">
+              <h2 class="panel-title">Members</h2>
+              <span class="chip chip-quiet" id="admin-count">0</span>
+            </div>
+            <div class="table-wrap">
+              <table class="table" id="admin-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Member</th>
+                    <th scope="col">Username</th>
+                    <th scope="col">Role</th>
+                    <th scope="col">Section</th>
+                    <th scope="col">Desk</th>
+                    <th scope="col">Last seen</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-rows"></tbody>
+              </table>
+              <p class="empty" id="admin-empty" hidden>No members yet.</p>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <h2 class="panel-title">Add a member</h2>
+            </div>
+
+            <form id="add-member-form" novalidate>
+              <label class="field">
+                <span class="label">Full name</span>
+                <input id="add-name" type="text" required />
+              </label>
+
+              <label class="field">
+                <span class="label">Username</span>
+                <input id="add-username" type="text" autocapitalize="none" spellcheck="false" required />
+                <span class="hint">3-32 characters: a-z, 0-9, dot, dash, underscore.</span>
+              </label>
+
+              <label class="field">
+                <span class="label">Role</span>
+                <input id="add-role" type="text" placeholder="e.g. Backend Developer" />
+              </label>
+
+              <label class="field">
+                <span class="label">Section</span>
+                <input id="add-section" type="text" />
+              </label>
+
+              <label class="field">
+                <span class="label">Email <span class="label-quiet">optional</span></span>
+                <input id="add-email" type="email" autocapitalize="none" spellcheck="false" />
+              </label>
+
+              <p class="error" id="add-error" role="alert" hidden></p>
+
+              <button class="btn btn-primary btn-block" type="submit">Create member</button>
+            </form>
+
+            <div class="reveal" id="password-reveal" hidden>
+              <p class="reveal-title" id="reveal-title">Password for the new member</p>
+              <div class="reveal-row">
+                <code class="reveal-code" id="reveal-code"></code>
+                <button class="btn btn-ghost" type="button" id="reveal-copy">Copy</button>
+              </div>
+              <p class="warn">
+                Shown once. Copy it now and give it to them privately. It cannot be shown again,
+                only reset.
+              </p>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <!-- --------------------------------------------------------------- member -->
+      <section class="view wide-view" id="view-member" hidden>
+        <div class="page-head">
+          <div>
+            <h1 class="page-title">Team</h1>
+            <p class="page-sub" id="member-sub">Department: Cybersecurity</p>
+          </div>
+          <button class="btn btn-ghost" type="button" id="member-refresh">Refresh</button>
+        </div>
+
+        <div class="grid">
+          <section class="panel">
+            <div class="panel-head">
+              <h2 class="panel-title">You</h2>
+            </div>
+            <dl class="facts" id="member-facts"></dl>
+          </section>
+
+          <section class="panel panel-wide">
+            <div class="panel-head">
+              <h2 class="panel-title">Members</h2>
+              <span class="chip chip-quiet" id="member-count">0</span>
+            </div>
+            <div class="table-wrap">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th scope="col">Member</th>
+                    <th scope="col">Username</th>
+                    <th scope="col">Role</th>
+                    <th scope="col">Section</th>
+                    <th scope="col">Desk</th>
+                  </tr>
+                </thead>
+                <tbody id="member-rows"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </section>
+    </main>
+
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+    <script src="/app/app.js"></script>
+  </body>
+</html>
