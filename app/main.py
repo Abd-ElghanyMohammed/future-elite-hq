@@ -1,0 +1,134 @@
+"""Application factory and startup wiring."""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import logging
+
+from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from . import __version__, bootstrap, db
+from .api import (
+    activity,
+    auth,
+    board,
+    files,
+    health,
+    meetings,
+    members,
+    meta,
+    posts,
+    rooms,
+    tasks,
+    ws,
+)
+from .config import get_settings
+from .errors import AppError
+from .realtime import hub
+from .services.sweep import sweep_quietly
+
+log = logging.getLogger(__name__)
+
+
+async def _sweep_forever(interval_seconds: int) -> None:
+    while True:
+        await asyncio.sleep(interval_seconds)
+        await asyncio.to_thread(sweep_quietly)
+
+
+@contextlib.asynccontextmanager
+async def lifespan(app: FastAPI):
+    settings = get_settings()
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
+
+    if settings.secret_key_is_ephemeral:
+        log.warning("SECRET_KEY is not set: using a temporary key, tokens die on restart")
+
+    try:
+        db.init_pool(settings.database_url)
+        settings.upload_dir.mkdir(parents=True, exist_ok=True)
+        bootstrap.run(settings)
+    except Exception as exc:
+        raise RuntimeError(
+            "Database is not ready. Check DATABASE_URL and run `python -m app.migrate`."
+        ) from exc
+
+    hub.bind_loop(asyncio.get_running_loop())
+    background = [asyncio.create_task(_sweep_forever(settings.sweep_interval_seconds))]
+
+    try:
+        yield
+    finally:
+        for task in background:
+            task.cancel()
+        for task in background:
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
+        db.close_pool()
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+    app = FastAPI(
+        title="Future Elite HQ API",
+        version=__version__,
+        description="Team API for the Future Elite HQ office app.",
+        lifespan=lifespan,
+    )
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=list(settings.cors_origins),
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    @app.exception_handler(AppError)
+    async def handle_app_error(request: Request, exc: AppError) -> JSONResponse:
+        return JSONResponse(
+            status_code=exc.status_code, content={"detail": exc.message, "code": exc.code}
+        )
+
+    @app.exception_handler(RequestValidationError)
+    async def handle_validation_error(
+        request: Request, exc: RequestValidationError
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=422,
+            content={
+                "detail": "Request validation failed",
+                "code": "validation_error",
+                "errors": jsonable_encoder(exc.errors()),
+            },
+        )
+
+    modules = (
+        health,
+        meta,
+        auth,
+        members,
+        posts,
+        board,
+        tasks,
+        meetings,
+        rooms,
+        activity,
+        files,
+        ws,
+    )
+    for module in modules:
+        app.include_router(module.router)
+        admin_router = getattr(module, "admin_router", None)
+        if admin_router is not None:
+            app.include_router(admin_router)
+
+    return app
+
+
+app = create_app()
