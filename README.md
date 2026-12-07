@@ -224,6 +224,13 @@ email anywhere in this product.
 interface, local-disk implementation, chosen by `STORAGE_BACKEND`). Types and sizes
 are validated while streaming; a rejected or failed upload leaves no partial file.
 
+## Presence on the roster
+
+`GET /api/members` now returns `last_seen_at` (ISO time, or `null` if the member has never been
+seen) and `is_online` (true if seen within `ONLINE_WINDOW_SECONDS`, false otherwise, including
+never seen) for every member, not only for admins. `/api/me` carries `is_online` too. Additive:
+no existing field changed.
+
 ## Voice meeting uid
 
 The Agora uid is derived from the member id so every client can map audio levels to a

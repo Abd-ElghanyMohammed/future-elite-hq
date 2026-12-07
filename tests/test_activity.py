@@ -76,3 +76,18 @@ def test_no_notice_for_a_recent_member(client):
     _, token = new_active_member(client, admin)
     summary = client.get("/api/board/summary", headers=auth(token)).json()
     assert summary["away_notice"] is None
+
+
+def test_member_roster_carries_presence(client):
+    from .helpers import activate, admin_token, auth, create_member
+
+    admin_headers = auth(admin_token(client))
+    created = create_member(client, admin_headers)
+    idle = create_member(client, admin_headers)
+    token = activate(client, created["member"]["username"], created["password"])
+    rows = client.get("/api/members", headers=auth(token)).json()["members"]
+    assert rows and all("last_seen_at" in r and "is_online" in r for r in rows)
+    me = next(r for r in rows if r["username"] == created["member"]["username"])
+    assert me["is_online"] is True and me["last_seen_at"]
+    never = next(r for r in rows if r["username"] == idle["member"]["username"])
+    assert never["last_seen_at"] is None and never["is_online"] is False

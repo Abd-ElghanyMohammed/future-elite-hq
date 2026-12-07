@@ -87,6 +87,8 @@ class MemberPublicOut(OutModel):
     joined_at: dt.datetime
     is_admin: bool
     section: str | None = None
+    last_seen_at: dt.datetime | None = None
+    is_online: bool = False
 
 
 class MemberAdminOut(MemberPublicOut):
@@ -97,7 +99,6 @@ class MemberAdminOut(MemberPublicOut):
     profile_completed: bool | None = None
     student_code: str | None = None
     phone: str | None = None
-    last_seen_at: dt.datetime | None = None
 
 
 class MeOut(MemberAdminOut):

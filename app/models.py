@@ -102,6 +102,8 @@ class MemberView:
     joined_at: dt.datetime
     is_admin: bool
     section: str | None = None
+    last_seen_at: dt.datetime | None = None
+    is_online: bool = False
 
 
 @dataclass(frozen=True)
@@ -113,7 +115,6 @@ class MemberAdminView(MemberView):
     profile_completed: bool | None = None
     student_code: str | None = None
     phone: str | None = None
-    last_seen_at: dt.datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -136,6 +137,17 @@ class MeView:
     phone: str | None
     profile_completed: bool
     last_seen_at: dt.datetime | None = None
+    is_online: bool = False
+
+
+def presence_of(member: Member) -> bool:
+    """Online if seen within ONLINE_WINDOW_SECONDS; never seen means offline, not a guess."""
+    from .config import get_settings
+
+    if member.last_seen_at is None:
+        return False
+    age = (dt.datetime.now(dt.timezone.utc) - member.last_seen_at).total_seconds()
+    return age <= get_settings().online_window_seconds
 
 
 def public_view_of(member: Member) -> MemberView:
@@ -150,6 +162,8 @@ def public_view_of(member: Member) -> MemberView:
         joined_at=member.joined_at,
         is_admin=member.is_admin,
         section=member.section,
+        last_seen_at=member.last_seen_at,
+        is_online=presence_of(member),
     )
 
 
@@ -171,6 +185,7 @@ def admin_view_of(member: Member) -> MemberAdminView:
         student_code=member.student_code,
         phone=member.phone,
         last_seen_at=member.last_seen_at,
+        is_online=presence_of(member),
     )
 
 
@@ -192,6 +207,7 @@ def self_view_of(member: Member) -> MeView:
         phone=member.phone,
         profile_completed=member.profile_completed,
         last_seen_at=member.last_seen_at,
+        is_online=presence_of(member),
     )
 
 
