@@ -17,7 +17,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from .constants import MAX_MESSAGE_LENGTH, MAX_POST_LENGTH
-from .models import MeetingKind, MeetingStatus, MessageKind, RoomKind, TaskStatus
+from .models import MeetingKind, MeetingStatus, MessageKind, PostColor, RoomKind, TaskStatus
 
 Emoji = Literal["🔥", "👏", "😂", "🎯", "👍"]
 
@@ -182,6 +182,7 @@ class MemberCreatedOut(OutModel):
 
 class MemberUpdateIn(InModel):
     username: str | None = Field(default=None, min_length=3, max_length=32)
+    is_admin: bool | None = None
     email: str | None = Field(default=None, max_length=254)
     role: str | None = Field(default=None, max_length=80)
     desk_slot: int | None = Field(default=None, ge=1, le=999)
@@ -311,6 +312,8 @@ class PasswordChangeIn(InModel):
 
 class PostCreateIn(InModel):
     text: str = Field(min_length=1, max_length=MAX_POST_LENGTH)
+    # Board colour. Omitted means NORMAL, so an old client keeps working.
+    color: PostColor = PostColor.NORMAL
 
     @field_validator("text")
     @classmethod
@@ -330,6 +333,7 @@ class ReactionOut(OutModel):
 class PostOut(OutModel):
     id: uuid.UUID
     text: str
+    color: PostColor
     created_at: dt.datetime
     updated_at: dt.datetime
     author: MemberSummaryOut

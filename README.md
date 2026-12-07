@@ -156,7 +156,7 @@ one exactly once.
 | PATCH | `/api/me/password` | self (current password required) |
 | PATCH | `/api/me/profile` | self (student code, phone, section) |
 | GET | `/api/posts?limit=30&before=` | any member |
-| POST | `/api/posts` | any member |
+| POST | `/api/posts` | any member (`text`, optional `color`: `IMPORTANT`/`ATTENTION`/`NORMAL`) |
 | DELETE | `/api/posts/{id}` | author or admin |
 | PUT | `/api/posts/{id}/reactions/{emoji}` | any member (idempotent) |
 | DELETE | `/api/posts/{id}/reactions/{emoji}` | any member |
@@ -198,6 +198,20 @@ the missed deadline. The sweep runs from a background task every
 `SWEEP_INTERVAL_SECONDS` and again on read of `/api/tasks` and `/api/meetings`, so
 state is right even if the loop was down. It takes row locks and checks for an
 existing meeting, so repeated runs never duplicate the meeting.
+
+**Board colour.** Every post carries a `color`: `IMPORTANT` (red, must act),
+`ATTENTION` (yellow, important but not urgent) or `NORMAL` (green, ordinary). It is
+stored in `posts.color`, returned on every post, and defaults to `NORMAL` when a
+request omits it and for rows written before the column existed. A value outside the
+three is rejected with `422`, never coerced.
+
+**Admin guards.** The server refuses to leave the team with no admin, whatever the
+client shows: an admin cannot remove their own account (`403 forbidden`), an admin
+cannot remove the last remaining admin (`409 conflict`), and an admin cannot demote
+themselves or the last admin out of admin when no other admin would remain
+(`409 conflict`). Each refusal changes nothing. Demotions are serialised with a
+transaction-level lock, so two admins removing each other at the same time cannot
+both succeed. `PATCH /api/admin/members/{id}` accepts `is_admin`.
 
 **Board unread counts.** `board_seen` records which posts a member has seen;
 `/api/board/summary` returns how many posts they have not seen (their own posts

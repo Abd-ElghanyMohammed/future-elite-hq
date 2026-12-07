@@ -22,6 +22,12 @@ class TaskStatus(str, Enum):
     MISSED = "missed"
 
 
+class PostColor(str, Enum):
+    IMPORTANT = "IMPORTANT"
+    ATTENTION = "ATTENTION"
+    NORMAL = "NORMAL"
+
+
 class MeetingKind(str, Enum):
     ONE_TO_ONE = "one_to_one"
     TEAM = "team"
@@ -229,6 +235,7 @@ class ReactionGroup:
 class Post:
     id: uuid.UUID
     text: str
+    color: PostColor
     created_at: dt.datetime
     updated_at: dt.datetime
     author: MemberSummary

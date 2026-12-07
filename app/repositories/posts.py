@@ -6,10 +6,10 @@ from collections import defaultdict
 
 from psycopg2.extras import RealDictCursor
 
-from ..models import MemberSummary, Post, ReactionGroup
+from ..models import MemberSummary, Post, PostColor, ReactionGroup
 
 POST_SELECT = """
-SELECT p.id, p.text, p.created_at, p.updated_at,
+SELECT p.id, p.text, p.color, p.created_at, p.updated_at,
        p.author_id, a.display_name AS author_display_name,
        a.username AS author_username, a.avatar AS author_avatar
 FROM posts p
@@ -22,6 +22,7 @@ def _to_post(row: dict, reactions: tuple[ReactionGroup, ...]) -> Post:
     return Post(
         id=row["id"],
         text=row["text"],
+        color=PostColor(row["color"]),
         created_at=row["created_at"],
         updated_at=row["updated_at"],
         author=MemberSummary(
@@ -88,9 +89,15 @@ def get_post(cur: RealDictCursor, post_id: uuid.UUID, viewer_id: uuid.UUID) -> P
     return _to_post(row, reactions.get(row["id"], ()))
 
 
-def create(cur: RealDictCursor, author_id: uuid.UUID, text: str) -> uuid.UUID:
+def create(
+    cur: RealDictCursor,
+    author_id: uuid.UUID,
+    text: str,
+    color: PostColor = PostColor.NORMAL,
+) -> uuid.UUID:
     cur.execute(
-        "INSERT INTO posts (author_id, text) VALUES (%s, %s) RETURNING id", (author_id, text)
+        "INSERT INTO posts (author_id, text, color) VALUES (%s, %s, %s) RETURNING id",
+        (author_id, text, color.value),
     )
     return cur.fetchone()["id"]
 

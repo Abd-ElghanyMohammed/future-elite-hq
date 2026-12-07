@@ -27,7 +27,7 @@ def list_posts(
 
 def create_post(viewer: Member, payload: PostCreateIn) -> Post:
     with db.session() as cur:
-        post_id = posts_repo.create(cur, viewer.id, payload.text)
+        post_id = posts_repo.create(cur, viewer.id, payload.text, payload.color)
         post = posts_repo.get_post(cur, post_id, viewer.id)
     if post is None:  # pragma: no cover - the row was just written
         raise NotFoundError("Post not found")

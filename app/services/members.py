@@ -87,6 +87,22 @@ def create_member(actor: Member, payload: MemberCreateIn) -> tuple[Member, str]:
     return member, password
 
 
+def _refuse_losing_last_admin(actor: Member, target: Member, make_admin: bool | None, cur) -> None:
+    """Refuse a change that would leave the team with no admin.
+
+    A demotion is only safe when another active admin remains afterwards, so the
+    actor cannot strip their own access (or the last admin's) and lock the team out.
+    """
+    if make_admin is not False or not target.is_admin:
+        return
+    remaining = members_repo.count_active_admins(cur) - 1
+    if remaining >= 1:
+        return
+    if actor.id == target.id:
+        raise ConflictError("You cannot remove your own admin access while you are the only admin")
+    raise ConflictError("The team needs at least one admin")
+
+
 def update_member(actor: Member, member_id: uuid.UUID, payload: MemberUpdateIn) -> Member:
     if not actor.is_admin:
         raise ForbiddenError("Admin only")
@@ -99,6 +115,10 @@ def update_member(actor: Member, member_id: uuid.UUID, payload: MemberUpdateIn) 
         target = members_repo.find_by_id(cur, member_id)
         if target is None:
             raise NotFoundError("Member not found")
+
+        if "is_admin" in fields:
+            members_repo.lock_admin_guard(cur)
+            _refuse_losing_last_admin(actor, target, fields["is_admin"], cur)
 
         new_username = fields.get("username")
         if (
@@ -133,6 +153,7 @@ def delete_member(actor: Member, member_id: uuid.UUID) -> None:
         raise ForbiddenError("You cannot remove your own account")
 
     with db.session() as cur:
+        members_repo.lock_admin_guard(cur)
         target = members_repo.find_by_id(cur, member_id)
         if target is None:
             raise NotFoundError("Member not found")
