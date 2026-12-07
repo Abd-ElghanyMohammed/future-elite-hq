@@ -123,3 +123,54 @@ def test_feed_pagination(client):
     ).json()
     first_ids = {item["id"] for item in first_page["posts"]}
     assert first_ids.isdisjoint({item["id"] for item in second_page["posts"]})
+
+
+def test_post_colour_round_trips_and_defaults_to_normal(client):
+    admin = auth(login(client, ADMIN_USERNAME, ADMIN_PASSWORD))
+    _, token = new_active_member(client, admin)
+    headers = auth(token)
+
+    colours = {}
+    for colour in ("IMPORTANT", "ATTENTION", "NORMAL"):
+        created = client.post(
+            "/api/posts", json={"text": f"Note {colour}", "color": colour}, headers=headers
+        )
+        assert created.status_code == 201, created.text
+        assert created.json()["color"] == colour
+        colours[created.json()["id"]] = colour
+
+    default = client.post("/api/posts", json={"text": "No colour sent"}, headers=headers)
+    assert default.status_code == 201
+    assert default.json()["color"] == "NORMAL"
+
+    feed = client.get("/api/posts", headers=headers).json()["posts"]
+    by_id = {item["id"]: item["color"] for item in feed}
+    for post_id, colour in colours.items():
+        assert by_id[post_id] == colour
+    assert by_id[default.json()["id"]] == "NORMAL"
+
+    # A colour outside the three states is rejected, not silently coerced.
+    bad = client.post("/api/posts", json={"text": "Purple", "color": "PURPLE"}, headers=headers)
+    assert bad.status_code == 422
+
+
+def test_existing_posts_without_a_colour_read_as_normal(client):
+    """Rows written before the colour column existed must not break the feed."""
+    import psycopg2
+
+    from .conftest import TEST_DATABASE_URL
+
+    admin = auth(login(client, ADMIN_USERNAME, ADMIN_PASSWORD))
+    _, token = new_active_member(client, admin)
+    post = client.post("/api/posts", json={"text": "Legacy row"}, headers=auth(token)).json()
+
+    conn = psycopg2.connect(TEST_DATABASE_URL)
+    conn.autocommit = True
+    try:
+        with conn.cursor() as cur:
+            cur.execute("UPDATE posts SET color = DEFAULT WHERE id = %s", (post["id"],))
+    finally:
+        conn.close()
+
+    feed = client.get("/api/posts", headers=auth(token)).json()["posts"]
+    assert next(item for item in feed if item["id"] == post["id"])["color"] == "NORMAL"

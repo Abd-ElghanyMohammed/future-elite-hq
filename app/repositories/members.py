@@ -18,6 +18,7 @@ COLUMNS = (
 # written on insert, from the constant.
 UPDATABLE = (
     "username",
+    "is_admin",
     "email",
     "role",
     "desk_slot",
@@ -250,6 +251,11 @@ def next_free_desk_slot(cur: RealDictCursor) -> int:
         """)
     row = cur.fetchone()
     return int(row["slot"]) if row else 500
+
+
+def lock_admin_guard(cur: RealDictCursor) -> None:
+    """Serialise admin-count decisions so two removals cannot both see two admins."""
+    cur.execute("SELECT pg_advisory_xact_lock(hashtext('members:admin_guard'))")
 
 
 def count_active_admins(cur: RealDictCursor) -> int:
