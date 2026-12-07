@@ -84,6 +84,12 @@ def test_join_does_not_use_a_slot_and_end_is_recorded(client, agora_on):
     assert joined["joined"] is True
     assert joined["channel"] == first["channel"]
     assert joined["usage"]["used"] == 1
+    refreshed = client.post(
+        "/api/meetings/start",
+        json={"meeting_id": first["meeting_id"], "uid": joined["uid"]},
+        headers=headers,
+    ).json()
+    assert refreshed["uid"] == joined["uid"] and refreshed["usage"]["used"] == 1
 
     ended = client.post(
         "/api/meetings/end", json={"meeting_id": first["meeting_id"]}, headers=headers

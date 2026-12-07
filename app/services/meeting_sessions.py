@@ -41,9 +41,9 @@ def usage() -> dict:
         return _usage(cur)
 
 
-def _mint(session: dict) -> dict:
+def _mint(session: dict, uid: int | None = None) -> dict:
     settings = get_settings()
-    uid = secrets.randbelow(2**31 - 2) + 1
+    uid = uid or secrets.randbelow(2**31 - 2) + 1
     lifetime = settings.meeting_token_seconds
     token = agora.build_rtc_token(
         settings.agora_app_id, settings.agora_app_certificate, session["channel"], uid, lifetime
@@ -66,7 +66,7 @@ def _require_configured() -> None:
         raise AgoraNotConfiguredError("Voice meetings are not configured on this server")
 
 
-def start(member: Member, join_meeting_id: uuid.UUID | None) -> dict:
+def start(member: Member, join_meeting_id: uuid.UUID | None, uid: int | None = None) -> dict:
     """Start a meeting (uses one of the month's slots) or join an open one (free)."""
     _require_configured()
     settings = get_settings()
@@ -77,7 +77,7 @@ def start(member: Member, join_meeting_id: uuid.UUID | None) -> dict:
                 raise NotFoundError("Meeting not found")
             if session["ended_at"] is not None:
                 raise MeetingEndedError("This meeting has ended")
-            out = _mint(session)
+            out = _mint(session, uid)
             out["joined"] = True
             out["usage"] = _usage(cur)
             return out

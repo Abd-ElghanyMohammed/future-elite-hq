@@ -612,6 +612,8 @@ class MeetingUsageOut(OutModel):
 class MeetingStartIn(InModel):
     # Omit to start a new meeting (uses one slot). Pass an open meeting's id to join it.
     meeting_id: uuid.UUID | None = None
+    # Only with meeting_id: reuse this uid to refresh a token for a client already in the channel.
+    uid: int | None = Field(default=None, ge=1, lt=2**31)
 
 
 class MeetingStartOut(OutModel):
