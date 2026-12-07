@@ -597,3 +597,42 @@ class MetaOut(OutModel):
 class ErrorOut(OutModel):
     detail: str
     code: str
+
+
+# --------------------------------------------------------------------------- live meetings
+
+
+class MeetingUsageOut(OutModel):
+    month: str
+    used: int
+    cap: int
+    remaining: int
+
+
+class MeetingStartIn(InModel):
+    # Omit to start a new meeting (uses one slot). Pass an open meeting's id to join it.
+    meeting_id: uuid.UUID | None = None
+
+
+class MeetingStartOut(OutModel):
+    meeting_id: uuid.UUID
+    joined: bool
+    app_id: str
+    channel: str
+    uid: int
+    token: str
+    expires_at: dt.datetime
+    started_at: dt.datetime
+    usage: MeetingUsageOut
+
+
+class MeetingEndIn(InModel):
+    meeting_id: uuid.UUID
+
+
+class MeetingEndOut(OutModel):
+    meeting_id: uuid.UUID
+    channel: str
+    started_at: dt.datetime
+    ended_at: dt.datetime
+    usage: MeetingUsageOut

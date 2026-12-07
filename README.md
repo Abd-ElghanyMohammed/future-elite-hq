@@ -55,6 +55,11 @@ lives in `localStorage`; every call goes to the same API the docs describe.
 | `ACTIVITY_WRITE_INTERVAL_SECONDS` | `60` | At most one `last_seen_at` write per member per interval |
 | `ONLINE_WINDOW_SECONDS` | `300` | A member counts as "online now" if seen within this window |
 | `INACTIVITY_NOTICE_DAYS` | `7` | A member returning after this many days gets the in-app welcome-back notice |
+| `AGORA_APP_ID` | - | Agora project App ID (public). Voice meetings answer 503 without it |
+| `AGORA_APP_CERTIFICATE` | - | Agora App Certificate. **Secret**: host environment only, never returned or logged |
+| `MEETING_MONTHLY_CAP` | `20` | Voice meetings the whole team may start per calendar month |
+| `MEETING_TIMEZONE` | `Africa/Cairo` | Timezone that decides where a month starts and ends |
+| `MEETING_TOKEN_SECONDS` | `7200` | Agora token lifetime |
 
 ## Tests and lint
 
@@ -158,6 +163,9 @@ one exactly once.
 | GET | `/api/tasks/{id}/submissions` | assignee or admin |
 | GET | `/api/meetings` | member: own; admin: all |
 | POST | `/api/admin/meetings` | admin |
+| POST | `/api/meetings/start` | member - starts a voice meeting (uses 1 of the month's slots) and returns an Agora RTC token; body `{"meeting_id": ...}` joins an open meeting instead, free. `409 meeting_cap_reached` at the cap, `503 agora_not_configured` without keys |
+| POST | `/api/meetings/end` | member who started it, or admin - body `{"meeting_id": ...}` |
+| GET | `/api/meetings/usage` | any member - `{month, used, cap, remaining}` |
 | GET | `/api/rooms` | any member (unread counts) |
 | GET | `/api/rooms/{id}/messages?before=&limit=` | any member of the room |
 | POST | `/api/rooms/{id}/messages` | any member of the room |

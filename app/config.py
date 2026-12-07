@@ -57,6 +57,11 @@ class Settings:
     activity_write_interval_seconds: int
     online_window_seconds: int
     inactivity_notice_days: int
+    agora_app_id: str | None = None
+    agora_app_certificate: str | None = field(default=None, repr=False)
+    meeting_monthly_cap: int = 20
+    meeting_timezone: str = "Africa/Cairo"
+    meeting_token_seconds: int = 7200
     secret_key_is_ephemeral: bool = field(default=False)
 
 
@@ -108,5 +113,10 @@ def get_settings() -> Settings:
         activity_write_interval_seconds=_int("ACTIVITY_WRITE_INTERVAL_SECONDS", 60),
         online_window_seconds=_int("ONLINE_WINDOW_SECONDS", 300),
         inactivity_notice_days=_int("INACTIVITY_NOTICE_DAYS", 7),
+        agora_app_id=(os.environ.get("AGORA_APP_ID", "").strip() or None),
+        agora_app_certificate=(os.environ.get("AGORA_APP_CERTIFICATE", "").strip() or None),
+        meeting_monthly_cap=_int("MEETING_MONTHLY_CAP", 20),
+        meeting_timezone=os.environ.get("MEETING_TIMEZONE", "").strip() or "Africa/Cairo",
+        meeting_token_seconds=_int("MEETING_TOKEN_SECONDS", 7200),
         secret_key_is_ephemeral=ephemeral,
     )
