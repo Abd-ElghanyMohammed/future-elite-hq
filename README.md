@@ -202,8 +202,10 @@ existing meeting, so repeated runs never duplicate the meeting.
 **Board colour.** Every post carries a `color`: `IMPORTANT` (red, must act),
 `ATTENTION` (yellow, important but not urgent) or `NORMAL` (green, ordinary). It is
 stored in `posts.color`, returned on every post, and defaults to `NORMAL` when a
-request omits it and for rows written before the column existed. A value outside the
-three is rejected with `422`, never coerced.
+request omits it and for rows written before the column existed. `red`, `yellow` and
+`green` are accepted on input in any case as aliases and stored as the canonical name,
+so a client that names colours by appearance works; the response always carries the
+canonical value. A value outside those six is rejected with `422`, never coerced.
 
 **Admin guards.** The server refuses to leave the team with no admin, whatever the
 client shows: an admin cannot remove their own account (`403 forbidden`), an admin

@@ -310,10 +310,30 @@ class PasswordChangeIn(InModel):
 # --------------------------------------------------------------------------- posts
 
 
+# The three board colours, plus the everyday words for them, accepted on input so a
+# client that names colours by appearance still works. Only the canonical name is stored.
+_COLOR_ALIASES = {
+    "IMPORTANT": PostColor.IMPORTANT,
+    "RED": PostColor.IMPORTANT,
+    "ATTENTION": PostColor.ATTENTION,
+    "YELLOW": PostColor.ATTENTION,
+    "NORMAL": PostColor.NORMAL,
+    "GREEN": PostColor.NORMAL,
+}
+
+
 class PostCreateIn(InModel):
     text: str = Field(min_length=1, max_length=MAX_POST_LENGTH)
     # Board colour. Omitted means NORMAL, so an old client keeps working.
     color: PostColor = PostColor.NORMAL
+
+    @field_validator("color", mode="before")
+    @classmethod
+    def _canonical_colour(cls, value: object) -> object:
+        """Accept red/yellow/green (any case) as aliases; store the canonical name."""
+        if isinstance(value, str):
+            return _COLOR_ALIASES.get(value.strip().upper(), value)
+        return value
 
     @field_validator("text")
     @classmethod

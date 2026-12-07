@@ -174,3 +174,30 @@ def test_existing_posts_without_a_colour_read_as_normal(client):
 
     feed = client.get("/api/posts", headers=auth(token)).json()["posts"]
     assert next(item for item in feed if item["id"] == post["id"])["color"] == "NORMAL"
+
+
+def test_colour_aliases_are_accepted_and_stored_canonically(client):
+    admin = auth(login(client, ADMIN_USERNAME, ADMIN_PASSWORD))
+    _, token = new_active_member(client, admin)
+    headers = auth(token)
+
+    for sent, canonical in (
+        ("red", "IMPORTANT"),
+        ("Yellow", "ATTENTION"),
+        ("GREEN", "NORMAL"),
+        ("important", "IMPORTANT"),
+    ):
+        created = client.post(
+            "/api/posts", json={"text": f"Alias {sent}", "color": sent}, headers=headers
+        )
+        assert created.status_code == 201, created.text
+        assert created.json()["color"] == canonical
+
+    feed = client.get("/api/posts", headers=headers).json()["posts"]
+    assert {p["color"] for p in feed} <= {"IMPORTANT", "ATTENTION", "NORMAL"}
+    assert (
+        client.post(
+            "/api/posts", json={"text": "Purple", "color": "purple"}, headers=headers
+        ).status_code
+        == 422
+    )
