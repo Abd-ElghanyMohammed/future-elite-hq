@@ -224,6 +224,14 @@ email anywhere in this product.
 interface, local-disk implementation, chosen by `STORAGE_BACKEND`). Types and sizes
 are validated while streaming; a rejected or failed upload leaves no partial file.
 
+## Voice meeting uid
+
+The Agora uid is derived from the member id so every client can map audio levels to a
+person: `uid = int(member_uuid.hex[:8], 16) & 0x7FFFFFFF`, and `1` if that is 0. Example:
+`12345678-...` is `305419896`. The server mints each token for that uid, so a client must
+join with the `uid` from the `/api/meetings/start` response. Refreshing a token is the same
+call with `{"meeting_id": ...}`. The uid is returned only by `/start`.
+
 ## Demo data
 
 ```bash

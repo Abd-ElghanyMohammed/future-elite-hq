@@ -22,11 +22,7 @@ router = APIRouter(prefix="/api/meetings", tags=["live meetings"])
 )
 def start_meeting(member: ReadyMember, payload: MeetingStartIn | None = None) -> MeetingStartOut:
     return MeetingStartOut.model_validate(
-        service.start(
-            member,
-            payload.meeting_id if payload else None,
-            payload.uid if payload else None,
-        )
+        service.start(member, payload.meeting_id if payload else None)
     )
 
 

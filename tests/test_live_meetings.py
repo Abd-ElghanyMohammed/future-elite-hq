@@ -89,7 +89,7 @@ def test_join_does_not_use_a_slot_and_end_is_recorded(client, agora_on):
         json={"meeting_id": first["meeting_id"], "uid": joined["uid"]},
         headers=headers,
     ).json()
-    assert refreshed["uid"] == joined["uid"] and refreshed["usage"]["used"] == 1
+    assert refreshed["uid"] == joined["uid"] == first["uid"] and refreshed["usage"]["used"] == 1
 
     ended = client.post(
         "/api/meetings/end", json={"meeting_id": first["meeting_id"]}, headers=headers
@@ -114,3 +114,16 @@ def test_requires_auth_and_config(client):
     if not (get_settings().agora_app_id and get_settings().agora_app_certificate):
         assert r.status_code == 503 and r.json()["code"] == "agora_not_configured"
         assert client.get("/api/meetings/usage", headers=headers).json()["used"] == 0
+
+
+def test_member_uid_rule():
+    import uuid
+
+    assert meeting_sessions.member_uid(uuid.UUID("00000000-aaaa-bbbb-cccc-dddddddddddd")) == 1
+    assert (
+        meeting_sessions.member_uid(uuid.UUID("12345678-aaaa-bbbb-cccc-dddddddddddd")) == 0x12345678
+    )
+    assert (
+        meeting_sessions.member_uid(uuid.UUID("fffffffe-aaaa-bbbb-cccc-dddddddddddd")) == 0x7FFFFFFE
+    )
+    assert meeting_sessions.member_uid(uuid.UUID("80000001-aaaa-bbbb-cccc-dddddddddddd")) == 1
