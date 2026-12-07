@@ -1,31 +1,15 @@
 from __future__ import annotations
 
+import time
 import uuid
 
-import psycopg2
-
-from .conftest import ADMIN_PASSWORD, ADMIN_USERNAME, TEST_DATABASE_URL
+from .conftest import ADMIN_PASSWORD, ADMIN_USERNAME
 from .helpers import auth, login, new_active_member
 
 
 def _room(client, headers, name="Team Lounge") -> dict:
     rooms = client.get("/api/rooms", headers=headers).json()["rooms"]
     return next(room for room in rooms if room["name"] == name)
-
-
-def _backdate(room_id: str, member_id: str, seconds: int) -> None:
-    """Age one stored position, so the stale filter can be tested without waiting."""
-    conn = psycopg2.connect(TEST_DATABASE_URL)
-    conn.autocommit = True
-    try:
-        with conn.cursor() as cur:
-            cur.execute(
-                "UPDATE room_positions SET updated_at = now() - make_interval(secs => %s) "
-                "WHERE room_id = %s AND member_id = %s",
-                (seconds, room_id, member_id),
-            )
-    finally:
-        conn.close()
 
 
 def test_two_members_see_each_other_move(client):
@@ -64,7 +48,7 @@ def test_two_members_see_each_other_move(client):
     both = client.get(f"/api/rooms/{room['id']}/positions", headers=auth(walker_token)).json()
     assert {item["member"]["id"] for item in both["positions"]} == {walker["id"], watcher["id"]}
 
-    # A second report overwrites the row instead of adding one.
+    # A second report overwrites the entry instead of adding one.
     client.post(
         f"/api/rooms/{room['id']}/position",
         json={"x": 4, "z": 5, "heading": 180},
@@ -88,22 +72,21 @@ def test_positions_are_per_room(client):
     assert elsewhere["positions"] == []
 
 
-def test_a_member_who_stops_reporting_drops_out(client):
+def test_a_member_who_stops_reporting_drops_out(client, monkeypatch):
+    from app.positions import board
+
     admin = auth(login(client, ADMIN_USERNAME, ADMIN_PASSWORD))
-    member, token = new_active_member(client, admin)
+    _, token = new_active_member(client, admin)
     headers = auth(token)
     room = _room(client, headers)
 
     client.post(f"/api/rooms/{room['id']}/position", json={"x": 2, "z": 2}, headers=headers)
-    assert (
-        len(client.get(f"/api/rooms/{room['id']}/positions", headers=headers).json()["positions"])
-        == 1
-    )
+    first = client.get(f"/api/rooms/{room['id']}/positions", headers=headers).json()
+    assert len(first["positions"]) == 1
 
-    ttl = client.get(f"/api/rooms/{room['id']}/positions", headers=headers).json()[
-        "stale_after_seconds"
-    ]
-    _backdate(room["id"], member["id"], ttl + 5)
+    # Age the entry past the TTL instead of waiting for it.
+    later = time.monotonic() + first["stale_after_seconds"] + 1
+    monkeypatch.setattr(board, "_clock", lambda: later)
 
     stale = client.get(f"/api/rooms/{room['id']}/positions", headers=headers).json()
     assert stale["positions"] == []
@@ -123,9 +106,8 @@ def test_leaving_the_room_clears_the_position(client):
     client.post(f"/api/rooms/{room['id']}/position", json={"x": 1, "z": 1}, headers=headers)
     left = client.delete(f"/api/rooms/{room['id']}/position", headers=headers)
     assert left.status_code == 204, left.text
-    assert (
-        client.get(f"/api/rooms/{room['id']}/positions", headers=headers).json()["positions"] == []
-    )
+    after = client.get(f"/api/rooms/{room['id']}/positions", headers=headers).json()
+    assert after["positions"] == []
 
 
 def test_unknown_room_is_404(client):
@@ -134,12 +116,8 @@ def test_unknown_room_is_404(client):
     headers = auth(token)
     missing = uuid.uuid4()
 
-    assert (
-        client.post(
-            f"/api/rooms/{missing}/position", json={"x": 0, "z": 0}, headers=headers
-        ).status_code
-        == 404
-    )
+    post = client.post(f"/api/rooms/{missing}/position", json={"x": 0, "z": 0}, headers=headers)
+    assert post.status_code == 404
     assert client.get(f"/api/rooms/{missing}/positions", headers=headers).status_code == 404
     assert client.delete(f"/api/rooms/{missing}/position", headers=headers).status_code == 404
 
@@ -155,12 +133,8 @@ def test_meeting_room_positions_are_members_only(client):
     assert created.status_code == 201, created.text
     room_id = created.json()["id"]
 
-    assert (
-        client.post(
-            f"/api/rooms/{room_id}/position", json={"x": 0, "z": 0}, headers=headers
-        ).status_code
-        == 404
-    )
+    post = client.post(f"/api/rooms/{room_id}/position", json={"x": 0, "z": 0}, headers=headers)
+    assert post.status_code == 404
     assert client.get(f"/api/rooms/{room_id}/positions", headers=headers).status_code == 404
 
 
@@ -197,3 +171,26 @@ def test_bad_coordinates_are_rejected(client):
     ok = client.post(url, json={"x": 0, "z": 0}, headers=headers)
     assert ok.status_code == 200, ok.text
     assert ok.json()["heading"] == 0.0
+
+
+def test_room_access_is_checked_once_per_minute(client, monkeypatch):
+    """A poll every 1.5s must not become a query every 1.5s."""
+    from app.repositories import rooms as rooms_repo
+
+    admin = auth(login(client, ADMIN_USERNAME, ADMIN_PASSWORD))
+    _, token = new_active_member(client, admin)
+    headers = auth(token)
+    room = _room(client, headers, "Shared Files")
+
+    calls = []
+    real = rooms_repo.can_access
+
+    def counting(*args, **kwargs):
+        calls.append(1)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr("app.services.room_positions.rooms_repo.can_access", counting)
+
+    for _ in range(4):
+        client.get(f"/api/rooms/{room['id']}/positions", headers=headers)
+    assert len(calls) == 1

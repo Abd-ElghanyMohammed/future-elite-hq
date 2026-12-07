@@ -262,19 +262,29 @@ no existing field changed.
 ## Live positions in a room
 
 The office is drawn by each browser, so the only shared state is where people are.
-`POST /api/rooms/{id}/position` with `{"x": 1.5, "z": -2.25, "heading": 90}` upserts one
-row per member per room and returns it with the server's `updated_at`; the client's clock
-is never trusted. `GET /api/rooms/{id}/positions` answers
+`POST /api/rooms/{id}/position` with `{"x": 1.5, "z": -2.25, "heading": 90}` records the
+caller's position and returns it with the server's `updated_at`; the client's clock is
+never trusted. `GET /api/rooms/{id}/positions` answers
 `{room_id, stale_after_seconds, positions: [{member, x, z, heading, updated_at}]}` and
 leaves out anyone whose last report is older than `POSITION_TTL_SECONDS`, so a closed tab
-cannot leave a ghost in the room. `DELETE /api/rooms/{id}/position` drops the caller's row
-at once, for leaving the room.
+cannot leave a ghost in the room. `DELETE /api/rooms/{id}/position` drops the caller's
+entry at once, for leaving the room.
 
-The table is one row per member per room, overwritten in place, so it never grows with
-time: a poll is one primary-key lookup joined to the member rows, and it never touches
-messages or posts. A member standing still still has to report now and then - the
-staleness rule cannot tell "not moving" from "gone" - so a client should keep a slow
-heartbeat (every second or two) for as long as the member is in the room.
+Positions live in process memory (`app/positions.py`), not in Postgres. Sixteen clients
+polling twice a second would put a database round trip behind every frame of movement,
+which is what exhausted the connection pool on the free-tier container; measured under
+two polling browsers, the pool ran dry and requests turned into 500s. So, like the
+websocket fan-out, positions need a single uvicorn worker, and a restart costs at most one
+heartbeat of movement because every client reports again within two seconds. There is one
+entry per member per room and stale entries are dropped on read, so the map never grows
+past the room's membership. Room access still comes from the database, but the answer is
+cached per member and room for a minute. `migrations/005_room_positions.sql` created a
+table for the first version of this; the running code no longer uses it, and it is kept
+only as the shape for a future multi-worker store.
+
+A member standing still still has to report now and then - the staleness rule cannot tell
+"not moving" from "gone" - so the client sends the same position every two seconds while
+the member is in the room, and deletes it on leaving.
 
 ## Voice meeting uid
 

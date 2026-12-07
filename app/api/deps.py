@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import threading
+import time
 import uuid
 from typing import Annotated
 
@@ -48,7 +50,7 @@ def get_current_member(
     return member
 
 
-def require_ready(member: Annotated[Member, Depends(get_current_member)]) -> Member:
+def _check_ready(member: Member) -> Member:
     """First-login gates.
 
     A member who still has to change their password, or has not filled in the
@@ -61,6 +63,52 @@ def require_ready(member: Annotated[Member, Depends(get_current_member)]) -> Mem
     return member
 
 
+def require_ready(member: Annotated[Member, Depends(get_current_member)]) -> Member:
+    return _check_ready(member)
+
+
+MEMBER_CACHE_SECONDS = 30.0
+_MAX_CACHED_TOKENS = 4096
+
+_member_cache: dict[str, tuple[float, Member]] = {}
+_member_cache_lock = threading.Lock()
+
+
+def get_hot_member(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
+) -> Member:
+    """Token to member for the routes a client hits several times a second.
+
+    Same token and the same readiness gates as get_current_member, but the member
+    row is kept for MEMBER_CACHE_SECONDS so a poll does not cost a database round
+    trip. Only the live-position routes use this; everywhere else keeps the
+    per-request lookup, so a removed member is refused on their next ordinary call
+    even if a cached position poll still works for a few seconds.
+    """
+    if credentials is None or not credentials.credentials:
+        raise AuthError("Not authenticated")
+    token = credentials.credentials
+    now = time.monotonic()
+    with _member_cache_lock:
+        hit = _member_cache.get(token)
+    if hit is not None and now - hit[0] < MEMBER_CACHE_SECONDS:
+        member = hit[1]
+    else:
+        member = member_from_token(token)
+        with _member_cache_lock:
+            if len(_member_cache) >= _MAX_CACHED_TOKENS:
+                cutoff = now - MEMBER_CACHE_SECONDS
+                for stale in [key for key, (at, _) in _member_cache.items() if at < cutoff]:
+                    _member_cache.pop(stale, None)
+            _member_cache[token] = (now, member)
+    activity_service.touch(member)
+    return member
+
+
+def require_hot_member(member: Annotated[Member, Depends(get_hot_member)]) -> Member:
+    return _check_ready(member)
+
+
 def require_admin(member: Annotated[Member, Depends(require_ready)]) -> Member:
     if not member.is_admin:
         raise ForbiddenError("Admin only")
@@ -70,3 +118,4 @@ def require_admin(member: Annotated[Member, Depends(require_ready)]) -> Member:
 CurrentMember = Annotated[Member, Depends(get_current_member)]
 ReadyMember = Annotated[Member, Depends(require_ready)]
 AdminMember = Annotated[Member, Depends(require_admin)]
+HotMember = Annotated[Member, Depends(require_hot_member)]

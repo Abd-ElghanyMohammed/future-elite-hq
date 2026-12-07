@@ -19,7 +19,7 @@ from ..schemas import (
 )
 from ..services import chat as chat_service
 from ..services import room_positions as positions_service
-from .deps import AdminMember, ReadyMember
+from .deps import AdminMember, HotMember, ReadyMember
 
 router = APIRouter(prefix="/api/rooms", tags=["chat"])
 admin_router = APIRouter(prefix="/api/admin/rooms", tags=["admin"])
@@ -101,7 +101,7 @@ def mark_read(room_id: uuid.UUID, payload: ReadIn, member: ReadyMember) -> ReadO
     response_model=PositionOut,
     summary="Report where you are standing in the room",
 )
-def report_position(room_id: uuid.UUID, payload: PositionIn, member: ReadyMember) -> PositionOut:
+def report_position(room_id: uuid.UUID, payload: PositionIn, member: HotMember) -> PositionOut:
     return PositionOut.model_validate(positions_service.report(member, room_id, payload))
 
 
@@ -110,7 +110,7 @@ def report_position(room_id: uuid.UUID, payload: PositionIn, member: ReadyMember
     response_model=RoomPositionsOut,
     summary="Everyone's last position in the room; silent members are left out",
 )
-def list_positions(room_id: uuid.UUID, member: ReadyMember) -> RoomPositionsOut:
+def list_positions(room_id: uuid.UUID, member: HotMember) -> RoomPositionsOut:
     return RoomPositionsOut.model_validate(positions_service.overview(member, room_id))
 
 
@@ -119,7 +119,7 @@ def list_positions(room_id: uuid.UUID, member: ReadyMember) -> RoomPositionsOut:
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Drop your position now, for leaving the room",
 )
-def clear_position(room_id: uuid.UUID, member: ReadyMember) -> None:
+def clear_position(room_id: uuid.UUID, member: HotMember) -> None:
     positions_service.clear(member, room_id)
 
 
