@@ -27,6 +27,7 @@ from ..config import get_settings
 from ..errors import NotFoundError
 from ..models import Member, RoomPosition
 from ..positions import board
+from ..presence import presence
 from ..repositories import rooms as rooms_repo
 from ..schemas import PositionIn
 
@@ -76,7 +77,7 @@ def overview(member: Member, room_id: uuid.UUID) -> dict:
     return {
         "room_id": room_id,
         "stale_after_seconds": stale_after,
-        "positions": board.snapshot(room_id, stale_after),
+        "positions": board.snapshot(room_id, stale_after, keep=presence.present(room_id)),
     }
 
 

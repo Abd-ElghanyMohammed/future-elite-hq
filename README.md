@@ -232,9 +232,10 @@ never count). Marking seen is an upsert, so it is safe to call repeatedly.
   derived from it, and `POST /api/rooms/{id}/read` can only move forward.
 - `GET /api/rooms/{id}/messages` pages by `before=<seq>`, returning messages in
   ascending order with `next_cursor`.
-- The websocket sends `hello` with the room's `last_seq`, then streams
-  `{"type": "message", ...}`. Connect with `after_seq` to replay what was missed
-  while offline; `{"type": "ping"}` gets `{"type": "pong"}`.
+- The websocket sends `hello` with the room's `last_seq`, then a presence
+  `snapshot`, then streams `{"type": "message", ...}`. Connect with `after_seq` to
+  replay what was missed while offline; `{"type": "ping"}` gets `{"type": "pong"}`.
+  Presence frames are described under "Live positions in a room".
 - Voice notes are stored through the storage interface with mime type, size and
   duration; `file_url` streams them back.
 
@@ -282,9 +283,33 @@ cached per member and room for a minute. `migrations/005_room_positions.sql` cre
 table for the first version of this; the running code no longer uses it, and it is kept
 only as the shape for a future multi-worker store.
 
-A member standing still still has to report now and then - the staleness rule cannot tell
-"not moving" from "gone" - so the client sends the same position every two seconds while
-the member is in the room, and deletes it on leaving.
+### Presence over the websocket
+
+Polling was the wrong shape for this. Two timers - a write every two seconds and a poll
+1.5 s after each answer - are both throttled by the browser to about once a minute in a
+tab that is not in the foreground, which is what made one laptop's second window fall a
+minute or two behind. A socket is not a timer, and messages reach a hidden tab.
+
+The same socket the chat already uses carries presence. Connect to
+`/ws/rooms/{id}?token=<session token>`; the handshake runs the same token and room-access
+checks as the HTTP routes and closes `4401` on a bad token.
+
+- On connect the server sends `{"type": "snapshot", "stale_after_seconds": 15,
+  "members": [{"member_id", "name", "x", "y", "heading", "ts"}]}`.
+- The client sends `{"type": "pos", "x": ..., "y": ..., "heading": ...}` when it moved or
+  turned, at most one frame per 100 ms; extra frames inside the window are dropped.
+- Everyone in the room receives `{"type": "delta", "members": [...]}` at most once per
+  100 ms, carrying only the members that changed. Deltas go to every socket in the room,
+  including the one that moved; a client ignores its own `member_id`.
+- When a socket closes, everyone else receives `{"type": "gone", "member_ids": [...]}`
+  immediately, so a departing member disappears at once instead of waiting out the TTL.
+
+Presence is the open socket, not the freshness of a position: a member whose tab stops
+moving stays drawn at their last position for as long as the socket is open, and only a
+close removes them. `stale_after_seconds` and `POSITION_TTL_SECONDS` still govern the
+HTTP fallback path, and the fallback keeps entries for socket-present members so an idle
+member is not pruned by someone else's poll. A socket that will not open falls back to
+`POST`/`GET /api/rooms/{id}/position[s]`, whose contract is unchanged.
 
 ## Voice meeting uid
 

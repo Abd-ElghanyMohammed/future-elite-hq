@@ -167,6 +167,7 @@ def test_websocket_pushes_new_messages(client):
         hello = websocket.receive_json()
         assert hello["type"] == "hello"
         assert hello["room_id"] == room["id"]
+        assert websocket.receive_json()["type"] == "snapshot"
 
         sent = client.post(
             f"/api/rooms/{room['id']}/messages",

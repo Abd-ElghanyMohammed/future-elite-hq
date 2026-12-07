@@ -6,9 +6,13 @@ Protocol (server -> client):
   {"type": "message_deleted", "room_id", "message_id"}
   {"type": "read", "room_id", "member_id", "last_read_seq"}
   {"type": "pong"}
+  {"type": "snapshot", "stale_after_seconds", "members": [...]}   # on connect
+  {"type": "delta", "members": [...]}                             # coalesced, 100 ms
+  {"type": "gone", "member_ids": [...]}                           # socket closed
   {"type": "error", "code", "detail"}
 
-Client -> server: {"type": "ping"}; anything else is ignored.
+Client -> server: {"type": "ping"} or
+{"type": "pos", "x", "y", "heading"} (at most one per 100 ms); anything else is ignored.
 
 Connect with ?token=<bearer token>&after_seq=<last seq you have> to replay
 messages missed while disconnected.
@@ -24,6 +28,7 @@ from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect
 from starlette.concurrency import run_in_threadpool
 
 from ..errors import AppError, AuthError
+from ..presence import presence
 from ..realtime import hub
 from ..services import chat as chat_service
 from .deps import member_from_token
@@ -85,15 +90,23 @@ async def room_socket(
         for message in replayed:
             await websocket.send_json(chat_service.message_event(message))
 
+        await presence.join(room_id, websocket, member)
+
         while True:
             raw = await websocket.receive_text()
             try:
                 payload = json.loads(raw)
             except json.JSONDecodeError:
                 continue
-            if isinstance(payload, dict) and payload.get("type") == "ping":
+            if not isinstance(payload, dict):
+                continue
+            kind = payload.get("type")
+            if kind == "ping":
                 await websocket.send_json({"type": "pong"})
+            elif kind == "pos":
+                await presence.move(room_id, websocket, member, payload)
     except WebSocketDisconnect:
         pass
     finally:
+        await presence.leave(room_id, websocket)
         await hub.leave(room_key, websocket)

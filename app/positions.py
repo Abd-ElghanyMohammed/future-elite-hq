@@ -52,14 +52,26 @@ class PositionBoard:
                 self._drop_oldest_room()
         return position
 
-    def snapshot(self, room_id: uuid.UUID, ttl_seconds: int) -> list[RoomPosition]:
-        """Everyone who reported within the TTL, ordered so every client draws the same way."""
+    def snapshot(
+        self,
+        room_id: uuid.UUID,
+        ttl_seconds: int,
+        keep: frozenset[uuid.UUID] = frozenset(),
+    ) -> list[RoomPosition]:
+        """Everyone who reported within the TTL, ordered so every client draws the same way.
+
+        `keep` names members who are present through an open socket. Their entry is
+        never dropped for age: a member who stops moving is still in the room, and
+        their last position is what everyone should keep drawing.
+        """
         cutoff = self._clock() - ttl_seconds
         with self._lock:
             room = self._rooms.get(room_id)
             if not room:
                 return []
-            for member_id in [key for key, (_, seen) in room.items() if seen < cutoff]:
+            for member_id in [
+                key for key, (_, seen) in room.items() if seen < cutoff and key not in keep
+            ]:
                 room.pop(member_id, None)
             if not room:
                 self._rooms.pop(room_id, None)
@@ -67,6 +79,12 @@ class PositionBoard:
             positions = [position for position, _ in room.values()]
         positions.sort(key=lambda item: (item.member.display_name, str(item.member.id)))
         return positions
+
+    def latest(self, room_id: uuid.UUID, member_id: uuid.UUID) -> RoomPosition | None:
+        """The last position a member reported, however old. Presence, not freshness."""
+        with self._lock:
+            entry = (self._rooms.get(room_id) or {}).get(member_id)
+        return entry[0] if entry else None
 
     def clear(self, room_id: uuid.UUID, member_id: uuid.UUID) -> None:
         with self._lock:
