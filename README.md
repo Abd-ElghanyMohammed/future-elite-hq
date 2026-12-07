@@ -60,6 +60,7 @@ lives in `localStorage`; every call goes to the same API the docs describe.
 | `SWEEP_INTERVAL_SECONDS` | `60` | Background missed-deadline sweep interval |
 | `ACTIVITY_WRITE_INTERVAL_SECONDS` | `60` | At most one `last_seen_at` write per member per interval |
 | `ONLINE_WINDOW_SECONDS` | `300` | A member counts as "online now" if seen within this window |
+| `POSITION_TTL_SECONDS` | `15` | A member's position in a room is left out of reads after this many seconds of silence |
 | `INACTIVITY_NOTICE_DAYS` | `7` | A member returning after this many days gets the in-app welcome-back notice |
 | `AGORA_APP_ID` | - | Agora project App ID (public). Voice meetings answer 503 without it |
 | `AGORA_APP_CERTIFICATE` | - | Agora App Certificate. **Secret**: host environment only, never returned or logged |
@@ -177,6 +178,9 @@ one exactly once.
 | POST | `/api/rooms/{id}/messages` | any member of the room |
 | POST | `/api/rooms/{id}/messages/voice` | any member of the room (multipart audio) |
 | POST | `/api/rooms/{id}/read` | any member of the room |
+| POST | `/api/rooms/{id}/position` | any member of the room - body `{"x": ..., "z": ..., "heading": ...}`; the server stamps the time |
+| GET | `/api/rooms/{id}/positions` | any member of the room - everyone's last position, silent members left out |
+| DELETE | `/api/rooms/{id}/position` | any member of the room - drop your position now (leaving the room) |
 | DELETE | `/api/rooms/{id}/messages/{message_id}` | author or admin |
 | POST | `/api/admin/rooms` | admin |
 | GET | `/api/admin/activity?inactive_days=` | admin (who is online, who has gone quiet) |
@@ -254,6 +258,23 @@ touch the database.
 seen) and `is_online` (true if seen within `ONLINE_WINDOW_SECONDS`, false otherwise, including
 never seen) for every member, not only for admins. `/api/me` carries `is_online` too. Additive:
 no existing field changed.
+
+## Live positions in a room
+
+The office is drawn by each browser, so the only shared state is where people are.
+`POST /api/rooms/{id}/position` with `{"x": 1.5, "z": -2.25, "heading": 90}` upserts one
+row per member per room and returns it with the server's `updated_at`; the client's clock
+is never trusted. `GET /api/rooms/{id}/positions` answers
+`{room_id, stale_after_seconds, positions: [{member, x, z, heading, updated_at}]}` and
+leaves out anyone whose last report is older than `POSITION_TTL_SECONDS`, so a closed tab
+cannot leave a ghost in the room. `DELETE /api/rooms/{id}/position` drops the caller's row
+at once, for leaving the room.
+
+The table is one row per member per room, overwritten in place, so it never grows with
+time: a poll is one primary-key lookup joined to the member rows, and it never touches
+messages or posts. A member standing still still has to report now and then - the
+staleness rule cannot tell "not moving" from "gone" - so a client should keep a slow
+heartbeat (every second or two) for as long as the member is in the room.
 
 ## Voice meeting uid
 

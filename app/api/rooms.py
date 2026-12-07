@@ -8,13 +8,17 @@ from ..schemas import (
     MessageCreateIn,
     MessageListOut,
     MessageOut,
+    PositionIn,
+    PositionOut,
     ReadIn,
     ReadOut,
     RoomCreateIn,
     RoomListOut,
     RoomOut,
+    RoomPositionsOut,
 )
 from ..services import chat as chat_service
+from ..services import room_positions as positions_service
 from .deps import AdminMember, ReadyMember
 
 router = APIRouter(prefix="/api/rooms", tags=["chat"])
@@ -90,6 +94,33 @@ def send_voice(
 def mark_read(room_id: uuid.UUID, payload: ReadIn, member: ReadyMember) -> ReadOut:
     last_read = chat_service.mark_read(member, room_id, payload.seq)
     return ReadOut(room_id=room_id, last_read_seq=last_read)
+
+
+@router.post(
+    "/{room_id}/position",
+    response_model=PositionOut,
+    summary="Report where you are standing in the room",
+)
+def report_position(room_id: uuid.UUID, payload: PositionIn, member: ReadyMember) -> PositionOut:
+    return PositionOut.model_validate(positions_service.report(member, room_id, payload))
+
+
+@router.get(
+    "/{room_id}/positions",
+    response_model=RoomPositionsOut,
+    summary="Everyone's last position in the room; silent members are left out",
+)
+def list_positions(room_id: uuid.UUID, member: ReadyMember) -> RoomPositionsOut:
+    return RoomPositionsOut.model_validate(positions_service.overview(member, room_id))
+
+
+@router.delete(
+    "/{room_id}/position",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Drop your position now, for leaving the room",
+)
+def clear_position(room_id: uuid.UUID, member: ReadyMember) -> None:
+    positions_service.clear(member, room_id)
 
 
 @router.delete(

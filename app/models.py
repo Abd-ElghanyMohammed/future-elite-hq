@@ -342,6 +342,18 @@ class Message:
 
 
 @dataclass(frozen=True)
+class RoomPosition:
+    """Where a member is standing in a room, as of their last report."""
+
+    room_id: uuid.UUID
+    member: MemberSummary
+    x: float
+    z: float
+    heading: float
+    updated_at: dt.datetime
+
+
+@dataclass(frozen=True)
 class ActivityEntry:
     member: MemberSummary
     role: str | None

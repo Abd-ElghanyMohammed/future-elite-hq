@@ -19,5 +19,13 @@ SECTION_PATTERN_DESCRIPTION = "1-20 characters, e.g. 'A' or 'Section 3'"
 
 MAX_POST_LENGTH = 2000
 MAX_MESSAGE_LENGTH = 4000
+# Sanity bound on a room position: far outside any office, but rejects NaN and 1e300.
+MAX_POSITION_COORDINATE = 100_000.0
 
-__all__ = ["DEPARTMENT", "EMOJIS", "MAX_MESSAGE_LENGTH", "MAX_POST_LENGTH"]
+__all__ = [
+    "DEPARTMENT",
+    "EMOJIS",
+    "MAX_MESSAGE_LENGTH",
+    "MAX_POSITION_COORDINATE",
+    "MAX_POST_LENGTH",
+]

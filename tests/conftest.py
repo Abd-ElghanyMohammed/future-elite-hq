@@ -43,8 +43,9 @@ TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL") or _with_dbname(_base_ur
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
 
 TRUNCATE = (
-    "TRUNCATE meeting_sessions, room_reads, messages, room_members, rooms, meetings, "
-    "submissions, tasks, board_seen, reactions, posts, members RESTART IDENTITY CASCADE"
+    "TRUNCATE meeting_sessions, room_positions, room_reads, messages, room_members, "
+    "rooms, meetings, submissions, tasks, board_seen, reactions, posts, members "
+    "RESTART IDENTITY CASCADE"
 )
 
 

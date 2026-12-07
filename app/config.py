@@ -65,6 +65,7 @@ class Settings:
     sweep_interval_seconds: int
     activity_write_interval_seconds: int
     online_window_seconds: int
+    position_ttl_seconds: int
     inactivity_notice_days: int
     agora_app_id: str | None = None
     agora_app_certificate: str | None = field(default=None, repr=False)
@@ -128,6 +129,7 @@ def get_settings() -> Settings:
         sweep_interval_seconds=_int("SWEEP_INTERVAL_SECONDS", 60),
         activity_write_interval_seconds=_int("ACTIVITY_WRITE_INTERVAL_SECONDS", 60),
         online_window_seconds=_int("ONLINE_WINDOW_SECONDS", 300),
+        position_ttl_seconds=_int("POSITION_TTL_SECONDS", 15),
         inactivity_notice_days=_int("INACTIVITY_NOTICE_DAYS", 7),
         agora_app_id=(os.environ.get("AGORA_APP_ID", "").strip() or None),
         agora_app_certificate=(os.environ.get("AGORA_APP_CERTIFICATE", "").strip() or None),

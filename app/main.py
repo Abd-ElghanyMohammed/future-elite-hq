@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import math
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -40,6 +41,12 @@ log = logging.getLogger(__name__)
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 FRONTEND_DIR = STATIC_DIR / "frontend"
+
+
+def _json_float(value: float) -> float | str:
+    """Validation errors echo the input they rejected. NaN and infinity are not JSON,
+    so a body carrying one would turn a 422 into a 500 while building the response."""
+    return value if math.isfinite(value) else repr(value)
 
 
 class SPAStaticFiles(StaticFiles):
@@ -123,7 +130,7 @@ def create_app() -> FastAPI:
             content={
                 "detail": "Request validation failed",
                 "code": "validation_error",
-                "errors": jsonable_encoder(exc.errors()),
+                "errors": jsonable_encoder(exc.errors(), custom_encoder={float: _json_float}),
             },
         )
 

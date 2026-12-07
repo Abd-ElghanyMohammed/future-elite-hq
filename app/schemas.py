@@ -10,13 +10,14 @@ Timestamps are ISO 8601. A timestamp without an offset is read as UTC.
 from __future__ import annotations
 
 import datetime as dt
+import math
 import re
 import uuid
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from .constants import MAX_MESSAGE_LENGTH, MAX_POST_LENGTH
+from .constants import MAX_MESSAGE_LENGTH, MAX_POSITION_COORDINATE, MAX_POST_LENGTH
 from .models import MeetingKind, MeetingStatus, MessageKind, PostColor, RoomKind, TaskStatus
 
 Emoji = Literal["🔥", "👏", "😂", "🎯", "👍"]
@@ -578,6 +579,43 @@ class ReadIn(InModel):
 class ReadOut(OutModel):
     room_id: uuid.UUID
     last_read_seq: int
+
+
+class PositionIn(InModel):
+    """Where the caller is standing. The server stamps the time, never the client."""
+
+    x: float = Field(description="Metres along the room's x axis.")
+    z: float = Field(description="Metres along the room's z axis.")
+    heading: float = Field(default=0.0, description="Facing in degrees, clockwise from north.")
+
+    @field_validator("x", "z", "heading")
+    @classmethod
+    def _finite(cls, value: float) -> float:
+        if not math.isfinite(value) or abs(value) > MAX_POSITION_COORDINATE:
+            raise ValueError("must be a finite number within +/-100000")
+        return value
+
+
+class MemberPositionOut(OutModel):
+    member: MemberSummaryOut
+    x: float
+    z: float
+    heading: float
+    updated_at: dt.datetime = Field(
+        description="Server time of the last report, not the client's clock."
+    )
+
+
+class PositionOut(MemberPositionOut):
+    room_id: uuid.UUID
+
+
+class RoomPositionsOut(OutModel):
+    room_id: uuid.UUID
+    stale_after_seconds: int = Field(
+        description="Members silent for longer than this are left out of the list."
+    )
+    positions: list[MemberPositionOut]
 
 
 # ---------------------------------------------------------------------------- misc
