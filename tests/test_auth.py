@@ -119,3 +119,81 @@ def test_password_change_requires_the_current_password(client):
         json={"username": created["member"]["username"], "password": created["password"]},
     )
     assert old_login.status_code == 401
+
+
+def test_member_can_change_own_username_from_the_profile_form(client):
+    admin = auth(login(client, ADMIN_USERNAME, ADMIN_PASSWORD))
+    created = create_member(client, admin)
+    old_username = created["member"]["username"]
+    token = activate(client, old_username, created["password"])
+    headers = auth(token)
+
+    new_username = f"renamed{old_username[-6:]}"
+    renamed = client.patch(
+        "/api/me/profile",
+        json={
+            "student_code": "SC-2026-9001",
+            "phone": "+201012345678",
+            "section": "B",
+            "username": new_username,
+        },
+        headers=headers,
+    )
+    assert renamed.status_code == 200, renamed.text
+    assert renamed.json()["username"] == new_username
+
+    # The token they already hold keeps working; saving a new username does not sign them out.
+    assert client.get("/api/posts", headers=headers).status_code == 200
+    assert client.get("/api/me", headers=headers).json()["username"] == new_username
+
+    # The old username stops signing in and the new one starts.
+    old_login = client.post(
+        "/api/auth/login", json={"username": old_username, "password": DEFAULT_MEMBER_PASSWORD}
+    )
+    assert old_login.status_code == 401
+    new_login = client.post(
+        "/api/auth/login", json={"username": new_username, "password": DEFAULT_MEMBER_PASSWORD}
+    )
+    assert new_login.status_code == 200
+
+    # A username somebody else already has is a clean 409, not a 500.
+    taken = client.patch(
+        "/api/me/profile",
+        json={
+            "student_code": "SC-2026-9001",
+            "phone": "+201012345678",
+            "section": "B",
+            "username": ADMIN_USERNAME,
+        },
+        headers=headers,
+    )
+    assert taken.status_code == 409, taken.text
+    assert taken.json()["code"] == "conflict"
+    assert "already taken" in taken.json()["detail"]
+
+    # The format rules from the admin create path apply here too.
+    bad = client.patch(
+        "/api/me/profile",
+        json={
+            "student_code": "SC-2026-9001",
+            "phone": "+201012345678",
+            "section": "B",
+            "username": "Not A Username!",
+        },
+        headers=headers,
+    )
+    assert bad.status_code == 422, bad.text
+
+    # Uppercase is normalised, not rejected.
+    shouted = client.patch(
+        "/api/me/profile",
+        json={
+            "student_code": "SC-2026-9001",
+            "phone": "+201012345678",
+            "section": "B",
+            "username": new_username.upper(),
+        },
+        headers=headers,
+    )
+    assert shouted.status_code == 200, shouted.text
+    assert shouted.json()["username"] == new_username

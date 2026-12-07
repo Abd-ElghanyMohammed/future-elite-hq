@@ -174,6 +174,7 @@ def set_profile(
     student_code: str,
     phone: str,
     section: str,
+    username: str | None = None,
 ) -> Member | None:
     cur.execute(
         f"""
@@ -182,11 +183,12 @@ def set_profile(
             phone = %s,
             section = %s,
             display_name = COALESCE(%s, display_name),
+            username = COALESCE(%s, username),
             profile_completed = true
         WHERE id = %s AND deleted_at IS NULL
         RETURNING {COLUMNS}
         """,
-        (student_code, phone, section, display_name, member_id),
+        (student_code, phone, section, display_name, username, member_id),
     )
     row = cur.fetchone()
     return _to_member(row) if row else None

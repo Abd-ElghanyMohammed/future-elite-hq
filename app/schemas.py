@@ -253,6 +253,19 @@ class ProfileUpdateIn(InModel):
     phone: str = Field(min_length=6, max_length=30)
     section: str = Field(min_length=1, max_length=20)
     display_name: str | None = Field(default=None, min_length=1, max_length=80)
+    username: str | None = Field(default=None, min_length=3, max_length=32)
+
+    @field_validator("username")
+    @classmethod
+    def _valid_username(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip().lower()
+        if not USERNAME_PATTERN.match(value):
+            raise ValueError(
+                "username must be 3-32 characters of lowercase letters, digits, '.', '_' or '-'"
+            )
+        return value
 
     @field_validator("student_code")
     @classmethod

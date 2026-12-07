@@ -44,6 +44,12 @@ def update_profile(member: Member, payload: ProfileUpdateIn) -> MeView:
     with db.session() as cur:
         if members_repo.student_code_taken(cur, payload.student_code, exclude_id=member.id):
             raise ConflictError("That student code is already registered")
+        if (
+            payload.username
+            and payload.username != member.username
+            and members_repo.username_taken(cur, payload.username, exclude_id=member.id)
+        ):
+            raise ConflictError(f"Username '{payload.username}' is already taken")
         updated = members_repo.set_profile(
             cur,
             member.id,
@@ -51,6 +57,7 @@ def update_profile(member: Member, payload: ProfileUpdateIn) -> MeView:
             student_code=payload.student_code,
             phone=payload.phone,
             section=payload.section,
+            username=payload.username,
         )
     if updated is None:
         raise NotFoundError("Member not found")
