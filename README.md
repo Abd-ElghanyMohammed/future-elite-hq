@@ -47,7 +47,13 @@ lives in `localStorage`; every call goes to the same API the docs describe.
 | `ADMIN_DISPLAY_NAME` | `Team Leader` | Display name for that account |
 | `TOKEN_TTL_MINUTES` | `10080` (7 days) | Token lifetime |
 | `UPLOAD_DIR` | `./uploads` | Local storage root for submissions and voice notes |
-| `STORAGE_BACKEND` | `local` | Storage implementation. Only `local` exists; anything else fails at startup |
+| `STORAGE_BACKEND` | `local` | `local` (disk, under `UPLOAD_DIR`) or `s3` (any S3-compatible bucket). Anything else fails at startup |
+| `S3_ENDPOINT` | - | S3 endpoint URL. Falls back to `AWS_ENDPOINT_URL_S3` |
+| `S3_REGION` | - | S3 region. Falls back to `AWS_REGION` |
+| `S3_BUCKET` | - | Bucket for submissions and voice notes. Falls back to `AWS_BUCKET` |
+| `S3_ACCESS_KEY_ID` | - | Access key id. Falls back to `AWS_ACCESS_KEY_ID` |
+| `S3_SECRET_ACCESS_KEY` | - | Secret access key. Falls back to `AWS_SECRET_ACCESS_KEY`. Secret: host environment only |
+| `S3_PREFIX` | - | Optional key prefix inside the bucket, for sharing one bucket between apps |
 | `MAX_SUBMISSION_MB` | `10` | Submission upload cap |
 | `MAX_VOICE_MB` | `10` | Voice note cap |
 | `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Comma-separated origins for the 3D front end |
@@ -221,8 +227,10 @@ the login response and `/api/board/summary` carry
 email anywhere in this product.
 
 **Uploads.** Submissions and voice notes go through `app/storage.py` (`Storage`
-interface, local-disk implementation, chosen by `STORAGE_BACKEND`). Types and sizes
-are validated while streaming; a rejected or failed upload leaves no partial file.
+interface, chosen by `STORAGE_BACKEND`): local disk, or any S3-compatible bucket.
+Types and sizes are validated while streaming; a rejected or failed upload leaves no
+partial file. Both backends write the same keys, so switching between them does not
+touch the database.
 
 ## Presence on the roster
 
@@ -265,8 +273,10 @@ python -m app.migrate && uvicorn app.main:app --host 0.0.0.0 --port $PORT
   workers, replace `app/realtime.py` with Postgres `LISTEN/NOTIFY` or Redis
   pub/sub; message replay via `after_seq` already covers pushes missed during a
   restart.
-- Uploads on an ephemeral disk (Render free tier) disappear on deploy or
-  spin-down. Add an S3/R2 implementation of `Storage` before real use.
+- A host with an ephemeral disk (Render's free tier, or any container that is
+  replaced on deploy) must run with `STORAGE_BACKEND=s3` and a bucket, or uploads
+  disappear on the next restart. `S3Storage` is built for exactly that: Neon Object
+  Storage, Cloudflare R2, Backblaze B2 and AWS S3 all work with the `S3_*` settings.
 
 ## Known gaps
 

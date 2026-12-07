@@ -30,6 +30,15 @@ def _bool(name: str, default: bool) -> bool:
     return raw.strip().lower() in {"1", "true", "yes", "on"}
 
 
+def _first_env(*names: str) -> str | None:
+    """First non-empty environment value among names, else None."""
+    for name in names:
+        value = os.environ.get(name, "").strip()
+        if value:
+            return value
+    return None
+
+
 def _int(name: str, default: int) -> int:
     raw = os.environ.get(name)
     if raw is None or raw.strip() == "":
@@ -63,6 +72,13 @@ class Settings:
     meeting_timezone: str = "Africa/Cairo"
     meeting_token_seconds: int = 7200
     secret_key_is_ephemeral: bool = field(default=False)
+    # Object storage (STORAGE_BACKEND=s3). Empty means "not configured".
+    s3_endpoint: str | None = None
+    s3_bucket: str | None = None
+    s3_region: str | None = None
+    s3_prefix: str = ""
+    s3_access_key_id: str | None = field(default=None, repr=False)
+    s3_secret_access_key: str | None = field(default=None, repr=False)
 
 
 def _default_database_url() -> str:
@@ -119,4 +135,10 @@ def get_settings() -> Settings:
         meeting_timezone=os.environ.get("MEETING_TIMEZONE", "").strip() or "Africa/Cairo",
         meeting_token_seconds=_int("MEETING_TOKEN_SECONDS", 7200),
         secret_key_is_ephemeral=ephemeral,
+        s3_endpoint=_first_env("S3_ENDPOINT", "AWS_ENDPOINT_URL_S3"),
+        s3_bucket=_first_env("S3_BUCKET", "AWS_BUCKET"),
+        s3_region=_first_env("S3_REGION", "AWS_REGION"),
+        s3_prefix=os.environ.get("S3_PREFIX", "").strip(),
+        s3_access_key_id=_first_env("S3_ACCESS_KEY_ID", "AWS_ACCESS_KEY_ID"),
+        s3_secret_access_key=_first_env("S3_SECRET_ACCESS_KEY", "AWS_SECRET_ACCESS_KEY"),
     )
