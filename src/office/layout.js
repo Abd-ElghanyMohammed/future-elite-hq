@@ -9,13 +9,13 @@
 
 export const ROOM_W = 26;
 export const ROOM_D = 20;
-export const DESK_W = 3.0;
-export const DESK_D = 1.6;
-export const DESK_GAP = 1.1;
-export const ROW_GAP = 5.0;
-export const ROW_MAX = 6;
+export const DESK_W = 2.6;
+export const DESK_D = 1.5;
+export const DESK_GAP = 1.3;
+export const ROW_GAP = 3.6;
+export const ROW_MAX = 4;
 
-const SECTION_ROW_MAX = 6;
+const SECTION_ROW_MAX = 4;
 
 function rowsOf(list, max, offsetRatio) {
   const rows = [];
@@ -32,9 +32,19 @@ function rowsOf(list, max, offsetRatio) {
 export function layOut(members, { narrow = false } = {}) {
   // A phone frame is wide and short: four desks across puts the heads a few
   // pixels apart. Three across makes the room deeper, so rows separate.
-  const rowMax = narrow ? 3 : ROW_MAX;
-  const sectionRowMax = narrow ? 3 : SECTION_ROW_MAX;
-  const list = members.slice();
+  // A desk belongs to the member whose own desk field names it. A member with
+  // no desk value is not seated at all rather than being given the next free
+  // chair, and two members claiming one desk do not both get it: that guessing
+  // is what put people in each other's seats.
+  const claimed = new Set();
+  const list = members.filter((m) => {
+    const slot = Number(m.desk_slot);
+    if (!Number.isFinite(slot)) return false;
+    const key = Math.floor(slot);
+    if (claimed.has(key)) return false;
+    claimed.add(key);
+    return true;
+  });
   // a stable order keeps desks from jumping between renders
   list.sort((a, b) => {
     const sa = a.desk_slot ?? 999;
@@ -43,6 +53,12 @@ export function layOut(members, { narrow = false } = {}) {
     return String(a.id).localeCompare(String(b.id));
   });
 
+  // sixteen desks go four across with an aisle between every pair of bays;
+  // a bigger roster goes six across instead of squeezing six rows into a
+  // floor that only has room for four
+  const wide = list.length > ROW_MAX * 4;
+  const rowMax = narrow ? 3 : wide ? 6 : ROW_MAX;
+  const sectionRowMax = narrow ? 3 : wide ? 6 : SECTION_ROW_MAX;
   const departments = new Set(list.map((m) => m.department || 'Team'));
   const sections = new Set(list.map((m) => (m.section || '').trim()).filter(Boolean));
   const singleDepartment = departments.size <= 1;
@@ -91,17 +107,52 @@ export function layOut(members, { narrow = false } = {}) {
 }
 
 /**
- * Camera zoom that fits the whole room.
+ * Camera framing.
  *
- * Orthographic: visible world width is viewportWidth / zoom, so the fit is a
- * plain division on both axes. The height side accounts for the depth of the
- * floor foreshortened by the camera angle plus the wall standing up in it.
+ * The camera looks from the front-right corner at a fixed isometric angle.
+ * Orthographic zoom is pixels per world unit, so the fit is: project the eight
+ * corners of the box we want in frame onto the screen axes, take the extents,
+ * and divide the viewport by them. Nothing here is guessed.
  */
-const PROJECTED_H = 20 * Math.sin((35 * Math.PI) / 180) + 8.5 * Math.cos((35 * Math.PI) / 180);
+export const AZIMUTH = (45 * Math.PI) / 180;
+export const ELEVATION = (32 * Math.PI) / 180;
 
-export function frameFor(width, height, spanW = ROOM_W) {
-  // Frame the occupied desks rather than the whole room: on a phone the room's
-  // empty edges waste the width that keeps sixteen name tags apart.
-  const zoom = Math.min(width / (spanW + 3.0), height / (PROJECTED_H + 4.0));
-  return { zoom: Math.max(9, Math.min(zoom, 90)), lookY: 0.6 };
+// phones look straight on: at an isometric angle sixteen heads are too close
+// together on a 390 px screen for any name tag to stay readable
+export function azimuthFor(narrow) {
+  return narrow ? 0 : AZIMUTH;
+}
+
+export function cameraOffset(r = 70, az = AZIMUTH, el = ELEVATION) {
+  return [
+    r * Math.sin(az) * Math.cos(el),
+    r * Math.sin(el),
+    r * Math.cos(az) * Math.cos(el),
+  ];
+}
+
+export function frameBox(width, height, box, pad = 2.0, az = AZIMUTH, el = ELEVATION) {
+  const right = [Math.cos(az), 0, -Math.sin(az)];
+  const up = [-Math.sin(az) * Math.sin(el), Math.cos(el), -Math.cos(az) * Math.sin(el)];
+  let x0 = Infinity;
+  let x1 = -Infinity;
+  let y0 = Infinity;
+  let y1 = -Infinity;
+  for (const x of [box.x0, box.x1]) {
+    for (const y of [box.y0, box.y1]) {
+      for (const z of [box.z0, box.z1]) {
+        const sx = x * right[0] + y * right[1] + z * right[2];
+        const sy = x * up[0] + y * up[1] + z * up[2];
+        x0 = Math.min(x0, sx);
+        x1 = Math.max(x1, sx);
+        y0 = Math.min(y0, sy);
+        y1 = Math.max(y1, sy);
+      }
+    }
+  }
+  const zoom = Math.min(width / (x1 - x0 + pad * 2), height / (y1 - y0 + pad * 2));
+  return {
+    zoom: Math.max(3, Math.min(zoom, 120)),
+    target: [(box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2, (box.z0 + box.z1) / 2],
+  };
 }

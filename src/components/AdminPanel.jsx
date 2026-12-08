@@ -13,7 +13,7 @@ export default function AdminPanel({ store, me, onClose, onRosterChanged }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [secret, setSecret] = useState(null); // { name, password, kind }
-  const [form, setForm] = useState({ display_name: '', username: '', role: '', section: '' });
+  const [form, setForm] = useState({ display_name: '', username: '', section: '' });
   const [pendingRemove, setPendingRemove] = useState(null);
 
   const load = async () => {
@@ -47,11 +47,10 @@ export default function AdminPanel({ store, me, onClose, onRosterChanged }) {
       const out = await store.addMember({
         display_name: form.display_name.trim(),
         username: form.username.trim().toLowerCase(),
-        role: form.role.trim() || undefined,
         section: form.section.trim() || undefined,
       });
       setSecret({ name: out.member.display_name, password: out.password, kind: 'created' });
-      setForm({ display_name: '', username: '', role: '', section: '' });
+      setForm({ display_name: '', username: '', section: '' });
       await load();
       onRosterChanged && onRosterChanged();
     } catch (err) {
@@ -123,14 +122,6 @@ export default function AdminPanel({ store, me, onClose, onRosterChanged }) {
                 />
               </label>
               <label>
-                <span>ROLE (OPTIONAL)</span>
-                <input
-                  value={form.role}
-                  onChange={(e) => setForm({ ...form, role: e.target.value })}
-                  placeholder="e.g. Marketing Lead"
-                />
-              </label>
-              <label>
                 <span>SECTION (OPTIONAL)</span>
                 <input
                   value={form.section}
@@ -158,7 +149,6 @@ export default function AdminPanel({ store, me, onClose, onRosterChanged }) {
                   <strong>{m.display_name}</strong>
                   <span className="muted small">
                     @{m.username}
-                    {m.role ? ` · ${m.role}` : ''}
                     {m.is_admin ? ' · admin' : ''}
                   </span>
                 </div>
@@ -166,7 +156,13 @@ export default function AdminPanel({ store, me, onClose, onRosterChanged }) {
                   <button className="ghost" onClick={() => reset(m)} disabled={busy}>
                     Reset password
                   </button>
-                  {pendingRemove === m.id ? (
+                  {me && m.id === me.id ? (
+                    // the leader cannot remove himself: his own row carries no
+                    // Remove at all, not a dead button
+                    <span className="muted small">This is you</span>
+                  ) : m.is_admin ? (
+                    <span className="muted small">Admin - remove from the server</span>
+                  ) : pendingRemove === m.id ? (
                     <>
                       <button className="danger" onClick={() => remove(m)} disabled={busy}>
                         Confirm remove
@@ -179,8 +175,8 @@ export default function AdminPanel({ store, me, onClose, onRosterChanged }) {
                     <button
                       className="danger-ghost"
                       onClick={() => setPendingRemove(m.id)}
-                      disabled={busy || (me && m.id === me.id)}
-                      title={me && m.id === me.id ? 'You cannot remove yourself' : 'Remove this member'}
+                      disabled={busy}
+                      title="Remove this member"
                     >
                       Remove
                     </button>

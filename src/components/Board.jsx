@@ -6,6 +6,8 @@
  * back.
  */
 import { useEffect, useRef, useState } from 'react';
+import { postText, postAuthorName } from '../lib/posts.js';
+import { TONES, TONE, toneOf, canonicalTone } from '../lib/notes.js';
 
 function timeAgo(iso) {
   if (!iso) return '';
@@ -43,9 +45,37 @@ function Avatar({ member, size = 34 }) {
 export default function Board({ store, me, emojis, maxLength = 2000, onClose, onUnreadChange }) {
   const [posts, setPosts] = useState([]);
   const [draft, setDraft] = useState('');
+  const [tone, setTone] = useState('green');
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
+  // the panel is live too: a post or a delete from someone else shows up while
+  // he is looking at it, and the poll never touches his half-written draft
+  useEffect(() => {
+    let alive = true;
+    let timer;
+    const pull = async () => {
+      if (busyRef.current) { if (alive) timer = setTimeout(pull, 6000); return; }
+      try {
+        const list = await store.listPosts();
+        if (!alive) return;
+        setPosts(list);
+        setError('');
+        store
+          .boardSummary()
+          .then((x) => onUnreadChange && onUnreadChange(x.unseen))
+          .catch(() => {});
+      } catch {
+        /* the banner already says the host is down */
+      }
+      if (alive) timer = setTimeout(pull, 6000);
+    };
+    pull();
+    return () => { alive = false; clearTimeout(timer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [store]);
 
   useEffect(() => {
     let alive = true;
@@ -54,6 +84,7 @@ export default function Board({ store, me, emojis, maxLength = 2000, onClose, on
         const list = await store.listPosts();
         if (!alive) return;
         setPosts(list);
+        setError('');
         store
           .markSeen()
           .then(() => onUnreadChange && onUnreadChange(0))
@@ -73,15 +104,18 @@ export default function Board({ store, me, emojis, maxLength = 2000, onClose, on
     const text = draft.trim();
     if (!text || busy) return;
     setBusy(true);
+    busyRef.current = true;
     setError('');
     try {
-      const post = await store.addPost({ text });
-      setPosts((p) => [post, ...p]);
+      const post = await store.addPost({ text, color: canonicalTone(tone) });
+      setPosts((p) => [{ ...post, color: post.color || canonicalTone(tone) }, ...p]);
       setDraft('');
+      setTone('green');
     } catch (e) {
       setError(e.message || 'Could not post.');
     } finally {
       setBusy(false);
+      busyRef.current = false;
     }
   };
 
@@ -134,7 +168,7 @@ export default function Board({ store, me, emojis, maxLength = 2000, onClose, on
       <div className="modal board-modal" onClick={(e) => e.stopPropagation()}>
         <header className="modal-head">
           <h2>TEAM BOARD</h2>
-          <span className="muted">{posts.length} posts</span>
+          <span className="muted">{posts.length} {posts.length === 1 ? 'post' : 'posts'}</span>
           <button className="icon-btn" onClick={onClose} aria-label="Close the board">
             ×
           </button>
@@ -149,10 +183,25 @@ export default function Board({ store, me, emojis, maxLength = 2000, onClose, on
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) submit();
               }}
-              placeholder={me ? `Post something to the team, ${me.display_name.split(' ')[0]}...` : 'Post something to the team...'}
+              placeholder={me ? `Post to the team, ${me.display_name.split(' ')[0]}...` : 'Post to the team...'}
               rows={2}
               maxLength={maxLength}
             />
+            <div className="tone-row" role="group" aria-label="What kind of note is this">
+              {TONES.map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  className={`tone-btn tone-${k}${tone === k ? ' is-on' : ''}`}
+                  aria-pressed={tone === k}
+                  title={TONE[k].hint}
+                  onClick={() => setTone(k)}
+                >
+                  <span className="tone-dot" aria-hidden="true" />
+                  <span className="tone-name">{TONE[k].label}</span>
+                </button>
+              ))}
+            </div>
             <div className="composer-row">
               <span className="muted small">
                 {draft.length}/{maxLength}
@@ -174,10 +223,11 @@ export default function Board({ store, me, emojis, maxLength = 2000, onClose, on
             </div>
           )}
           {posts.map((post) => (
-            <article className="post" key={post.id}>
+            <article className={`post post-${toneOf(post).key}`} key={post.id}>
+              <span className={`post-tone tone-${toneOf(post).key}`}>{toneOf(post).label}</span>
               <div className="post-head">
                 <Avatar member={post.author} size={30} />
-                <strong>{post.author ? post.author.display_name : 'Someone'}</strong>
+                <strong>{postAuthorName(post) || 'Someone'}</strong>
                 <span className="muted small">{timeAgo(post.created_at)}</span>
                 {me && post.author && (post.author.id === me.id || me.is_admin) && (
                   <button className="link-btn" onClick={() => remove(post)}>
@@ -185,7 +235,7 @@ export default function Board({ store, me, emojis, maxLength = 2000, onClose, on
                   </button>
                 )}
               </div>
-              <p className="post-text">{post.text}</p>
+              <p className="post-text">{postText(post)}</p>
               <div className="reactions">
                 {(emojis || []).map((emoji) => {
                   const r = (post.reactions || []).find((x) => x.emoji === emoji);

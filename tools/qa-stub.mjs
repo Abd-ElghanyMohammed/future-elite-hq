@@ -1,0 +1,160 @@
+/*
+ * qa-stub.mjs — a local stand-in for the room API, for QA.
+ *
+ * It serves the built app from ./dist and answers the same paths the app asks
+ * for, so the whole meeting flow (start, join banner, mic gate, hidden notes)
+ * can be exercised without spending a live meeting start and without touching
+ * the real server. Nothing here is imported by the app: it is a test harness.
+ *
+ *   node tools/qa-stub.mjs            # http://localhost:8080
+ *   PORT=9000 node tools/qa-stub.mjs
+ *
+ * Everyone signs in with any of the seeded usernames and any password.
+ * m0 is the host. Control endpoints, for scripted checks:
+ *
+ *   GET  /__state                      every message in the room, as JSON
+ *   POST /__inject/meeting?min=30&room=0&people=m0,m1   start a meeting
+ *   POST /__inject/end?min=30          end the newest meeting
+ *   POST /__reset                      empty the room
+ *
+ * A client that is already sitting in the room must show the join banner
+ * within about five seconds of /__inject/meeting returning.
+ */
+import http from 'http';
+import fs from 'fs';
+import path from 'path';
+
+const PORT = Number(process.env.PORT || 8080);
+const DIST = path.resolve(process.cwd(), 'dist');
+
+const names = ['Mohamed hamdi', 'Nour', 'Sara', 'Ali', 'Hana', 'Youssef', 'Mariam', 'Omar',
+  'Layla', 'Karim', 'Dina', 'Tarek', 'Salma', 'Hesham', 'Rana', 'Amr'];
+const users = ['mohamed', 'nour', 'sara', 'ali', 'hana', 'youssef', 'mariam', 'omar',
+  'layla', 'karim', 'dina', 'tarek', 'salma', 'hesham', 'rana', 'amr'];
+
+const MEMBERS = names.map((n, i) => ({
+  id: 'm' + i,
+  display_name: n,
+  username: users[i],
+  department: 'Cybersecurity',
+  section: i < 3 ? 'Lead' : 'Blue',
+  desk_slot: i,
+  is_admin: i === 0,
+  avatar: { gender: i % 2 ? 'boy' : 'girl' },
+  is_online: true,
+  profile_completed: true,
+}));
+const byId = new Map(MEMBERS.map((m) => [m.id, m]));
+const byUser = new Map(MEMBERS.map((m) => [m.username, m]));
+
+let seq = 0;
+let MSGS = [];
+const ROOM_NAMES = ['ROOM A', 'ROOM B'];
+
+const json = (r, o, code = 200) => {
+  r.statusCode = code;
+  r.setHeader('content-type', 'application/json');
+  r.end(JSON.stringify(o));
+};
+const raw = async (q) => {
+  let s = '';
+  for await (const c of q) s += c;
+  return s;
+};
+const who = (q) => {
+  const h = String(q.headers.authorization || '');
+  const m = h.match(/m\d+/);
+  return (m && byId.get(m[0])) || MEMBERS[0];
+};
+
+function startMeeting(minutes, room, people) {
+  const at = Date.now();
+  const id = 'mt' + at.toString(36);
+  const ids = people && people.length ? people : MEMBERS.map((m) => m.id);
+  seq += 1;
+  MSGS.push({
+    id: 'msg' + seq,
+    body: `\u{1F4C5} Mohamed hamdi started a ${minutes}-minute meeting in ${ROOM_NAMES[room] || ROOM_NAMES[0]} - join \u27E6mtg:${id}|m0|${minutes}|${at}|${room}|${ids.join(',')}|\u27E7`,
+    author: { id: 'm0', display_name: 'Mohamed hamdi' },
+    createdAt: new Date(at).toISOString(),
+  });
+  return id;
+}
+
+const server = http.createServer(async (q, r) => {
+  const url = new URL(q.url, 'http://stub');
+  const p = url.pathname;
+  const qs = url.searchParams;
+  const body = await raw(q);
+  const parse = () => {
+    try { return JSON.parse(body || '{}'); } catch { return {}; }
+  };
+
+  if (p === '/__state') return json(r, { messages: MSGS });
+  if (p === '/__reset') { MSGS = []; return json(r, { ok: true }); }
+  if (p === '/__inject/meeting') {
+    const id = startMeeting(Number(qs.get('min') || 30), Number(qs.get('room') || 0),
+      (qs.get('people') || '').split(',').filter(Boolean));
+    return json(r, { ok: true, meeting: id, messages: MSGS.length });
+  }
+  if (p === '/__inject/end') {
+    seq += 1;
+    MSGS.push({
+      id: 'msg' + seq,
+      body: `\u{1F4C5} Meeting ended \u27E6mtgend:${qs.get('id') || 'mt'}\u27E7`,
+      author: { id: 'm0', display_name: 'Mohamed hamdi' },
+      createdAt: new Date().toISOString(),
+    });
+    return json(r, { ok: true });
+  }
+
+  if (p === '/api/auth/login') {
+    const b = parse();
+    const u = byUser.get(String(b.username || '').toLowerCase()) || MEMBERS[0];
+    return json(r, { token: u.id, member: u, must_change_password: false, profile_completed: true });
+  }
+  if (p === '/api/me') return json(r, who(q));
+  if (p === '/api/members') return json(r, { members: MEMBERS });
+  if (p === '/api/meta') return json(r, { department: 'Cybersecurity' });
+  if (p === '/api/rooms') return json(r, { rooms: [{ id: 'r1', name: 'Team Lounge' }] });
+  if (/\/messages$/.test(p)) {
+    if (q.method === 'POST') {
+      const b = parse();
+      const m = who(q);
+      seq += 1;
+      const msg = {
+        id: 'msg' + seq,
+        body: String(b.body || ''),
+        author: { id: m.id, display_name: m.display_name },
+        createdAt: new Date().toISOString(),
+      };
+      MSGS.push(msg);
+      return json(r, msg);
+    }
+    return json(r, { messages: MSGS });
+  }
+  if (/\/positions$/.test(p)) return json(r, { positions: [], stale_after_seconds: 3 });
+  if (/\/position$/.test(p)) return json(r, { ok: true });
+  if (p === '/api/posts') return json(r, { items: [], total: 0 });
+  if (p === '/api/board/summary') return json(r, { unseen_posts: 0, total_posts: 0 });
+  if (p === '/api/meetings/usage') return json(r, { used: 0, limit: 0 });
+  if (p.startsWith('/api/')) return json(r, {});
+  if (p === '/config.json') return json(r, { apiBase: '' });
+
+  const file = path.join(DIST, p === '/' ? 'index.html' : p.replace(/^\/+/, ''));
+  fs.readFile(file, (err, buf) => {
+    if (err) { r.statusCode = 404; r.end('not found'); return; }
+    r.setHeader('content-type', file.endsWith('.html') ? 'text/html' : 'application/octet-stream');
+    r.end(buf);
+  });
+});
+
+// the app opens a websocket for positions; this stub has none, so the app
+// falls back to its own poll, which is the path a QA run should exercise
+server.on('upgrade', (s) => s.destroy());
+
+server.listen(PORT, () => {
+  console.log(`qa-stub on http://localhost:${PORT}  (dist: ${DIST})`);
+  console.log(`sign in as mohamed (host, m0) or nour (m1), any password`);
+  console.log(`start a meeting: curl -X POST "http://localhost:${PORT}/__inject/meeting?min=30&room=0"`);
+});

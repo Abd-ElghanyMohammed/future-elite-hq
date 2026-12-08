@@ -6,8 +6,10 @@
  * from the API's rooms, so what is said survives a reload.
  */
 import { useEffect, useRef, useState } from 'react';
+import { cleanBody } from '../lib/summons.js';
+import { cleanMeeting, isMicNote, isBoardNote } from '../lib/meeting.js';
 
-export default function MeetingRoom({ store, me, draft }) {
+export default function MeetingRoom({ store, me, draft, live, liveRoomId }) {
   const [rooms, setRooms] = useState([]);
   const [roomId, setRoomId] = useState('');
   const [messages, setMessages] = useState([]);
@@ -50,6 +52,10 @@ export default function MeetingRoom({ store, me, draft }) {
       alive = false;
     };
   }, [store, roomId]);
+
+  useEffect(() => {
+    if (live && roomId && roomId === liveRoomId) setMessages(live);
+  }, [live, liveRoomId, roomId]);
 
   useEffect(() => {
     if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
@@ -95,10 +101,10 @@ export default function MeetingRoom({ store, me, draft }) {
             Welcome to the office. Call someone to a meeting with a Call button, or just write here.
           </p>
         )}
-        {messages.map((m) => (
+        {messages.filter((m) => !isMicNote(m.body) && !isBoardNote(m.body)).map((m) => (
           <div key={m.id} className={`meeting-msg${me && m.author && m.author.id === me.id ? ' mine' : ''}`}>
             <strong>{m.author ? m.author.display_name : 'Someone'}</strong>
-            <span>{m.body}</span>
+            <span>{cleanMeeting(cleanBody(m.body))}</span>
           </div>
         ))}
         {error && <p className="error-bar">{error}</p>}

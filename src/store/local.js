@@ -104,9 +104,21 @@ export function createLocalStore() {
       return db.posts.map((p) => ({ ...p }));
     },
 
-    async addPost({ text }) {
+    async positions() {
+      return [];
+    },
+
+    async putPosition() {
+      return true;
+    },
+
+    async clearPosition() {
+      return true;
+    },
+
+    async addPost({ text, color }) {
       await wait();
-      const post = { id: `p${Date.now()}`, text, created_at: new Date().toISOString(), author: db.members[0], reactions: [] };
+      const post = { id: `p${Date.now()}`, text, color: color || '', created_at: new Date().toISOString(), author: db.members[0], reactions: [] };
       db.posts.unshift(post);
       save(db);
       return post;
@@ -179,12 +191,36 @@ export function createLocalStore() {
       ];
     },
 
+    // no voice in the offline brain: the meeting runs with indicator microphones
+    async startMeeting() {
+      throw new Error('No audio without the server.');
+    },
+
+    async endMeeting() {
+      return null;
+    },
+
+    async meetingUsage() {
+      return null;
+    },
+
     async sendMessage(roomId, body) {
       return { id: `m${Date.now()}`, body, kind: 'text', createdAt: new Date().toISOString(), author: db.members[0] };
     },
 
     async listMeetings() {
       return [];
+    },
+
+    async changePassword() {
+      return true;
+    },
+
+    async saveAvatar(avatar) {
+      const me = db.members[0];
+      me.avatar = avatar;
+      save(db);
+      return me;
     },
 
     async updateProfile(payload) {
