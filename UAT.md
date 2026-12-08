@@ -87,7 +87,7 @@ office floor still shows all 16 tags at 390.
 | 4.2 | Write a post | Type in the composer, pick a tone, click "Post" | Post appears at the top of the list, character counter counts up | Post appeared | Post appeared | pass |
 | 4.3 | Tones | Look at the tone picker ("What kind of note is this") | Three tones: IMPORTANT, ATTENTION, NORMAL | Three present | Three present | pass |
 | 4.4 | React | Click a reaction button on a post | Count increments, reaction marked as yours | Incremented | Incremented | pass |
-| 4.5 | Delete a post | Click "Delete" on your own post | The post is removed from the list | **Post stayed in the list after the click** | Not run | **fail — see Defect D2** |
+| 4.5 | Delete a post | Click "Delete" in your own post's row | The post is removed from the list | Removed: `DELETE /api/posts/{id}` returned 200, no error bar, the list re-fetched | Not run | pass |
 | 4.6 | Empty board | Board with no posts | "No posts yet. This is where the team writes updates, wins and questions. The first one is yours." | Not run (stub always seeds posts) | Not run | not run |
 | 4.7 | Post length limit | Type past the maximum (2000 by default) | Counter shows n/2000 and "Post" is refused past the limit | Not run | Not run | not run |
 
@@ -189,13 +189,15 @@ feature in this document was therefore derived from the published bundle and
 observed behaviour, not from repo source. The two files in this commit describe
 the live app; the repo's `src/` is two days behind it.
 
-**D2 — "Delete" on a board post did not remove the post.** At 1440, on the
-harness, after posting "UAT harness post 1440": click "Delete" on that post →
-after 1.5 s the post was still in the list (screenshot
-`1440-12-board-delete.png`). The click was dispatched and the button exists only
-for your own posts and for admins. Either the delete request failed silently or
-a confirmation step is required that the click did not satisfy. Re-test on the
-live backend with a leader account before calling it a defect or a pass.
+**D2 — withdrawn: the board-delete failure was a test artifact, not a defect.**
+The first run clicked "Delete" while the list was re-rendering after a reaction
+click, so the click landed on a stale row and no request went out. A clean
+re-run against the same build and stub: post, click "Delete" inside that
+post's own row, and the row disappears. The network log shows
+`DELETE /api/posts/p2` → 200, the list re-fetches, and no error bar appears.
+The handler removes the post only after the request resolves and shows the
+server's detail in an error bar on failure; nothing failed here. Case 4.5 is a
+pass at 1440.
 
 **D3 — The inactivity nudge described in the brief is not in this build.** The
 API's `away_notice` field is mapped in the store (`awayNotice`) and never
@@ -240,7 +242,7 @@ viewport width; not a defect. Documented in case 3.2 so nobody files it twice.
    hard-delete the throwaway account.
 5. Admin removal and the required-field / duplicate-username refusals against
    the real API.
-6. Board delete (D2) re-test, and the empty-board and over-length cases.
+6. The empty-board and over-length post cases.
 
 ## Regression checklist for the next build
 
