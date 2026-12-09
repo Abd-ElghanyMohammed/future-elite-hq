@@ -119,11 +119,13 @@ someone else's.
 <!-- BUILD-NOTES-START -->
 | Field | Value |
 | --- | --- |
-| Publish commit | `748ce7dd` |
-| index.html bytes | 2833200 |
-| SHA-256 | `ea24c04cd4e2792b42224fc3e46c760a03f9074bf4a9081304e5eaf5da5a5374` |
-| First served | 8 Dec 2026, 19:56:58 EET |
-| What changed | Rollback to the last QA-passed build; first person removed from the live app |
+| Publish commit | `a094ef6f38bfa42b0f36312cd51e57a6c364b1e2` |
+| index.html bytes | 3804201 |
+| SHA-256 | `ac6f6344f28d82a5bf8c27b631a15fd09b11db95fa3d54db78bbc81601ef1fbe` |
+| First served | 9 Dec 2026, 19:57:20 EET |
+| Workflow run | https://github.com/Abd-ElghanyMohammed/agent-office/actions/runs/48367417096 |
+| Rollback point | `87d98b60` |
+| What changed | The room is the entry view, and the eye-level lens always has a Back to office view<br>The drawer follows the menu button instead of being forced open by the lens<br>The sign-in card counts down 429 and 423 from the server's own seconds<br>The socket token moved out of the URL into a bearer subprotocol<br>A refused session returns to the sign-in card |
 <!-- BUILD-NOTES-END -->
 
 This block is refreshed after every verified publish, and only this block is
