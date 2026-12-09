@@ -126,6 +126,7 @@ someone else's.
 | Workflow run | https://github.com/Abd-ElghanyMohammed/agent-office/actions/runs/48367417096 |
 | Rollback point | `87d98b60` |
 | What changed | The room is the entry view, and the eye-level lens always has a Back to office view<br>The drawer follows the menu button instead of being forced open by the lens<br>The sign-in card counts down 429 and 423 from the server's own seconds<br>The socket token moved out of the URL into a bearer subprotocol<br>A refused session returns to the sign-in card |
+| Not the deploy target | `/app` on futureelitehq.alwaysdata.net serves an older frontend and is not where this build ships; the live app is https://abd-elghanyMohammed.github.io/agent-office/ |
 <!-- BUILD-NOTES-END -->
 
 This block is refreshed after every verified publish, and only this block is
