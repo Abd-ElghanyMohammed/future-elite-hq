@@ -83,7 +83,7 @@ class Settings:
     s3_secret_access_key: str | None = field(default=None, repr=False)
     # Rate limits and lockout (app/ratelimit.py, README "Rate limits").
     trust_proxy_headers: bool = True
-    enable_docs: bool = True
+    enable_docs: bool = False
     unauth_requests_per_minute: int = 120
     login_max_attempts: int = 3
     login_window_seconds: int = 900
@@ -182,7 +182,7 @@ def get_settings() -> Settings:
         s3_access_key_id=_first_env("S3_ACCESS_KEY_ID", "AWS_ACCESS_KEY_ID"),
         s3_secret_access_key=_first_env("S3_SECRET_ACCESS_KEY", "AWS_SECRET_ACCESS_KEY"),
         trust_proxy_headers=_bool("TRUST_PROXY_HEADERS", True),
-        enable_docs=_bool("ENABLE_DOCS", True),
+        enable_docs=_bool("ENABLE_DOCS", False),
         unauth_requests_per_minute=_int("UNAUTH_REQUESTS_PER_MINUTE", 120),
         login_max_attempts=_int("LOGIN_MAX_ATTEMPTS", 3),
         login_window_seconds=_int("LOGIN_WINDOW_SECONDS", 900),
