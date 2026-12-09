@@ -30,6 +30,13 @@ from .errors import AccountLockedError, RateLimitedError
 # dictionaries without bound. Oldest entries go first when it is reached.
 MAX_KEYS = 50_000
 
+# How the cooldown climbs after the first failure at ``login_max_attempts``. The
+# first waits ``login_cooldown_seconds``, the next twice that, and from this step
+# on every further failure waits the full ``login_lockout_seconds`` instead of
+# doubling again. With the defaults the ladder is 60 s, 120 s, then 900 s for the
+# sixth failure in the window and every one after it.
+COOLDOWN_STEEP_STEP = 2
+
 
 class SlidingWindow:
     """How many times something happened in the last ``window`` seconds."""
@@ -219,11 +226,11 @@ class LoginGuard:
             user.locked_until = now + settings.login_lockout_seconds
             user.cooldown_until = user.locked_until
         elif count >= settings.login_max_attempts:
-            doublings = count - settings.login_max_attempts
-            cooldown = min(
-                settings.login_cooldown_seconds * (2**doublings),
-                settings.login_lockout_seconds,
-            )
+            step = count - settings.login_max_attempts
+            if step >= COOLDOWN_STEEP_STEP:
+                cooldown = settings.login_lockout_seconds
+            else:
+                cooldown = settings.login_cooldown_seconds * (2**step)
             user.cooldown_until = now + cooldown
 
         by_ip = self._state(self._by_ip, ip, now, settings.login_window_seconds)
