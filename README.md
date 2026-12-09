@@ -119,13 +119,14 @@ someone else's.
 <!-- BUILD-NOTES-START -->
 | Field | Value |
 | --- | --- |
-| Publish commit | `a094ef6f38bfa42b0f36312cd51e57a6c364b1e2` |
-| index.html bytes | 3804201 |
-| SHA-256 | `ac6f6344f28d82a5bf8c27b631a15fd09b11db95fa3d54db78bbc81601ef1fbe` |
-| First served | 9 Dec 2026, 19:57:20 EET |
-| Workflow run | https://github.com/Abd-ElghanyMohammed/agent-office/actions/runs/48367417096 |
-| Rollback point | `87d98b60` |
-| What changed | The room is the entry view, and the eye-level lens always has a Back to office view<br>The drawer follows the menu button instead of being forced open by the lens<br>The sign-in card counts down 429 and 423 from the server's own seconds<br>The socket token moved out of the URL into a bearer subprotocol<br>A refused session returns to the sign-in card |
+| Publish commit | `f8378ce2cd6edae8d6a9f4a45a3735489716ed5f` |
+| index.html bytes | 3804474 |
+| SHA-256 | `dbf2199f093f831da7085d621a391174d40e4c556ad4316981f2ee212842021e` |
+| First served | 9 Dec 2026, 23:45:48 EET |
+| Workflow run | https://github.com/Abd-ElghanyMohammed/agent-office/actions/runs/48412591325 |
+| Rollback point | `cca5cfc2` (build cd6e6879) |
+| What changed | The client-side attempt counter no longer sets a lock expiry<br>The loader no longer honours a stored lock, so a stale one cannot greet a visitor with a countdown<br>Server 429 and 423 answers still show their own countdown with the button disabled |
+| Known source gap | The live sign-in screen does not exist in this repo; this build patched the shipped bundle. A rebuild from source will reintroduce the 15/30/60-minute browser lock until the source of that screen is changed too. |
 | Not the deploy target | `/app` on futureelitehq.alwaysdata.net serves an older frontend and is not where this build ships; the live app is https://abd-elghanyMohammed.github.io/agent-office/ |
 <!-- BUILD-NOTES-END -->
 
