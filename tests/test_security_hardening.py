@@ -19,8 +19,8 @@ def _login(client, username: str, password: str):
 # --------------------------------------------------------------------- sign-in
 
 
-def test_two_wrong_passwords_are_plain_401(client):
-    for _ in range(2):
+def test_the_first_three_wrong_passwords_are_plain_401(client):
+    for _ in range(3):
         response = _login(client, ADMIN_USERNAME, "wrong-password-1")
         assert response.status_code == 401
         assert response.json() == {
@@ -29,21 +29,40 @@ def test_two_wrong_passwords_are_plain_401(client):
         }
 
 
-def test_third_wrong_password_starts_a_cooldown(client):
-    for _ in range(2):
+def test_fourth_wrong_password_starts_a_cooldown(client):
+    for _ in range(3):
         assert _login(client, ADMIN_USERNAME, "wrong-password-1").status_code == 401
 
-    third = _login(client, ADMIN_USERNAME, "wrong-password-1")
-    assert third.status_code == 429
-    body = third.json()
+    fourth = _login(client, ADMIN_USERNAME, "wrong-password-1")
+    assert fourth.status_code == 429
+    body = fourth.json()
     assert body["code"] == "too_many_attempts"
     assert body["retry_after_seconds"] > 0
     assert "Too many failed sign-in attempts" in body["detail"]
-    assert third.headers["Retry-After"] == str(body["retry_after_seconds"])
+    assert fourth.headers["Retry-After"] == str(body["retry_after_seconds"])
+
+
+def test_the_cooldown_ladder_is_60_then_120_then_the_lockout_window(client):
+    """The 4th failure waits a minute, the 5th two, and the 6th the full window."""
+    for _ in range(3):
+        assert _login(client, ADMIN_USERNAME, "wrong-password-1").status_code == 401
+
+    waits = []
+    for _ in range(4):
+        response = _login(client, ADMIN_USERNAME, "wrong-password-1")
+        assert response.status_code == 429
+        assert response.json()["code"] == "too_many_attempts"
+        waits.append(response.json()["retry_after_seconds"])
+
+    # Seconds are rounded up from the remaining wait, so allow a second of slack.
+    assert 59 < waits[0] <= 61
+    assert 119 < waits[1] <= 121
+    assert 899 < waits[2] <= 901
+    assert 899 < waits[3] <= 901
 
 
 def test_the_right_password_is_refused_during_the_cooldown(client):
-    for _ in range(3):
+    for _ in range(4):
         _login(client, ADMIN_USERNAME, "wrong-password-1")
 
     blocked = _login(client, ADMIN_USERNAME, ADMIN_PASSWORD)
@@ -52,12 +71,12 @@ def test_the_right_password_is_refused_during_the_cooldown(client):
 
 
 def test_a_successful_sign_in_clears_the_counters(client):
-    for _ in range(2):
+    for _ in range(3):
         assert _login(client, ADMIN_USERNAME, "wrong-password-1").status_code == 401
     assert _login(client, ADMIN_USERNAME, ADMIN_PASSWORD).status_code == 200
 
-    # The two failures are forgotten, so two more are still just 401s.
-    for _ in range(2):
+    # The three failures are forgotten, so three more are still just 401s.
+    for _ in range(3):
         assert _login(client, ADMIN_USERNAME, "wrong-password-1").status_code == 401
 
 
@@ -241,12 +260,12 @@ def test_anonymous_requests_have_a_budget(client):
 
 def test_changing_the_case_of_a_username_does_not_reset_the_cooldown(client):
     """The guard keys on the username, so a case variant must not buy new tries."""
-    for _ in range(2):
+    for _ in range(3):
         assert _login(client, ADMIN_USERNAME.upper(), "wrong-password-1").status_code == 401
 
-    third = _login(client, ADMIN_USERNAME, "wrong-password-1")
-    assert third.status_code == 429
-    assert third.json()["code"] == "too_many_attempts"
+    fourth = _login(client, ADMIN_USERNAME, "wrong-password-1")
+    assert fourth.status_code == 429
+    assert fourth.json()["code"] == "too_many_attempts"
 
 
 def test_a_token_in_a_request_line_is_redacted_before_it_is_logged():
