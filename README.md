@@ -43,9 +43,10 @@ the defaults; every one of them is an environment variable (see `.env.example`).
 
 | What | Value | The client sees |
 | --- | --- | --- |
-| Wrong password, 1st and 2nd try | - | `401 {"detail": "Invalid username or password", "code": "unauthorized"}` |
-| 3rd failure within 15 minutes | 60 s cooldown | `429`, code `too_many_attempts`, `retry_after_seconds` |
-| Each further failure in the cooldown | 120 s, 240 s, 480 s, then 900 s | same `429` |
+| Wrong password, 1st to 3rd try | - | `401 {"detail": "Invalid username or password", "code": "unauthorized"}` |
+| 4th failure within 15 minutes | 60 s cooldown | `429`, code `too_many_attempts`, `retry_after_seconds` |
+| 5th failure in the cooldown | 120 s | same `429` |
+| 6th failure and every one after it | 900 s, the full lockout window | same `429` |
 | 10th failure within 15 minutes | 15 minute lockout | `423`, code `account_locked`, `retry_after_seconds` |
 | 30 failures from one address within 15 minutes | 60 s cooldown for that address | `429`, code `too_many_attempts` |
 
