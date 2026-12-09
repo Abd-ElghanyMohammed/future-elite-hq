@@ -237,3 +237,38 @@ def test_anonymous_requests_have_a_budget(client):
     assert blocked.status_code == 429
     assert blocked.json()["code"] == "too_many_requests"
     assert blocked.headers["Retry-After"]
+
+
+def test_changing_the_case_of_a_username_does_not_reset_the_cooldown(client):
+    """The guard keys on the username, so a case variant must not buy new tries."""
+    for _ in range(2):
+        assert _login(client, ADMIN_USERNAME.upper(), "wrong-password-1").status_code == 401
+
+    third = _login(client, ADMIN_USERNAME, "wrong-password-1")
+    assert third.status_code == 429
+    assert third.json()["code"] == "too_many_attempts"
+
+
+def test_a_token_in_a_request_line_is_redacted_before_it_is_logged():
+    import logging
+
+    from app import logsafe
+
+    record = logging.LogRecord(
+        "uvicorn.error",
+        logging.INFO,
+        __file__,
+        1,
+        '127.0.0.1:1 - "WebSocket /ws/rooms/r1?token=%s" [accepted]',
+        ("abc.def.ghi",),
+        None,
+    )
+    assert logsafe.RedactTokens().filter(record) is True
+    logged = record.getMessage()
+    assert "abc.def.ghi" not in logged
+    assert 'token=[redacted]" [accepted]' in logged
+
+
+def test_the_api_description_is_not_served_by_default(client):
+    assert client.get("/openapi.json").status_code == 404
+    assert client.get("/docs").status_code == 404
