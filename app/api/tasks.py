@@ -4,6 +4,8 @@ import uuid
 
 from fastapi import APIRouter, File, Form, Query, UploadFile, status
 
+from .. import ratelimit
+from ..config import get_settings
 from ..models import TaskStatus
 from ..schemas import (
     SubmissionListOut,
@@ -61,6 +63,7 @@ def create_submission(
     text: str | None = Form(default=None),
     file: UploadFile | None = File(default=None),
 ) -> SubmissionOut:
+    ratelimit.allow("upload", member.id, limit=get_settings().uploads_per_hour, window=3600)
     submission = tasks_service.create_submission(member, task_id, text=text, upload=file)
     return SubmissionOut.model_validate(submission)
 

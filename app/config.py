@@ -80,6 +80,21 @@ class Settings:
     s3_prefix: str = ""
     s3_access_key_id: str | None = field(default=None, repr=False)
     s3_secret_access_key: str | None = field(default=None, repr=False)
+    # Rate limits and lockout (app/ratelimit.py, README "Rate limits").
+    trust_proxy_headers: bool = True
+    enable_docs: bool = True
+    unauth_requests_per_minute: int = 120
+    login_max_attempts: int = 3
+    login_window_seconds: int = 900
+    login_cooldown_seconds: int = 60
+    login_lockout_attempts: int = 10
+    login_lockout_seconds: int = 900
+    login_ip_max_failures: int = 30
+    messages_per_minute: int = 30
+    uploads_per_hour: int = 60
+    password_change_failures: int = 5
+    ws_handshake_failures: int = 20
+    ws_handshake_window_seconds: int = 300
 
 
 def _default_database_url() -> str:
@@ -143,4 +158,18 @@ def get_settings() -> Settings:
         s3_prefix=os.environ.get("S3_PREFIX", "").strip(),
         s3_access_key_id=_first_env("S3_ACCESS_KEY_ID", "AWS_ACCESS_KEY_ID"),
         s3_secret_access_key=_first_env("S3_SECRET_ACCESS_KEY", "AWS_SECRET_ACCESS_KEY"),
+        trust_proxy_headers=_bool("TRUST_PROXY_HEADERS", True),
+        enable_docs=_bool("ENABLE_DOCS", True),
+        unauth_requests_per_minute=_int("UNAUTH_REQUESTS_PER_MINUTE", 120),
+        login_max_attempts=_int("LOGIN_MAX_ATTEMPTS", 3),
+        login_window_seconds=_int("LOGIN_WINDOW_SECONDS", 900),
+        login_cooldown_seconds=_int("LOGIN_COOLDOWN_SECONDS", 60),
+        login_lockout_attempts=_int("LOGIN_LOCKOUT_ATTEMPTS", 10),
+        login_lockout_seconds=_int("LOGIN_LOCKOUT_SECONDS", 900),
+        login_ip_max_failures=_int("LOGIN_IP_MAX_FAILURES", 30),
+        messages_per_minute=_int("MESSAGES_PER_MINUTE", 30),
+        uploads_per_hour=_int("UPLOADS_PER_HOUR", 60),
+        password_change_failures=_int("PASSWORD_CHANGE_FAILURES", 5),
+        ws_handshake_failures=_int("WS_HANDSHAKE_FAILURES", 20),
+        ws_handshake_window_seconds=_int("WS_HANDSHAKE_WINDOW_SECONDS", 300),
     )

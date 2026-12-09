@@ -80,6 +80,10 @@ def test_first_login_gates_until_password_and_profile_are_done(client):
     )
     assert changed.status_code == 204
 
+    # The token that changed the password is revoked with it; sign in again.
+    assert client.get("/api/posts", headers=headers).status_code == 401
+    headers = auth(login(client, created["member"]["username"], DEFAULT_MEMBER_PASSWORD))
+
     still_blocked = client.get("/api/posts", headers=headers)
     assert still_blocked.status_code == 403
     assert still_blocked.json()["code"] == "profile_incomplete"

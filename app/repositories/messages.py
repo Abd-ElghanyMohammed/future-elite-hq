@@ -66,6 +66,13 @@ def get_message(cur: RealDictCursor, message_id: uuid.UUID) -> Message | None:
     return _to_message(row) if row else None
 
 
+def find_by_file_path(cur: RealDictCursor, file_path: str) -> Message | None:
+    """The message that carries this stored file, if any (voice notes)."""
+    cur.execute(MESSAGE_SELECT + " WHERE m.file_path = %s LIMIT 1", (file_path,))
+    row = cur.fetchone()
+    return _to_message(row) if row else None
+
+
 def find_by_client_id(
     cur: RealDictCursor, room_id: uuid.UUID, author_id: uuid.UUID, client_message_id: uuid.UUID
 ) -> Message | None:

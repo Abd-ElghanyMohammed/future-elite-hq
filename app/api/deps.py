@@ -27,7 +27,8 @@ bearer_scheme = HTTPBearer(auto_error=False, description="Token from POST /api/a
 def member_from_token(token: str) -> Member:
     settings = get_settings()
     try:
-        member_id = uuid.UUID(security.decode_token(token, settings.secret_key))
+        member_id_text, token_version = security.decode_token(token, settings.secret_key)
+        member_id = uuid.UUID(member_id_text)
     except jwt.ExpiredSignatureError as exc:
         raise AuthError("Token expired") from exc
     except (jwt.PyJWTError, ValueError) as exc:
@@ -37,6 +38,9 @@ def member_from_token(token: str) -> Member:
         member = members_repo.find_by_id(cur, member_id)
     if member is None:
         raise AuthError("Member not found")
+    if member.token_version != token_version:
+        # The password changed after this token was minted: it is revoked.
+        raise AuthError("Invalid token")
     return member
 
 
@@ -65,6 +69,16 @@ def _check_ready(member: Member) -> Member:
 
 def require_ready(member: Annotated[Member, Depends(get_current_member)]) -> Member:
     return _check_ready(member)
+
+
+def ready_member_from_token(token: str) -> Member:
+    """Token to member with the first-login gates applied.
+
+    The websocket handshake uses this instead of the plain dependency: a member
+    who still has to change their password or fill in the profile form must not
+    be able to read a room through the socket.
+    """
+    return _check_ready(member_from_token(token))
 
 
 MEMBER_CACHE_SECONDS = 30.0

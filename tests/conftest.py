@@ -83,6 +83,11 @@ def client(database):
     finally:
         truncate_conn.close()
 
+    # Rate-limit counters live in the process, so they outlive a table truncate.
+    from app import ratelimit
+
+    ratelimit.reset_all()
+
     db.init_pool(TEST_DATABASE_URL)
     with db.session() as cur:
         admin = members_repo.create(

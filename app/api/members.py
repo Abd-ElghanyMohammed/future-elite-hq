@@ -4,6 +4,9 @@ import uuid
 
 from fastapi import APIRouter, status
 
+from .. import ratelimit
+from ..config import get_settings
+from ..errors import ForbiddenError
 from ..models import admin_view_of, self_view_of
 from ..schemas import (
     AdminMemberListOut,
@@ -55,7 +58,23 @@ def update_me(payload: MeUpdateIn, member: CurrentMember) -> MeOut:
     summary="Change your password (current password required)",
 )
 def change_password(payload: PasswordChangeIn, member: CurrentMember) -> None:
-    members_service.change_password(member, payload)
+    """Change your password.
+
+    Repeated wrong current passwords are counted: the sixth failure inside
+    15 minutes answers 429 too_many_requests, so a borrowed session cannot be
+    used to guess the password it does not have.
+    """
+    try:
+        members_service.change_password(member, payload)
+    except ForbiddenError:
+        ratelimit.allow(
+            "password-change",
+            member.id,
+            limit=get_settings().password_change_failures,
+            window=900,
+        )
+        raise
+    ratelimit.forget("password-change", member.id)
 
 
 @router.patch(
@@ -88,6 +107,7 @@ def admin_get_member(member_id: uuid.UUID, actor: AdminMember) -> MemberAdminOut
     summary="Create a member; the generated password is returned once",
 )
 def create_member(payload: MemberCreateIn, actor: AdminMember) -> MemberCreatedOut:
+    ratelimit.allow("admin-create-member", actor.id, limit=60, window=3600)
     member, password = members_service.create_member(actor, payload)
     return MemberCreatedOut(
         member=MemberAdminOut.model_validate(admin_view_of(member)), password=password
@@ -115,7 +135,10 @@ def delete_member(member_id: uuid.UUID, actor: AdminMember) -> None:
     summary="Reset a member's password; the new password is returned once",
 )
 def reset_password(member_id: uuid.UUID, actor: AdminMember) -> PasswordResetOut:
+    ratelimit.allow("admin-reset-password", actor.id, limit=60, window=3600)
     member, password = members_service.reset_password(actor, member_id)
+    # A reset is how a locked-out member gets back in today: forget the failures.
+    ratelimit.login_guard().forget(member.username)
     return PasswordResetOut(
         member=MemberAdminOut.model_validate(admin_view_of(member)), password=password
     )

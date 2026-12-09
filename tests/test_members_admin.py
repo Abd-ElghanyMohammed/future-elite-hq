@@ -111,6 +111,8 @@ def test_department_is_fixed_and_not_editable(client):
         json={"current_password": created["password"], "new_password": "member-password-123"},
         headers=headers,
     )
+    # A password change revokes the token that made it, so sign in again.
+    headers = auth(login(client, created["member"]["username"], "member-password-123"))
     rejected_profile = client.patch(
         "/api/me/profile",
         json={

@@ -19,7 +19,7 @@ from fastapi import UploadFile
 from .. import db, storage
 from ..config import get_settings
 from ..errors import ForbiddenError, NotFoundError, UploadError, ValidationError
-from ..models import Member, Message, MessageKind, Room
+from ..models import Member, Message, MessageKind, Room, RoomKind
 from ..realtime import hub
 from ..repositories import messages as messages_repo
 from ..repositories import rooms as rooms_repo
@@ -44,12 +44,25 @@ def list_rooms(viewer: Member) -> list[Room]:
         return rooms_repo.list_rooms(cur, viewer.id)
 
 
-def get_room(viewer: Member, room_id: uuid.UUID) -> Room:
-    with db.session() as cur:
-        room = rooms_repo.get_room(cur, room_id, viewer.id)
+def _room_for(cur, viewer: Member, room_id: uuid.UUID) -> Room:
+    """The room, if this member may be in it.
+
+    A chat or upload room is open to every active member; a meeting room is open
+    only to the members listed in room_members, plus admins. Anything else is
+    reported as missing, so a stranger cannot even confirm the room exists.
+    """
+    room = rooms_repo.get_room(cur, room_id, viewer.id)
     if room is None:
         raise NotFoundError("Room not found")
+    if room.kind is RoomKind.MEETING and not viewer.is_admin:
+        if not rooms_repo.can_access(cur, room_id, viewer.id):
+            raise NotFoundError("Room not found")
     return room
+
+
+def get_room(viewer: Member, room_id: uuid.UUID) -> Room:
+    with db.session() as cur:
+        return _room_for(cur, viewer, room_id)
 
 
 def last_seq(viewer: Member, room_id: uuid.UUID) -> int:
@@ -134,8 +147,7 @@ def send_text(viewer: Member, room_id: uuid.UUID, payload: MessageCreateIn) -> M
         raise ValidationError(f"Message is longer than {MAX_MESSAGE_LENGTH} characters")
 
     with db.session() as cur:
-        if rooms_repo.get_room(cur, room_id, viewer.id) is None:
-            raise NotFoundError("Room not found")
+        _room_for(cur, viewer, room_id)
         try:
             message_id, created = _get_or_create_message(
                 cur,
@@ -176,8 +188,7 @@ def send_voice(
     settings = get_settings()
 
     with db.session() as cur:
-        if rooms_repo.get_room(cur, room_id, viewer.id) is None:
-            raise NotFoundError("Room not found")
+        _room_for(cur, viewer, room_id)
 
         try:
             stored = storage.get_storage().save(
@@ -217,8 +228,7 @@ def send_voice(
 
 def mark_read(viewer: Member, room_id: uuid.UUID, seq: int) -> int:
     with db.session() as cur:
-        if rooms_repo.get_room(cur, room_id, viewer.id) is None:
-            raise NotFoundError("Room not found")
+        _room_for(cur, viewer, room_id)
         highest = messages_repo.max_seq(cur, room_id)
         last_read = rooms_repo.mark_read(cur, room_id, viewer.id, min(seq, highest))
     hub.publish(
@@ -235,8 +245,7 @@ def mark_read(viewer: Member, room_id: uuid.UUID, seq: int) -> int:
 
 def delete_message(viewer: Member, room_id: uuid.UUID, message_id: uuid.UUID) -> Message:
     with db.session() as cur:
-        if rooms_repo.get_room(cur, room_id, viewer.id) is None:
-            raise NotFoundError("Room not found")
+        _room_for(cur, viewer, room_id)
         message = messages_repo.get_message(cur, message_id)
         if message is None or message.room_id != room_id or message.deleted_at is not None:
             raise NotFoundError("Message not found")

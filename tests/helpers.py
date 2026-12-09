@@ -39,16 +39,22 @@ def create_member(client, admin_headers: dict, **overrides) -> dict:
 def activate(
     client, username: str, password: str, new_password: str = DEFAULT_MEMBER_PASSWORD
 ) -> str:
-    """Change the temporary password and complete the profile; returns a usable token."""
+    """Change the temporary password and complete the profile; returns a usable token.
+
+    Changing the password revokes every token minted before it, so the client
+    signs in again with the new password - which is what a browser does too.
+    """
     token = login(client, username, password)
-    headers = auth(token)
 
     changed = client.patch(
         "/api/me/password",
         json={"current_password": password, "new_password": new_password},
-        headers=headers,
+        headers=auth(token),
     )
     assert changed.status_code == 204, changed.text
+
+    token = login(client, username, new_password)
+    headers = auth(token)
 
     profile = client.patch(
         "/api/me/profile",

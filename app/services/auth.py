@@ -30,6 +30,9 @@ def login(username: str, password: str) -> LoginResult:
 
     settings = get_settings()
     token = security.create_token(
-        str(credentials.member.id), settings.secret_key, settings.token_ttl_minutes
+        str(credentials.member.id),
+        settings.secret_key,
+        settings.token_ttl_minutes,
+        credentials.member.token_version,
     )
     return LoginResult(token=token, member=credentials.member, away_notice=notice)

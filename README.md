@@ -36,6 +36,39 @@ It is three static files (`app/static/index.html`, `app.css`, `app.js`) mounted
 with `StaticFiles`. No framework, no build step, no separate deployment. The token
 lives in `localStorage`; every call goes to the same API the docs describe.
 
+## Rate limits and lockout
+
+Sign-in failures are counted per username and per client address. The numbers are
+the defaults; every one of them is an environment variable (see `.env.example`).
+
+| What | Value | The client sees |
+| --- | --- | --- |
+| Wrong password, 1st and 2nd try | - | `401 {"detail": "Invalid username or password", "code": "unauthorized"}` |
+| 3rd failure within 15 minutes | 60 s cooldown | `429`, code `too_many_attempts`, `retry_after_seconds` |
+| Each further failure in the cooldown | 120 s, 240 s, 480 s, then 900 s | same `429` |
+| 10th failure within 15 minutes | 15 minute lockout | `423`, code `account_locked`, `retry_after_seconds` |
+| 30 failures from one address within 15 minutes | 60 s cooldown for that address | `429`, code `too_many_attempts` |
+
+Both refusals carry `Retry-After` and `retry_after_seconds`, and the wait is
+reported in the `detail` sentence as well. A successful sign-in clears every
+counter for the account; the lockout also expires by itself, and an admin
+password reset clears it immediately.
+
+Other limits, all answering `429` with code `too_many_requests`:
+30 messages a minute per member, 60 uploads an hour per member, 5 wrong current
+passwords per 15 minutes, 120 requests a minute from an address that sends no
+token, 20 failed websocket handshakes per address per 5 minutes.
+
+The state is in process memory, so it resets when the app restarts and it is per
+worker: run one uvicorn worker, as the websocket hub already requires.
+
+## Tokens
+
+A bearer token carries the member's `token_version`. Changing a password - the
+member's own change or an admin reset - bumps that version, so every token minted
+before it stops working. A client that changes a password signs in again with the
+new one. `TOKEN_TTL_MINUTES` still caps how long any token lives.
+
 ## Environment variables
 
 | Variable | Default | What it does |

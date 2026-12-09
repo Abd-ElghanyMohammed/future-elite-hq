@@ -4,6 +4,8 @@ import uuid
 
 from fastapi import APIRouter, File, Form, Query, UploadFile, status
 
+from .. import ratelimit
+from ..config import get_settings
 from ..schemas import (
     MessageCreateIn,
     MessageListOut,
@@ -58,6 +60,7 @@ def list_messages(
     summary="Send a text message",
 )
 def send_message(room_id: uuid.UUID, payload: MessageCreateIn, member: ReadyMember) -> MessageOut:
+    ratelimit.allow("message", member.id, limit=get_settings().messages_per_minute, window=60)
     return MessageOut.model_validate(chat_service.send_text(member, room_id, payload))
 
 
@@ -75,6 +78,7 @@ def send_voice(
     caption: str | None = Form(default=None, max_length=4000),
     client_message_id: uuid.UUID | None = Form(default=None),
 ) -> MessageOut:
+    ratelimit.allow("voice", member.id, limit=get_settings().messages_per_minute, window=60)
     message = chat_service.send_voice(
         member,
         room_id,

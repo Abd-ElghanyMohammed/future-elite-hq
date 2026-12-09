@@ -12,7 +12,7 @@ from ..models import Credentials, Member
 COLUMNS = (
     "id, display_name, username, email, role, department, avatar, desk_slot, "
     "joined_at, is_admin, must_change_password, section, student_code, phone, "
-    "profile_completed, last_seen_at"
+    "profile_completed, last_seen_at, token_version"
 )
 # department is deliberately absent: it is fixed for the whole team and is only
 # written on insert, from the constant.
@@ -47,6 +47,7 @@ def _to_member(row: dict) -> Member:
         phone=row["phone"],
         profile_completed=row["profile_completed"],
         last_seen_at=row["last_seen_at"],
+        token_version=int(row["token_version"]),
     )
 
 
@@ -146,9 +147,18 @@ def set_password(
     password_hash: str,
     must_change_password: bool,
 ) -> Member | None:
+    """Set a password and revoke every token issued before it.
+
+    Bumping token_version here covers both paths that change a password: the
+    member's own change and an admin reset. Whatever token was in the browser is
+    dead the moment this commits, which is the point of the column.
+    """
     cur.execute(
         f"""
-        UPDATE members SET password_hash = %s, must_change_password = %s
+        UPDATE members
+        SET password_hash = %s,
+            must_change_password = %s,
+            token_version = token_version + 1
         WHERE id = %s AND deleted_at IS NULL
         RETURNING {COLUMNS}
         """,

@@ -79,6 +79,9 @@ class Member:
     phone: str | None = None
     profile_completed: bool = False
     last_seen_at: dt.datetime | None = None
+    # Bumped whenever the password changes; a token minted under an older version
+    # no longer authenticates. Never leaves the server.
+    token_version: int = 0
 
     @property
     def summary(self) -> MemberSummary:

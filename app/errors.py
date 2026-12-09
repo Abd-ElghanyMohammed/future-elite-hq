@@ -54,3 +54,31 @@ class ValidationError(AppError):
 class UploadError(AppError):
     status_code = 400
     code = "upload_rejected"
+
+
+class RateLimitedError(AppError):
+    """Too many attempts right now. `retry_after` is what the client waits.
+
+    The default code is the sign-in one the login screen reacts to; anything else
+    that is merely busy passes its own code (see app/ratelimit.py).
+    """
+
+    status_code = 429
+    code = "too_many_attempts"
+
+    def __init__(self, message: str, retry_after: int = 60, code: str | None = None) -> None:
+        super().__init__(message)
+        self.retry_after = retry_after
+        if code:
+            self.code = code
+
+
+class AccountLockedError(AppError):
+    """The account is locked for a while, even for the right password."""
+
+    status_code = 423
+    code = "account_locked"
+
+    def __init__(self, message: str, retry_after: int = 900) -> None:
+        super().__init__(message)
+        self.retry_after = retry_after

@@ -164,20 +164,31 @@ def generate_password() -> str:
     return f"{words[0]}-{words[1]}-{words[2]}{digits}"
 
 
-def create_token(member_id: str, secret_key: str, ttl_minutes: int) -> str:
+def create_token(member_id: str, secret_key: str, ttl_minutes: int, token_version: int = 0) -> str:
+    """A bearer token carrying the member's token_version.
+
+    The version is what makes revocation possible: changing a password bumps the
+    member's version, and every token minted before that stops verifying.
+    """
     now = dt.datetime.now(dt.timezone.utc)
     payload = {
         "sub": str(member_id),
+        "ver": int(token_version),
         "iat": int(now.timestamp()),
         "exp": int((now + dt.timedelta(minutes=ttl_minutes)).timestamp()),
     }
     return jwt.encode(payload, secret_key, algorithm="HS256")
 
 
-def decode_token(token: str, secret_key: str) -> str:
-    """Returns the member id. Raises jwt.PyJWTError when invalid or expired."""
+def decode_token(token: str, secret_key: str) -> tuple[str, int]:
+    """Returns (member id, token version). Raises jwt.PyJWTError when invalid."""
     payload = jwt.decode(token, secret_key, algorithms=["HS256"])
     sub = payload.get("sub")
     if not sub:
         raise jwt.InvalidTokenError("token has no subject")
-    return str(sub)
+    raw_version = payload.get("ver", 0)
+    try:
+        version = int(raw_version)
+    except (TypeError, ValueError) as exc:
+        raise jwt.InvalidTokenError("token has an unreadable version") from exc
+    return str(sub), version

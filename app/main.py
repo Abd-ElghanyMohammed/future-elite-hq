@@ -6,6 +6,7 @@ import asyncio
 import contextlib
 import logging
 import math
+import uuid
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -34,6 +35,7 @@ from .api import (
 )
 from .config import get_settings
 from .errors import AppError
+from .middleware import SecurityMiddleware
 from .realtime import hub
 from .services.sweep import sweep_quietly
 
@@ -105,7 +107,17 @@ def create_app() -> FastAPI:
         version=__version__,
         description="Team API for the Future Elite HQ office app.",
         lifespan=lifespan,
+        # The API description is a map of every route and field. It is handy while
+        # building the front end and unnecessary on a public host, so ENABLE_DOCS=0
+        # closes /docs, /redoc and /openapi.json without touching anything else.
+        docs_url="/docs" if settings.enable_docs else None,
+        redoc_url="/redoc" if settings.enable_docs else None,
+        openapi_url="/openapi.json" if settings.enable_docs else None,
     )
+
+    # Added before CORS so CORS wraps it: a 429 raised here still carries the
+    # headers a browser on an allowed origin needs in order to read it.
+    app.add_middleware(SecurityMiddleware)
 
     app.add_middleware(
         CORSMiddleware,
@@ -117,8 +129,26 @@ def create_app() -> FastAPI:
 
     @app.exception_handler(AppError)
     async def handle_app_error(request: Request, exc: AppError) -> JSONResponse:
+        content = {"detail": exc.message, "code": exc.code}
+        headers = {}
+        retry_after = getattr(exc, "retry_after", None)
+        if retry_after:
+            content["retry_after_seconds"] = int(retry_after)
+            headers["Retry-After"] = str(int(retry_after))
+        return JSONResponse(status_code=exc.status_code, content=content, headers=headers)
+
+    @app.exception_handler(Exception)
+    async def handle_unexpected(request: Request, exc: Exception) -> JSONResponse:
+        """Never hand a stack trace, a query or a driver message to the client."""
+        request_id = uuid.uuid4().hex[:12]
+        log.exception("unhandled error %s on %s %s", request_id, request.method, request.url.path)
         return JSONResponse(
-            status_code=exc.status_code, content={"detail": exc.message, "code": exc.code}
+            status_code=500,
+            content={
+                "detail": "Internal server error",
+                "code": "internal_error",
+                "request_id": request_id,
+            },
         )
 
     @app.exception_handler(RequestValidationError)
