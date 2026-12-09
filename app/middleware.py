@@ -11,6 +11,7 @@ from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from . import ratelimit
+from .config import _normalise_origin
 
 # Everything a browser can be told without knowing what the app draws. A content
 # security policy is deliberately absent: the 3D front end inlines its script and
@@ -71,3 +72,39 @@ class SecurityMiddleware:
             await send(message)
 
         await self.app(scope, receive, send_with_headers)
+
+
+class NormaliseOriginMiddleware:
+    """Lowercase the scheme and host of an incoming Origin header.
+
+    Scheme and host are case-insensitive, but CORSMiddleware compares the header
+    to the configured origins as an exact string. Normalising here means both
+    sides are compared in the same form, so a configured origin matches however
+    the client happened to spell it.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] in {"http", "websocket"}:
+            scope = _with_normalised_origin(scope)
+        await self.app(scope, receive, send)
+
+
+def _with_normalised_origin(scope: Scope) -> Scope:
+    """Return the scope with a lowercased Origin header, or the scope unchanged."""
+    raw_headers = scope.get("headers") or []
+    for index, (name, value) in enumerate(raw_headers):
+        if name.lower() != b"origin":
+            continue
+        current = value.decode("latin-1")
+        normalised = _normalise_origin(current)
+        if normalised == current:
+            return scope
+        headers = list(raw_headers)
+        headers[index] = (name, normalised.encode("latin-1"))
+        updated = dict(scope)
+        updated["headers"] = headers
+        return updated
+    return scope
