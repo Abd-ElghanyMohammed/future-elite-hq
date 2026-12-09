@@ -85,7 +85,7 @@ class Settings:
     trust_proxy_headers: bool = True
     enable_docs: bool = False
     unauth_requests_per_minute: int = 120
-    login_max_attempts: int = 3
+    login_max_attempts: int = 4
     login_window_seconds: int = 900
     login_cooldown_seconds: int = 60
     login_lockout_attempts: int = 10
@@ -184,7 +184,7 @@ def get_settings() -> Settings:
         trust_proxy_headers=_bool("TRUST_PROXY_HEADERS", True),
         enable_docs=_bool("ENABLE_DOCS", False),
         unauth_requests_per_minute=_int("UNAUTH_REQUESTS_PER_MINUTE", 120),
-        login_max_attempts=_int("LOGIN_MAX_ATTEMPTS", 3),
+        login_max_attempts=_int("LOGIN_MAX_ATTEMPTS", 4),
         login_window_seconds=_int("LOGIN_WINDOW_SECONDS", 900),
         login_cooldown_seconds=_int("LOGIN_COOLDOWN_SECONDS", 60),
         login_lockout_attempts=_int("LOGIN_LOCKOUT_ATTEMPTS", 10),
