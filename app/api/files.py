@@ -32,6 +32,8 @@ def download(key: str, member: ReadyMember) -> StreamingResponse:
         stored.stream,
         media_type=stored.mime_type,
         headers={
-            "Content-Disposition": f'{_disposition(stored.mime_type)}; filename="{stored.file_name}"'
+            "Content-Disposition": (
+                f'{_disposition(stored.mime_type)}; filename="{stored.file_name}"'
+            )
         },
     )

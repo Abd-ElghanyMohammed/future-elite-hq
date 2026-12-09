@@ -54,9 +54,12 @@ def _room_for(cur, viewer: Member, room_id: uuid.UUID) -> Room:
     room = rooms_repo.get_room(cur, room_id, viewer.id)
     if room is None:
         raise NotFoundError("Room not found")
-    if room.kind is RoomKind.MEETING and not viewer.is_admin:
-        if not rooms_repo.can_access(cur, room_id, viewer.id):
-            raise NotFoundError("Room not found")
+    if (
+        room.kind is RoomKind.MEETING
+        and not viewer.is_admin
+        and not rooms_repo.can_access(cur, room_id, viewer.id)
+    ):
+        raise NotFoundError("Room not found")
     return room
 
 
