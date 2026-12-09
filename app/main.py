@@ -17,7 +17,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import __version__, bootstrap, db
+from . import __version__, bootstrap, db, logsafe
 from .api import (
     activity,
     auth,
@@ -102,6 +102,8 @@ async def lifespan(app: FastAPI):
 
 def create_app() -> FastAPI:
     settings = get_settings()
+    # A session token in a request line is a session token in the log file.
+    logsafe.install()
     app = FastAPI(
         title="Future Elite HQ API",
         version=__version__,
