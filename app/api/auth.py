@@ -33,14 +33,18 @@ def login(payload: LoginIn, request: Request) -> LoginOut:
         request.headers.get("x-forwarded-for"),
     )
     guard = ratelimit.login_guard()
-    guard.check(payload.username, ip)
+    # The guard keys its counters on this string, so normalise it: changing the
+    # case of a username must not hand a client a fresh set of attempts. The
+    # account lookup itself stays case-sensitive, exactly as it was.
+    guard_key = payload.username.strip().lower()
+    guard.check(guard_key, ip)
     try:
         result = auth_service.login(payload.username, payload.password)
     except AuthError:
         # Records the failure, and raises 429/423 when this one starts a wait.
-        guard.failure(payload.username, ip)
+        guard.failure(guard_key, ip)
         raise
-    guard.success(payload.username, ip)
+    guard.success(guard_key, ip)
     return LoginOut(
         token=result.token,
         member=MeOut.model_validate(self_view_of(result.member)),
