@@ -35,7 +35,7 @@ from .api import (
 )
 from .config import get_settings
 from .errors import AppError
-from .middleware import SecurityMiddleware
+from .middleware import NormaliseOriginMiddleware, SecurityMiddleware
 from .realtime import hub
 from .services.sweep import sweep_quietly
 
@@ -126,6 +126,10 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    # Added last so it runs first: the Origin header is lowercased before CORS
+    # compares it, which is what makes the comparison case-insensitive.
+    app.add_middleware(NormaliseOriginMiddleware)
 
     @app.exception_handler(AppError)
     async def handle_app_error(request: Request, exc: AppError) -> JSONResponse:
