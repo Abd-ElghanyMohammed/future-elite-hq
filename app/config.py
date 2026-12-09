@@ -5,6 +5,7 @@ import secrets
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import urlsplit, urlunsplit
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -105,6 +106,23 @@ def _default_database_url() -> str:
     return f"postgresql://{user}@{host}:{port}/{db}"
 
 
+def _normalise_origin(origin: str) -> str:
+    """Return an origin with the scheme and host lowercased.
+
+    Scheme and host are case-insensitive, and browsers lowercase the host
+    before sending it in Origin. Without this, a configured
+    "https://Example.COM" would never match a request from
+    "https://example.com".
+    """
+    entry = origin.strip()
+    parts = urlsplit(entry)
+    if not parts.scheme or not parts.netloc:
+        return entry.lower()
+    return urlunsplit(
+        (parts.scheme.lower(), parts.netloc.lower(), parts.path.rstrip("/"), "", "")
+    )
+
+
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
     load_dotenv(BASE_DIR / ".env")
@@ -116,12 +134,17 @@ def get_settings() -> Settings:
         secret_key = secrets.token_urlsafe(48)
         ephemeral = True
 
+    # Normalised and de-duplicated so any casing of a host matches: entries that
+    # differ only by case collapse to one. Refusal is unchanged; only listed
+    # origins are allowed.
     origins = tuple(
-        origin.strip()
-        for origin in os.environ.get(
-            "CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"
-        ).split(",")
-        if origin.strip()
+        dict.fromkeys(
+            _normalise_origin(entry)
+            for entry in os.environ.get(
+                "CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"
+            ).split(",")
+            if entry.strip()
+        )
     )
 
     upload_dir = Path(os.environ.get("UPLOAD_DIR", str(BASE_DIR / "uploads"))).expanduser()
