@@ -119,13 +119,13 @@ someone else's.
 <!-- BUILD-NOTES-START -->
 | Field | Value |
 | --- | --- |
-| Publish commit | `3e956fe28b89ba95f1706b251559d43cb4c35583` |
-| index.html bytes | 3814013 |
-| SHA-256 | `f7a7222519cb7b6640ae274fd91b0195c075650e6ccd512bc9c5599a11e2e438` |
-| First served | 10 Dec 2026, 13:45:15 EET |
-| Workflow run | https://github.com/Abd-ElghanyMohammed/agent-office/actions/runs/48538419594 |
+| Publish commit | `89edfb2463ea040cdcb706139fbbff75488a6b60` |
+| index.html bytes | 3820804 |
+| SHA-256 | `742541c5686180d0cee4cee9dba425262642ae070b7f07d5b1f66cd79565dd3b` |
+| First served | 10 Dec 2026, 15:11:23 EET |
+| Workflow run | https://github.com/Abd-ElghanyMohammed/agent-office/actions/runs/48553320257 |
 | Rollback point | `38ff950e` (build ea645099); before both bundle patches, `cca5cfc2` (build cd6e6879) |
-| What changed | Tasks panel moved onto the monitor in the room, Back to office view pill removed, 10-minute idle session end (a live meeting holds the clock at zero) |
+| What changed | Standup panel wired to the live API (leader inbox, member form, server new_count), room-note standup path removed, tasks panel drawn on the monitor in the room, seated lens faces his own screen, board text clipped to its paper |
 | Bundle patch history | Change 1 on cd6e6879: `if(t<=M5e)` -> `if(!0)` and `locked:t>r` -> `locked:!1`. Change 2 on dbf2199f: `const t=nR(mM)+1` -> `const t=(window.__feTries=(window.__feTries||0)+1)` and `function R5e(){return nR(mM)}` -> `function R5e(){return 0}` |
 | Known source gap | The live sign-in screen does not exist in this repo. src/components/Login.jsx is a 39-line plain form with no attempt counter, greeter or lock, and no branch carries the live version, so both changes above are byte-level patches of the shipped bundle. A `npm run build` from this repo loses them. Recover that screen's source and make the changes there; every further bundle patch makes that harder. |
 | Not the deploy target | `/app` on futureelitehq.alwaysdata.net serves an older frontend and is not where this build ships; the live app is https://abd-elghanyMohammed.github.io/agent-office/ |
