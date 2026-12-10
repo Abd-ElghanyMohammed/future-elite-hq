@@ -123,7 +123,7 @@ someone else's.
 | index.html bytes | 3814013 |
 | SHA-256 | `f7a7222519cb7b6640ae274fd91b0195c075650e6ccd512bc9c5599a11e2e438` |
 | First served | 10 Dec 2026, 13:45:15 EET |
-| Workflow run | https://github.com/Abd-ElghanyMohammed/agent-office/actions/runs/48523989383 |
+| Workflow run | https://github.com/Abd-ElghanyMohammed/agent-office/actions/runs/48538419594 |
 | Rollback point | `38ff950e` (build ea645099); before both bundle patches, `cca5cfc2` (build cd6e6879) |
 | What changed | Tasks panel moved onto the monitor in the room, Back to office view pill removed, 10-minute idle session end (a live meeting holds the clock at zero) |
 | Bundle patch history | Change 1 on cd6e6879: `if(t<=M5e)` -> `if(!0)` and `locked:t>r` -> `locked:!1`. Change 2 on dbf2199f: `const t=nR(mM)+1` -> `const t=(window.__feTries=(window.__feTries||0)+1)` and `function R5e(){return nR(mM)}` -> `function R5e(){return 0}` |
