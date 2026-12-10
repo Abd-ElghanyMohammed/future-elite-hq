@@ -30,6 +30,7 @@ from .api import (
     meta,
     posts,
     rooms,
+    standups,
     tasks,
     ws,
 )
@@ -181,6 +182,7 @@ def create_app() -> FastAPI:
         meetings,
         live_meetings,
         rooms,
+        standups,
         activity,
         files,
         ws,
