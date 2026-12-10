@@ -7,22 +7,42 @@ still reaches a browser on an allowed origin with the headers it needs to read i
 from __future__ import annotations
 
 from starlette.datastructures import Headers, MutableHeaders
-from starlette.responses import JSONResponse
+from starlette.responses import JSONResponse, RedirectResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from . import ratelimit
 from .config import _normalise_origin
 
-# Everything a browser can be told without knowing what the app draws. A content
-# security policy is deliberately absent: the 3D front end inlines its script and
-# needs WebGL, so a policy strict enough to be worth having would break it, and a
-# loose one would be decoration.
+# The 3D front end ships as one inline module script and sets inline styles, so
+# script-src and style-src have to allow inline. Everything else is closed: no
+# external script may be loaded, no plugin content, no base tag rewrite, and the
+# page may not be framed. The only cross-origin things the app genuinely uses are
+# the config file it reads from GitHub, the API and WebSocket on the alwaysdata
+# host, and the Agora voice-meeting endpoints.
+CONTENT_SECURITY_POLICY = (
+    "default-src 'self'; "
+    "script-src 'self' 'unsafe-inline'; "
+    "style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data: blob: https://raw.githubusercontent.com; "
+    "media-src 'self' data: blob:; "
+    "font-src 'self' data:; "
+    "connect-src 'self' https://futureelitehq.alwaysdata.net "
+    "wss://futureelitehq.alwaysdata.net https://raw.githubusercontent.com "
+    "https://*.agora.io wss://*.agora.io https://*.agoraio.cn wss://*.agoraio.cn; "
+    "worker-src 'self' blob:; "
+    "frame-ancestors 'none'; "
+    "base-uri 'none'; "
+    "form-action 'self'; "
+    "object-src 'none'"
+)
+
 SECURITY_HEADERS: tuple[tuple[str, str], ...] = (
     ("X-Content-Type-Options", "nosniff"),
     ("X-Frame-Options", "DENY"),
     ("Referrer-Policy", "no-referrer"),
     ("Cross-Origin-Opener-Policy", "same-origin"),
     ("Permissions-Policy", "camera=(), microphone=(self), geolocation=()"),
+    ("Content-Security-Policy", CONTENT_SECURITY_POLICY),
 )
 
 
@@ -72,6 +92,34 @@ class SecurityMiddleware:
             await send(message)
 
         await self.app(scope, receive, send_with_headers)
+
+
+class HTTPSRedirectMiddleware:
+    """Permanent redirect from plain http to https.
+
+    The app sits behind the alwaysdata proxy, which reports the original scheme in
+    X-Forwarded-Proto. Only an explicit "http" is redirected, so local development
+    (no such header) is left alone and a misconfigured proxy cannot cause a loop.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http":
+            headers = Headers(scope=scope)
+            if headers.get("x-forwarded-proto", "").lower() == "http":
+                host = headers.get("x-forwarded-host") or headers.get("host") or ""
+                if host:
+                    path = scope.get("root_path", "") + scope.get("path", "/")
+                    query = scope.get("query_string", b"").decode("latin-1")
+                    url = f"https://{host}{path}"
+                    if query:
+                        url = f"{url}?{query}"
+                    response = RedirectResponse(url, status_code=301)
+                    await response(scope, receive, send)
+                    return
+        await self.app(scope, receive, send)
 
 
 class NormaliseOriginMiddleware:
