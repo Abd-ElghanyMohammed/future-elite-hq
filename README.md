@@ -119,13 +119,13 @@ someone else's.
 <!-- BUILD-NOTES-START -->
 | Field | Value |
 | --- | --- |
-| Publish commit | `38ff950e4d51a0180a9088118df9fdc1bc0e4786` |
-| index.html bytes | 3804503 |
-| SHA-256 | `ea6450994404167ab041e21bd8d880e4c5feed81f1ba917475a4453e772c32dc` |
-| First served | 10 Dec 2026, 00:08:56 EET |
-| Workflow run | https://github.com/Abd-ElghanyMohammed/agent-office/actions/runs/48416812669 |
-| Rollback point | `f8378ce2` (build dbf2199f); before both bundle patches, `cca5cfc2` (build cd6e6879) |
-| What changed | The visible "Attempt N." count no longer persists in localStorage, so a reopened tab starts again at one<br>No client-side lock exists any more: the 15/30/60-minute local lock is gone and a stored one is ignored<br>The server's count is untouched: the cooldown still lands on the fourth real failure in the 900-second window, and the screen shows the server's own sentence when it refuses |
+| Publish commit | `c3e52b6adb459b19d9c2247ae3164432f11023af` |
+| index.html bytes | 3812890 |
+| SHA-256 | `c1ea3807d84873f70fdc40ea5c170df7e573aaec4e5fb6b11bd5e7beb3d93c4f` |
+| First served | 10 Dec 2026, 12:21:23 EET |
+| Workflow run | https://github.com/Abd-ElghanyMohammed/agent-office/actions/runs/48523989383 |
+| Rollback point | `38ff950e` (build ea645099); before both bundle patches, `cca5cfc2` (build cd6e6879) |
+| What changed | The Stand up button now zooms to the wide map, and the arrows were removed |
 | Bundle patch history | Change 1 on cd6e6879: `if(t<=M5e)` -> `if(!0)` and `locked:t>r` -> `locked:!1`. Change 2 on dbf2199f: `const t=nR(mM)+1` -> `const t=(window.__feTries=(window.__feTries||0)+1)` and `function R5e(){return nR(mM)}` -> `function R5e(){return 0}` |
 | Known source gap | The live sign-in screen does not exist in this repo. src/components/Login.jsx is a 39-line plain form with no attempt counter, greeter or lock, and no branch carries the live version, so both changes above are byte-level patches of the shipped bundle. A `npm run build` from this repo loses them. Recover that screen's source and make the changes there; every further bundle patch makes that harder. |
 | Not the deploy target | `/app` on futureelitehq.alwaysdata.net serves an older frontend and is not where this build ships; the live app is https://abd-elghanyMohammed.github.io/agent-office/ |
