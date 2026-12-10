@@ -44,7 +44,7 @@ os.environ["DATABASE_URL"] = TEST_DATABASE_URL
 
 TRUNCATE = (
     "TRUNCATE meeting_sessions, room_positions, room_reads, messages, room_members, "
-    "rooms, meetings, submissions, tasks, board_seen, reactions, posts, members "
+    "rooms, meetings, submissions, tasks, board_seen, reactions, posts, standups, members "
     "RESTART IDENTITY CASCADE"
 )
 
