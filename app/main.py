@@ -36,7 +36,11 @@ from .api import (
 )
 from .config import get_settings
 from .errors import AppError
-from .middleware import NormaliseOriginMiddleware, SecurityMiddleware
+from .middleware import (
+    HTTPSRedirectMiddleware,
+    NormaliseOriginMiddleware,
+    SecurityMiddleware,
+)
 from .realtime import hub
 from .services.sweep import sweep_quietly
 
@@ -133,6 +137,10 @@ def create_app() -> FastAPI:
     # Added last so it runs first: the Origin header is lowercased before CORS
     # compares it, which is what makes the comparison case-insensitive.
     app.add_middleware(NormaliseOriginMiddleware)
+
+    # Outermost of all: a plain-http request is answered with a permanent redirect
+    # to https before anything else touches it.
+    app.add_middleware(HTTPSRedirectMiddleware)
 
     @app.exception_handler(AppError)
     async def handle_app_error(request: Request, exc: AppError) -> JSONResponse:
