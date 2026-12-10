@@ -56,3 +56,14 @@ class RoomHub:
 
 
 hub = RoomHub()
+
+
+def member_channel(member_id: object) -> str:
+    """Channel key for one member's own connections.
+
+    A room socket joins both its room and its member channel, so the server can
+    push something to one person without putting it on a room feed. Standup
+    notifications use this: the leader's sockets get the entry, a member's
+    sockets never see another member's lines.
+    """
+    return f"member:{member_id}"
