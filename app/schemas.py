@@ -17,8 +17,21 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from .constants import MAX_MESSAGE_LENGTH, MAX_POSITION_COORDINATE, MAX_POST_LENGTH
-from .models import MeetingKind, MeetingStatus, MessageKind, PostColor, RoomKind, TaskStatus
+from .constants import (
+    MAX_MESSAGE_LENGTH,
+    MAX_POSITION_COORDINATE,
+    MAX_POST_LENGTH,
+    MAX_STANDUP_LINE,
+)
+from .models import (
+    MeetingKind,
+    MeetingStatus,
+    MessageKind,
+    PostColor,
+    RoomKind,
+    Standup,
+    TaskStatus,
+)
 
 Emoji = Literal["🔥", "👏", "😂", "🎯", "👍"]
 
@@ -714,3 +727,69 @@ class MeetingEndOut(OutModel):
     started_at: dt.datetime
     ended_at: dt.datetime
     usage: MeetingUsageOut
+
+# ----------------------------------------------------------------------- standups
+
+
+class StandupCreateIn(InModel):
+    """The three lines. There is no member field: the caller's token decides who."""
+
+    working: str = Field(min_length=1, max_length=MAX_STANDUP_LINE)
+    blocking: str = Field(default="", max_length=MAX_STANDUP_LINE)
+    finished: str = Field(default="", max_length=MAX_STANDUP_LINE)
+
+    @field_validator("working", "blocking", "finished")
+    @classmethod
+    def _strip(cls, value: str) -> str:
+        return value.strip()
+
+    @field_validator("working")
+    @classmethod
+    def _not_blank(cls, value: str) -> str:
+        if not value:
+            raise ValueError("working must say what you are working on")
+        return value
+
+
+class StandupOut(OutModel):
+    """One standup entry, with the name of the member it belongs to."""
+
+    id: uuid.UUID
+    member_id: uuid.UUID
+    display_name: str
+    day: dt.date
+    working: str
+    blocking: str
+    finished: str
+    created_at: dt.datetime
+    updated_at: dt.datetime
+
+    @classmethod
+    def of(cls, standup: Standup) -> "StandupOut":
+        return cls(
+            id=standup.id,
+            member_id=standup.member_id,
+            display_name=standup.member.display_name,
+            day=standup.day,
+            working=standup.working,
+            blocking=standup.blocking,
+            finished=standup.finished,
+            created_at=_as_utc(standup.created_at),
+            updated_at=_as_utc(standup.updated_at),
+        )
+
+
+class StandupListOut(OutModel):
+    entries: list[StandupOut]
+
+
+class StandupInboxOut(OutModel):
+    """The leader's inbox: the rows, plus how many arrived since they last looked."""
+
+    entries: list[StandupOut]
+    new_count: int
+    seen_at: dt.datetime | None = None
+
+
+class StandupSeenOut(OutModel):
+    seen_at: dt.datetime
