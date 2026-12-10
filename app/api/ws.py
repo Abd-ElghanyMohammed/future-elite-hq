@@ -38,7 +38,7 @@ from .. import ratelimit
 from ..config import get_settings
 from ..errors import AppError, AuthError
 from ..presence import presence
-from ..realtime import hub
+from ..realtime import hub, member_channel
 from ..services import chat as chat_service
 from .deps import ready_member_from_token
 
@@ -132,6 +132,10 @@ async def room_socket(
         return
 
     await hub.join(room_key, websocket)
+    # The same socket also listens on the member's own channel, which is how a
+    # private push (a standup reaching the leader) skips the room feed entirely.
+    personal_key = member_channel(member.id)
+    await hub.join(personal_key, websocket)
     try:
         last_seq = await run_in_threadpool(chat_service.last_seq, member, room_id)
         replayed = []
@@ -170,3 +174,4 @@ async def room_socket(
     finally:
         await presence.leave(room_id, websocket)
         await hub.leave(room_key, websocket)
+        await hub.leave(personal_key, websocket)
