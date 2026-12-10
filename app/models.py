@@ -375,6 +375,26 @@ class ActivityOverview:
 
 
 @dataclass(frozen=True)
+class Standup:
+    """One member's three lines for one day.
+
+    The member is carried as a summary so a leader's inbox can show a name
+    without a second lookup, and member_id stays separate so it can be compared
+    against the caller without going through the summary.
+    """
+
+    id: uuid.UUID
+    member: MemberSummary
+    member_id: uuid.UUID
+    day: dt.date
+    working: str
+    blocking: str
+    finished: str
+    created_at: dt.datetime
+    updated_at: dt.datetime
+
+
+@dataclass(frozen=True)
 class LoginResult:
     token: str
     member: Member
