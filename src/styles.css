@@ -1179,3 +1179,10 @@ main { height: 100%; }
   .tasks-overlay { top: 0; width: 100%; padding: calc(var(--bar-h, 120px) + 12px) 12px 56px; background: rgba(12, 14, 20, 0.985); }
   .task-meta { gap: 4px 10px; }
 }
+
+
+/* the lock card and the attempt line, recovered from the live build 14 Dec 2026 */
+.login-card.login-locked{gap:8px;padding:20px 20px 18px}
+.login-card.login-locked h1{font-size:19px}
+.login-count{font-size:40px;line-height:1.05;letter-spacing:.5px;font-variant-numeric:tabular-nums;color:var(--text);padding:4px 0 2px}
+.login-tries{margin:-4px 0 0}
