@@ -15,6 +15,7 @@ import { hasPickedLook, lookOf, toAvatar } from './office/look.js';
 import { layOut } from './office/layout.js';
 import { setSound, play, unlock } from './lib/sound.js';
 import Login from './components/Login.jsx';
+import { clearAttempts, liveTries, localLock, moodFromLoginError } from './lib/loginAttempts.js';
 import ThreeOffice from './components/ThreeOffice.jsx';
 import Board from './components/Board.jsx';
 import TasksPanel from './components/TasksPanel.jsx';
@@ -1199,17 +1200,32 @@ export default function App() {
     };
   }, [conn, store, refreshMe]);
 
+  /* The count of wrong passwords is kept across refreshes, so closing the tab is
+   * not a way to get a fresh set of tries. It decays on its own; a good password
+   * clears it. See lib/loginAttempts.js. */
+  const attemptsRef = useRef(liveTries());
+  const [loginMood, setLoginMood] = useState(null);
+
   const login = async (username, password) => {
+    if (localLock().locked) return;
     setSigningIn(true);
     setAuthError('');
     try {
       const out = await store.login(username, password);
+      attemptsRef.current = 0;
+      clearAttempts();
+      setLoginMood(null);
       // the room is drawn from this member record alone: nothing is awaited
       // before it, so the office is on screen while the data is still coming
       adopt({ ...out.member, must_change_password: out.mustChangePassword || out.member.must_change_password, profile_completed: out.profileCompleted });
       if (!out.mustChangePassword) hydrate();
     } catch (e) {
-      setAuthError(e.message || 'That username and password did not work.');
+      // account_locked / too_many_attempts come from the server's ladder, and
+      // retry_after_seconds is how long it wants the screen to wait
+      const mood = moodFromLoginError(e, attemptsRef.current);
+      attemptsRef.current = mood.n;
+      setLoginMood(mood);
+      setAuthError(mood.kind === 'throttled' || mood.kind === 'locked' ? '' : e.message || 'That username and password did not work.');
     } finally {
       setSigningIn(false);
     }
@@ -1357,6 +1373,7 @@ export default function App() {
           onLogin={login}
           error={authError}
           busy={signingIn}
+          mood={loginMood}
           hint={store && store.kind === 'local' ? 'Demo mode: any username opens the demo room.' : ''}
         />
       </>
