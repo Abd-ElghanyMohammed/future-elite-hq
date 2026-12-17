@@ -20,6 +20,7 @@ class TaskStatus(str, Enum):
     ASSIGNED = "assigned"
     SUBMITTED = "submitted"
     MISSED = "missed"
+    DONE = "done"
 
 
 class PostColor(str, Enum):
@@ -264,6 +265,7 @@ class Task:
     description: str | None
     assignee: MemberSummary
     assignee_id: uuid.UUID
+    creator: MemberSummary
     created_by: uuid.UUID
     due_at: dt.datetime | None
     status: TaskStatus

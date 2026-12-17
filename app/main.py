@@ -22,6 +22,7 @@ from .api import (
     activity,
     auth,
     board,
+    desktop,
     files,
     health,
     live_meetings,
@@ -192,6 +193,7 @@ def create_app() -> FastAPI:
         rooms,
         standups,
         activity,
+        desktop,
         files,
         ws,
     )

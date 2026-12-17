@@ -462,6 +462,7 @@ class TaskOut(OutModel):
     description: str | None
     assignee: MemberSummaryOut
     assignee_id: uuid.UUID
+    creator: MemberSummaryOut
     created_by: uuid.UUID
     due_at: dt.datetime | None
     status: TaskStatus
@@ -520,6 +521,18 @@ class MeetingOut(OutModel):
     status: MeetingStatus
     notes: str | None
     created_at: dt.datetime
+
+
+class MeetingUpdateIn(InModel):
+    """The leader moves a meeting to a time he picks, or cancels it."""
+
+    scheduled_at: dt.datetime | None = None
+    status: MeetingStatus | None = None
+
+    @field_validator("scheduled_at")
+    @classmethod
+    def _tz(cls, value: dt.datetime | None) -> dt.datetime | None:
+        return _as_utc(value)
 
 
 class MeetingListOut(OutModel):
