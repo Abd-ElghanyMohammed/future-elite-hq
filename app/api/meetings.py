@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import uuid
+
 from fastapi import APIRouter, status
 
-from ..schemas import MeetingCreateIn, MeetingListOut, MeetingOut
+from ..schemas import MeetingCreateIn, MeetingListOut, MeetingOut, MeetingUpdateIn
 from ..services import meetings as meetings_service
 from .deps import AdminMember, ReadyMember
 
@@ -25,3 +27,12 @@ def list_meetings(member: ReadyMember) -> MeetingListOut:
 )
 def create_meeting(payload: MeetingCreateIn, actor: AdminMember) -> MeetingOut:
     return MeetingOut.model_validate(meetings_service.create_meeting(actor, payload))
+
+
+@admin_router.patch(
+    "/{meeting_id}",
+    response_model=MeetingOut,
+    summary="Move a meeting to a new time, or cancel it",
+)
+def update_meeting(meeting_id: uuid.UUID, payload: MeetingUpdateIn, actor: AdminMember) -> MeetingOut:
+    return MeetingOut.model_validate(meetings_service.update_meeting(actor, meeting_id, payload))
