@@ -10,12 +10,16 @@ from ..models import MemberSummary, Task, TaskStatus
 TASK_SELECT = """
 SELECT t.id, t.title, t.description, t.assignee_id, t.created_by, t.due_at, t.status,
        t.created_at, t.updated_at,
+       c.display_name AS creator_display_name,
+       c.username AS creator_username,
+       c.avatar AS creator_avatar,
        m.display_name AS assignee_display_name,
        m.username AS assignee_username,
        m.avatar AS assignee_avatar,
        (SELECT count(*) FROM submissions s WHERE s.task_id = t.id) AS submission_count
 FROM tasks t
 JOIN members m ON m.id = t.assignee_id
+JOIN members c ON c.id = t.created_by
 """
 
 UPDATABLE = ("title", "description", "assignee_id", "due_at", "status")
@@ -33,6 +37,12 @@ def _to_task(row: dict) -> Task:
             avatar=row["assignee_avatar"] or {},
         ),
         assignee_id=row["assignee_id"],
+        creator=MemberSummary(
+            id=row["created_by"],
+            display_name=row["creator_display_name"],
+            username=row["creator_username"],
+            avatar=row["creator_avatar"] or {},
+        ),
         created_by=row["created_by"],
         due_at=row["due_at"],
         status=TaskStatus(row["status"]),

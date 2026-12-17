@@ -86,7 +86,20 @@ def create(
 
 
 def exists_for_task(cur: RealDictCursor, task_id: uuid.UUID) -> bool:
+    # A cancelled meeting does not count: once the leader cancels it, a later
+    # miss may book a fresh one instead of being blocked by the old row.
     cur.execute(
-        "SELECT 1 FROM meetings WHERE task_id = %s AND kind = 'one_to_one' LIMIT 1", (task_id,)
+        "SELECT 1 FROM meetings WHERE task_id = %s AND kind = 'one_to_one'"
+        " AND status <> 'cancelled' LIMIT 1",
+        (task_id,),
     )
     return cur.fetchone() is not None
+
+
+def update(cur: RealDictCursor, meeting_id: uuid.UUID, *, scheduled_at=None, status=None) -> None:
+    if scheduled_at is not None:
+        cur.execute(
+            "UPDATE meetings SET scheduled_at = %s WHERE id = %s", (scheduled_at, meeting_id)
+        )
+    if status is not None:
+        cur.execute("UPDATE meetings SET status = %s WHERE id = %s", (status.value, meeting_id))
