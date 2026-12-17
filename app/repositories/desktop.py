@@ -61,3 +61,30 @@ def set_computer(cur: RealDictCursor, member_id: uuid.UUID, *, name=None, passwo
             "UPDATE members SET computer_password_hash = %s WHERE id = %s",
             (password_hash, member_id),
         )
+
+
+def quota_of(cur: RealDictCursor, member_id: uuid.UUID) -> int | None:
+    cur.execute("SELECT desktop_quota_bytes FROM members WHERE id = %s", (member_id,))
+    row = cur.fetchone()
+    return int(row["desktop_quota_bytes"]) if row and row["desktop_quota_bytes"] else None
+
+
+def set_quota(cur: RealDictCursor, member_id: uuid.UUID, quota_bytes: int) -> None:
+    cur.execute(
+        "UPDATE members SET desktop_quota_bytes = %s WHERE id = %s", (quota_bytes, member_id)
+    )
+
+
+def all_computers(cur: RealDictCursor) -> list[dict]:
+    """Every member with what is on their computer, leader view. Admins excluded."""
+    cur.execute(
+        """
+        SELECT m.id, m.display_name, m.username, m.is_admin, m.computer_name,
+               m.desktop_quota_bytes,
+               coalesce((SELECT sum(f.byte_size) FROM desktop_files f WHERE f.member_id = m.id), 0) AS used,
+               (SELECT count(*) FROM desktop_files f WHERE f.member_id = m.id) AS file_count
+        FROM members m
+        ORDER BY m.is_admin DESC, m.display_name ASC
+        """
+    )
+    return cur.fetchall()
