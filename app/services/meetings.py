@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import datetime as dt
+import uuid
+
 from .. import db
 from ..errors import ForbiddenError, NotFoundError, ValidationError
-from ..models import Meeting, MeetingKind, Member
+from ..models import Meeting, MeetingKind, MeetingStatus, Member
 from ..repositories import meetings as meetings_repo
 from ..repositories import members as members_repo
 from ..repositories import tasks as tasks_repo
@@ -51,5 +54,27 @@ def create_meeting(actor: Member, payload: MeetingCreateIn) -> Meeting:
         )
         meeting = meetings_repo.get_meeting(cur, meeting_id)
     if meeting is None:  # pragma: no cover - the row was just written
+        raise NotFoundError("Meeting not found")
+    return meeting
+
+
+def update_meeting(actor: Member, meeting_id: uuid.UUID, payload) -> Meeting:
+    """The leader moves or cancels a meeting. A member cannot change a meeting."""
+    if not actor.is_admin:
+        raise ForbiddenError("Admin only")
+
+    scheduled = payload.scheduled_at
+    if scheduled is not None and scheduled.tzinfo is None:
+        scheduled = scheduled.replace(tzinfo=dt.timezone.utc)
+    status = payload.status
+    if scheduled is None and status is None:
+        raise ValidationError("Nothing to change")
+
+    with db.session() as cur:
+        if meetings_repo.get_meeting(cur, meeting_id) is None:
+            raise NotFoundError("Meeting not found")
+        meetings_repo.update(cur, meeting_id, scheduled_at=scheduled, status=status)
+        meeting = meetings_repo.get_meeting(cur, meeting_id)
+    if meeting is None:  # pragma: no cover
         raise NotFoundError("Meeting not found")
     return meeting
