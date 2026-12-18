@@ -201,3 +201,23 @@ def test_member_can_change_own_username_from_the_profile_form(client):
     )
     assert shouted.status_code == 200, shouted.text
     assert shouted.json()["username"] == new_username
+
+
+def test_logout_revokes_every_token_issued_before_it(client):
+    token = login(client, ADMIN_USERNAME, ADMIN_PASSWORD)
+    headers = auth(token)
+    assert client.get("/api/me", headers=headers).status_code == 200
+
+    assert client.post("/api/auth/logout", headers=headers).status_code == 204
+
+    # The token is dead, not merely forgotten by one browser.
+    assert client.get("/api/me", headers=headers).status_code == 401
+    assert client.get("/api/rooms", headers=headers).status_code == 401
+
+    # Signing in again mints a token that works.
+    fresh = login(client, ADMIN_USERNAME, ADMIN_PASSWORD)
+    assert client.get("/api/me", headers=auth(fresh)).status_code == 200
+
+
+def test_logout_needs_a_token(client):
+    assert client.post("/api/auth/logout").status_code == 401
