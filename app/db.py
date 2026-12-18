@@ -10,6 +10,8 @@ import contextlib
 import logging
 from collections.abc import Iterator
 
+import threading
+
 import psycopg2
 import psycopg2.extras
 import psycopg2.pool
@@ -41,22 +43,36 @@ def close_pool() -> None:
     _dsn = None
 
 
+# A burst of requests used to call the pool more times than it has connections
+# and psycopg2 answered "connection pool exhausted", which the client saw as a
+# 500. Waiting for a connection for a few milliseconds is always better than
+# failing the request, so callers queue here first.
+_session_gate = threading.BoundedSemaphore(6)
+
+
 @contextlib.contextmanager
 def session() -> Iterator[psycopg2.extras.RealDictCursor]:
     """A cursor in one transaction: commits on success, rolls back on error."""
     if _pool is None:
         raise RuntimeError("database pool is not initialised")
-    conn = _pool.getconn()
-    cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+    _session_gate.acquire()
+    conn = None
+    cur = None
     try:
+        conn = _pool.getconn()
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
         yield cur
         conn.commit()
     except Exception:
-        conn.rollback()
+        if conn is not None:
+            conn.rollback()
         raise
     finally:
-        cur.close()
-        _pool.putconn(conn)
+        if cur is not None:
+            cur.close()
+        if conn is not None:
+            _pool.putconn(conn)
+        _session_gate.release()
 
 
 def ping() -> bool:
