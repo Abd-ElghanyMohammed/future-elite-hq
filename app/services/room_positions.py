@@ -37,6 +37,13 @@ _MAX_ACCESS_ENTRIES = 4096
 _lock = threading.Lock()
 _allowed: dict[tuple[uuid.UUID, uuid.UUID], float] = {}
 
+# The access check is the only database call on the position hot path, and it
+# runs once per member and room. Sixteen people arriving together used to open
+# sixteen sessions at once and empty the ten-connection pool, which answered
+# 500s for the first second of a group arriving. Four at a time, the rest queue
+# for a few milliseconds instead.
+_DB_GATE = threading.BoundedSemaphore(4)
+
 
 def _may_enter(member_id: uuid.UUID, room_id: uuid.UUID) -> bool:
     """Room access, cached. Only a yes is cached: a no is re-checked every time."""
@@ -47,8 +54,9 @@ def _may_enter(member_id: uuid.UUID, room_id: uuid.UUID) -> bool:
         if seen is not None and now - seen < ACCESS_TTL_SECONDS:
             return True
 
-    with db.session() as cur:
-        allowed = rooms_repo.can_access(cur, room_id, member_id)
+    with _DB_GATE:
+        with db.session() as cur:
+            allowed = rooms_repo.can_access(cur, room_id, member_id)
     if not allowed:
         return False
 
