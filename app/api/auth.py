@@ -1,12 +1,14 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Request, Response, status
 
-from .. import ratelimit
+from .. import db, ratelimit
 from ..errors import AuthError
 from ..models import self_view_of
 from ..schemas import AwayNoticeOut, LoginIn, LoginOut, MeOut
+from ..repositories import members as members_repo
 from ..services import auth as auth_service
+from .deps import CurrentMember
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -54,3 +56,26 @@ def login(payload: LoginIn, request: Request) -> LoginOut:
             AwayNoticeOut.model_validate(result.away_notice) if result.away_notice else None
         ),
     )
+
+
+@router.post(
+    "/logout",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Sign out: revoke every token issued for this member",
+    responses={204: {"description": "The token is dead; sign in again for a new one"}},
+)
+def logout(member: CurrentMember) -> Response:
+    """Revoke, not just forget.
+
+    The browser clearing its copy of the token is not a sign-out: a copy taken
+    from local storage, a log or another device would keep working until it
+    expired. Bumping the member's token version makes every token minted before
+    this call fail the version check, on this device and everywhere else. It is
+    the same mechanism a password change uses.
+
+    Deliberately not gated by require_ready: a member who still has to change
+    their password or fill in the profile form must be able to sign out too.
+    """
+    with db.session() as cur:
+        members_repo.bump_token_version(cur, member.id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
