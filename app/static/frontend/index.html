@@ -4,7 +4,75 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Future Elite HQ</title>
-    <script>(function(){var B="b6728e58a0c6";var K="fe.build.reload";var busy=false;document.documentElement.setAttribute("data-build",B);function go(s){if(sessionStorage.getItem(K)===s)return;sessionStorage.setItem(K,s);try{var u=new URL(location.href);u.searchParams.set("v",s);location.replace(u.toString())}catch(e){location.reload()}}function check(){if(busy||document.visibilityState==="hidden")return;busy=true;fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(j){var s=j&&j.build;if(s&&s!==B)go(s)}).catch(function(){}).then(function(){busy=false})}setTimeout(check,1500);document.addEventListener("visibilitychange",function(){if(!document.hidden)check()});window.addEventListener("focus",check);setInterval(check,180000)})();</script><script type="module" crossorigin>(function(){const e=document.createElement("link").relList;if(e&&e.supports&&e.supports("modulepreload"))return;for(const r of document.querySelectorAll('link[rel="modulepreload"]'))i(r);new MutationObserver(r=>{for(const s of r)if(s.type==="childList")for(const o of s.addedNodes)o.tagName==="LINK"&&o.rel==="modulepreload"&&i(o)}).observe(document,{childList:!0,subtree:!0});function t(r){const s={};return r.integrity&&(s.integrity=r.integrity),r.referrerPolicy&&(s.referrerPolicy=r.referrerPolicy),r.crossOrigin==="use-credentials"?s.credentials="include":r.crossOrigin==="anonymous"?s.credentials="omit":s.credentials="same-origin",s}function i(r){if(r.ep)return;r.ep=!0;const s=t(r);fetch(r.href,s)}})();function l_(n){return n&&n.__esModule&&Object.prototype.hasOwnProperty.call(n,"default")?n.default:n}var jE={exports:{}},vm={},XE={exports:{}},bt={};/**
+    <script>(function(){
+  var B="983a1e0f3cc2", K="fe.build.reload", busy=false, stamp=null, left=30, timer=null, bar=null, msg=null, dismissed=false;
+  try{document.documentElement.setAttribute("data-build",B)}catch(e){}
+  function typing(){
+    var a=document.activeElement; if(!a) return false;
+    var t=(a.tagName||"").toUpperCase();
+    return t==="INPUT"||t==="TEXTAREA"||a.isContentEditable===true;
+  }
+  function clock(s){return "0:"+(s<10?"0":"")+s}
+  function paint(){
+    if(!msg) return;
+    if(typing()) msg.textContent="نسخة جديدة نزلت — مستنيينك تخلص الكتابة";
+    else if(document.hidden) msg.textContent="نسخة جديدة نزلت — التحديث لما ترجع للصفحة";
+    else msg.textContent="نسخة جديدة نزلت — التحديث خلال "+clock(Math.max(0,left));
+  }
+  function reload(){
+    if(!stamp) return;
+    if(sessionStorage.getItem(K)===stamp) return;
+    try{sessionStorage.setItem(K,stamp)}catch(e){}
+    try{var u=new URL(location.href);u.searchParams.set("v",stamp);location.replace(u.toString())}
+    catch(e){location.reload()}
+  }
+  function tick(){
+    if(!stamp) return;
+    if(document.hidden||typing()){paint();return}
+    left-=1; paint();
+    if(left<=0){clearInterval(timer);reload()}
+  }
+  function build(){
+    bar=document.createElement("div");
+    bar.id="fe-update-bar";
+    bar.setAttribute("dir","rtl");
+    bar.setAttribute("role","status");
+    bar.style.cssText="position:fixed;top:0;left:0;right:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;padding:8px 10px;background:#1f2430;color:#f5f7fb;font:13px/1.35 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.4)";
+    msg=document.createElement("span");
+    msg.style.cssText="flex:1 1 auto;text-align:center;min-width:180px";
+    var go=document.createElement("button");
+    go.type="button"; go.textContent="تحديث الآن";
+    go.style.cssText="background:#3e485e;color:#fff;border:none;border-radius:8px;padding:6px 12px;font:inherit;cursor:pointer";
+    go.onclick=reload;
+    var x=document.createElement("button");
+    x.type="button"; x.setAttribute("aria-label","إخفاء الشريط"); x.textContent="×";
+    x.style.cssText="background:transparent;border:none;color:#9aa4b8;font:20px/1 system-ui;padding:0 6px;cursor:pointer";
+    x.onclick=function(){dismissed=true;bar.style.display="none"};
+    bar.appendChild(msg); bar.appendChild(go); bar.appendChild(x);
+    document.body.appendChild(bar);
+    paint();
+  }
+  function announce(s){
+    if(!s||s===B) return;
+    if(sessionStorage.getItem(K)===s) return;
+    if(stamp===s) return;
+    stamp=s;
+    if(!bar) build(); else if(dismissed){bar.style.display="flex";dismissed=false;paint()}
+    if(!timer) timer=setInterval(tick,1000);
+    if(!document.hidden && !typing()){left-=1;paint()}
+  }
+  function check(){
+    if(busy) return; busy=true;
+    fetch("version.json?t="+Date.now(),{cache:"no-store"})
+      .then(function(r){return r.ok?r.json():null})
+      .then(function(j){ if(j&&j.build&&j.build!==B) announce(j.build) })
+      .catch(function(){}).then(function(){busy=false});
+  }
+  document.addEventListener("visibilitychange",function(){ if(!document.hidden){check();paint()} });
+  window.addEventListener("focus",check);
+  setTimeout(check,1500);
+  setInterval(check,180000);
+})();</script><script type="module" crossorigin>(function(){const e=document.createElement("link").relList;if(e&&e.supports&&e.supports("modulepreload"))return;for(const r of document.querySelectorAll('link[rel="modulepreload"]'))i(r);new MutationObserver(r=>{for(const s of r)if(s.type==="childList")for(const o of s.addedNodes)o.tagName==="LINK"&&o.rel==="modulepreload"&&i(o)}).observe(document,{childList:!0,subtree:!0});function t(r){const s={};return r.integrity&&(s.integrity=r.integrity),r.referrerPolicy&&(s.referrerPolicy=r.referrerPolicy),r.crossOrigin==="use-credentials"?s.credentials="include":r.crossOrigin==="anonymous"?s.credentials="omit":s.credentials="same-origin",s}function i(r){if(r.ep)return;r.ep=!0;const s=t(r);fetch(r.href,s)}})();function l_(n){return n&&n.__esModule&&Object.prototype.hasOwnProperty.call(n,"default")?n.default:n}var jE={exports:{}},vm={},XE={exports:{}},bt={};/**
  * @license React
  * react.production.min.js
  *
