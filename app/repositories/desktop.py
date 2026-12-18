@@ -84,6 +84,7 @@ def all_computers(cur: RealDictCursor) -> list[dict]:
                coalesce((SELECT sum(f.byte_size) FROM desktop_files f WHERE f.member_id = m.id), 0) AS used,
                (SELECT count(*) FROM desktop_files f WHERE f.member_id = m.id) AS file_count
         FROM members m
+        WHERE m.deleted_at IS NULL
         ORDER BY m.is_admin DESC, m.display_name ASC
         """
     )
