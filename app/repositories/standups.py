@@ -13,7 +13,7 @@ SELECT s.id, s.member_id, s.day, s.working, s.blocking, s.finished, s.created_at
        m.username AS member_username,
        m.avatar AS member_avatar
 FROM standups s
-JOIN members m ON m.id = s.member_id
+JOIN members m ON m.id = s.member_id AND m.deleted_at IS NULL
 """
 
 

@@ -13,7 +13,7 @@ SELECT p.id, p.text, p.color, p.created_at, p.updated_at,
        p.author_id, a.display_name AS author_display_name,
        a.username AS author_username, a.avatar AS author_avatar
 FROM posts p
-JOIN members a ON a.id = p.author_id
+JOIN members a ON a.id = p.author_id AND a.deleted_at IS NULL
 WHERE p.deleted_at IS NULL
 """
 

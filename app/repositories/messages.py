@@ -13,7 +13,7 @@ SELECT m.id, m.room_id, m.seq, m.author_id, m.body, m.kind, m.file_path, m.file_
        a.username AS author_username,
        a.avatar AS author_avatar
 FROM messages m
-JOIN members a ON a.id = m.author_id
+JOIN members a ON a.id = m.author_id AND a.deleted_at IS NULL
 """
 
 

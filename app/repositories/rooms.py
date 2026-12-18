@@ -18,6 +18,10 @@ SELECT r.id, r.name, r.kind,
              AND m.seq > COALESCE(rr.last_read_seq, 0)
              AND m.deleted_at IS NULL
              AND m.author_id <> %(member_id)s
+             AND EXISTS (
+                 SELECT 1 FROM members a
+                 WHERE a.id = m.author_id AND a.deleted_at IS NULL
+             )
        ) AS unread_count
 FROM rooms r
 LEFT JOIN room_reads rr ON rr.room_id = r.id AND rr.member_id = %(member_id)s
@@ -25,6 +29,10 @@ LEFT JOIN LATERAL (
     SELECT created_at, body, kind
     FROM messages
     WHERE room_id = r.id AND deleted_at IS NULL
+      AND EXISTS (
+          SELECT 1 FROM members a
+          WHERE a.id = messages.author_id AND a.deleted_at IS NULL
+      )
     ORDER BY seq DESC
     LIMIT 1
 ) lm ON true

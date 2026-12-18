@@ -168,6 +168,22 @@ def set_password(
     return _to_member(row) if row else None
 
 
+def bump_token_version(cur: RealDictCursor, member_id: uuid.UUID) -> bool:
+    """Revoke every token issued for this member so far.
+
+    Signing out is a real revocation: the token in the browser carries the
+    version it was minted with, so incrementing the column makes every copy of
+    that token (including one already copied elsewhere) fail the version check
+    in the dependency. Returns False when the member no longer exists.
+    """
+    cur.execute(
+        "UPDATE members SET token_version = token_version + 1 "
+        "WHERE id = %s AND deleted_at IS NULL RETURNING id",
+        (member_id,),
+    )
+    return cur.fetchone() is not None
+
+
 def touch_last_seen(
     cur: RealDictCursor, member_id: uuid.UUID, when: datetime | None = None
 ) -> None:
