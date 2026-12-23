@@ -201,3 +201,32 @@ def test_colour_aliases_are_accepted_and_stored_canonically(client):
         ).status_code
         == 422
     )
+
+
+def test_only_the_leader_writes_an_important_or_urgent_note(client):
+    """The colour is the message: yellow and red tell the whole team something
+    matters, so a member writes green and the leader writes all three."""
+    admin = auth(login(client, ADMIN_USERNAME, ADMIN_PASSWORD))
+    _, token = new_active_member(client, admin)
+
+    for colour in ("ATTENTION", "IMPORTANT"):
+        refused = client.post(
+            "/api/posts", json={"text": "not mine to send", "color": colour}, headers=auth(token)
+        )
+        assert refused.status_code == 403
+        assert refused.json()["detail"] == (
+            "Only the team leader can post an important or urgent note"
+        )
+
+    ordinary = client.post(
+        "/api/posts", json={"text": "an ordinary note", "color": "NORMAL"}, headers=auth(token)
+    )
+    assert ordinary.status_code == 201
+    assert ordinary.json()["color"] == "NORMAL"
+
+    for colour in ("NORMAL", "ATTENTION", "IMPORTANT"):
+        made = client.post(
+            "/api/posts", json={"text": "a leader note", "color": colour}, headers=auth(admin)
+        )
+        assert made.status_code == 201
+        assert made.json()["color"] == colour
