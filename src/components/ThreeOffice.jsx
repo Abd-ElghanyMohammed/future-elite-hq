@@ -16,7 +16,7 @@ import { lookOf } from '../office/look.js';
 import { postText, postTitle, postAuthorName } from '../lib/posts.js';
 import { toneOf } from '../lib/notes.js';
 import LookPanel from './LookPanel.jsx';
-import TableTennis, { TtTable, TtLobby, TT_SPOT } from './TableTennis.jsx';
+import TableTennis, { TtTable, TtLobby, TtBoard, TtWinners, TT_SPOT } from './TableTennis.jsx';
 import DeskComputer from './DeskComputer.jsx';
 import { sendTt, onTtMessage } from '../lib/ttLink.js';
 import { api } from '../lib/api.js';
@@ -2112,6 +2112,7 @@ export default function ThreeOffice({
   const [ttWaiting, setTtWaiting] = useState('');
   const [ttInvite, setTtInvite] = useState(null);
   const [ttResults, setTtResults] = useState([]);
+  const [ttReading, setTtReading] = useState(false);
   const [ttResultsError, setTtResultsError] = useState(false);
 
   // A challenge from another member, and the start of a match the server
@@ -2137,15 +2138,20 @@ export default function ThreeOffice({
 
   // The board by the table is read when the lobby opens, so what he sees there
   // is the server's list and not a stale copy from another screen.
-  useEffect(() => {
-    if (!ttLobby) return undefined;
-    let alive = true;
+  // The board is read when he walks up to the table, again when a match ends,
+  // and when the lobby opens: the three moments the rows can have changed while
+  // he was standing there.
+  const refreshTtResults = useCallback(() => {
     setTtResultsError(false);
     api.ttRecent()
-      .then((r) => { if (alive) setTtResults((r && r.results) || []); })
-      .catch(() => { if (alive) setTtResultsError(true); });
-    return () => { alive = false; };
-  }, [ttLobby]);
+      .then((r) => setTtResults((r && r.results) || []))
+      .catch(() => setTtResultsError(true));
+  }, []);
+  useEffect(() => {
+    if (!ttLobby && !nearTable) return undefined;
+    refreshTtResults();
+    return undefined;
+  }, [ttLobby, nearTable, refreshTtResults]);
   const [readIndex, setReadIndex] = useState(0);
   // live position of every character, written by their own walk loop
   const posRef = useRef({});
@@ -2379,6 +2385,7 @@ export default function ThreeOffice({
             <meshLambertMaterial color="#8a6a45" />
           </mesh>
           <TtTable x={TT_SPOT.x} z={TT_SPOT.z} />
+          <TtBoard x={TT_SPOT.x + 3.6} z={TT_SPOT.z} results={ttResults} error={ttResultsError} />
           <Whiteboard
             x={BOARD_X}
             z={BOARD_Z}
@@ -2491,6 +2498,18 @@ export default function ThreeOffice({
       {!editing && !fp && !ttMatch && nearTable && (
         <div className="board-prompt tt-prompt">
           <button className="board-btn" onClick={() => setTtLobby(true)}>Play table tennis</button>
+          <button className="board-btn ghost" onClick={() => { refreshTtResults(); setTtReading(true); }}>
+            Read the winners board
+          </button>
+        </div>
+      )}
+
+      {ttReading && !ttMatch && (
+        <div className="tt-board-read" role="dialog" aria-label="Winners board">
+          <div className="tt-board-read-head">
+            <button type="button" className="ghost tt-board-read-x" onClick={() => setTtReading(false)} aria-label="Close the board">×</button>
+          </div>
+          <TtWinners results={ttResults} error={ttResultsError} />
         </div>
       )}
 
@@ -2645,7 +2664,7 @@ export default function ThreeOffice({
           me={me}
           opponent={ttMatch.opponent}
           net={ttMatch.net || null}
-          onEnd={() => {}}
+          onEnd={() => refreshTtResults()}
           onLeave={() => setTtMatch(null)}
         />
       )}

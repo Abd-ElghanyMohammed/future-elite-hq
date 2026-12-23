@@ -11,6 +11,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import Figure from './Figure.jsx';
 import { lookOf } from '../office/look.js';
@@ -363,6 +364,46 @@ function Aim() {
     camera.updateProjectionMatrix();
   }, [camera]);
   return null;
+}
+
+
+/* The winners board beside the table: the same rows the lobby shows, standing in
+ * the plaza where the match was played, so the result is read where it happened
+ * rather than in a panel over the office. It faces the table and is sized to be
+ * read from where a player stands when they finish. */
+export function TtBoard({ x = 0, z = 0, results, error }) {
+  const rows = (results || []).slice(0, 4);
+  return (
+    <group position={[x, 0, z]} rotation={[0, -Math.PI / 2, 0]}>
+      {[-0.78, 0.78].map((dx) => (
+        <mesh key={dx} position={[dx, 0.42, 0]} castShadow>
+          <boxGeometry args={[0.08, 1.0, 0.08]} />
+          <meshLambertMaterial color="#3f434a" />
+        </mesh>
+      ))}
+      <mesh position={[0, 1.4, 0]} castShadow>
+        <boxGeometry args={[2.3, 1.3, 0.06]} />
+        <meshLambertMaterial color="#0f1c2b" />
+      </mesh>
+      <Html position={[0, 1.4, 0.05]} center transform distanceFactor={5.6} zIndexRange={[18, 0]} style={{ pointerEvents: 'none' }}>
+        <div className="tt-world-board">
+          <div className="tt-world-title">WINNERS</div>
+          {error ? (
+            <div className="tt-world-empty">The board could not be read</div>
+          ) : rows.length ? (
+            rows.map((r, i) => (
+              <div className="tt-world-row" key={`${r.played_at || ''}-${i}`}>
+                <span>{r.winner_name}</span>
+                {r.score ? <b>{r.score}</b> : null}
+              </div>
+            ))
+          ) : (
+            <div className="tt-world-empty">No matches yet</div>
+          )}
+        </div>
+      </Html>
+    </group>
+  );
 }
 
 /* The winners board by the court: the last finished matches, read from the API
