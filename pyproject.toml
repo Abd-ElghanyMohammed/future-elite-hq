@@ -1,0 +1,18 @@
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "RUF", "SIM"]
+ignore = ["B008"]  # FastAPI's Depends()/Query() defaults are the documented pattern
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["RUF059"]  # fixtures are unpacked for readability
+
+[tool.black]
+line-length = 100
+target-version = ["py310"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning", "ignore::UserWarning"]

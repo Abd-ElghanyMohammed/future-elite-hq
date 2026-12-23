@@ -2,24 +2,30 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 
-// One self-contained index.html: the deploy flow is a file upload, so a build
-// that is a single file with no sibling assets is the one that survives it.
+// The front end builds into the folder the API serves, so this repository
+// produces the whole app: `npm run build` writes one self-contained
+// app/static/frontend/index.html, which app/main.py mounts at /app/. One file
+// means no asset routing and no second deployment.
 //
-// In development the app talks to the live API through this server instead of
-// straight at it: the API refuses a browser request from localhost, and a
-// proxy makes every call same-origin, which is also how the app is served in
-// production (/app on the API's own host).
-const API = process.env.FE_API || 'https://new-production-3a97.up.railway.app';
+// In development the dev server proxies the API instead of the app calling it
+// across origins, which is also how it is served in production.
+const API = process.env.FE_API || 'http://127.0.0.1:8000';
 
 export default defineConfig({
+  base: './',
   plugins: [react(), viteSingleFile()],
-  build: { chunkSizeWarningLimit: 2000, assetsInlineLimit: 100000000 },
+  build: {
+    outDir: 'app/static/frontend',
+    emptyOutDir: true,
+    chunkSizeWarningLimit: 4000,
+    assetsInlineLimit: 100000000,
+  },
   server: {
     host: '127.0.0.1',
     port: 5173,
     proxy: {
-      '/api': { target: API, changeOrigin: true, secure: true },
-      '/ws': { target: API, changeOrigin: true, secure: true, ws: true },
+      '/api': { target: API, changeOrigin: true },
+      '/ws': { target: API, changeOrigin: true, ws: true },
     },
   },
 });

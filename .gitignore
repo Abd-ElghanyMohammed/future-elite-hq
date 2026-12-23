@@ -1,6 +1,31 @@
+# Local environment
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+
+# Local data
+uploads/
+*.db
+*.sqlite3
+
+# Node
 node_modules/
+
+# OS
+.DS_Store
+
+# Test uploads (conftest points UPLOAD_DIR here)
+uploads-test/
+
+# Front-end build output that is not the served bundle
 dist/
 dist-app/
-data/roster.local.json
-.DS_Store
 *.log
