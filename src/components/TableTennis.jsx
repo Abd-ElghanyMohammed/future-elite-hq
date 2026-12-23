@@ -215,7 +215,7 @@ function Match({ me, opponent, onEnd, onLeave }) {
         onPointerDown={onPointer}
         style={{ position: 'absolute', inset: 0, touchAction: 'none' }}
       >
-        <Canvas shadows dpr={[1, 2]} camera={{ position: [0, 3.4, -6.4], fov: 46 }} gl={{ antialias: true }}>
+        <Canvas shadows dpr={[1, 2]} camera={{ position: [1.85, 4.15, -6.1], fov: 46 }} gl={{ antialias: true }}>
           <Aim />
           <color attach="background" args={['#0d1420']} />
           <ambientLight intensity={0.75} />
@@ -251,12 +251,14 @@ function Match({ me, opponent, onEnd, onLeave }) {
   );
 }
 
-/* The shot: behind and above the near player, looking down the table, so the
- * ball, both players and the score are all in frame at once. */
+/* The shot: over the near player's right shoulder and above them, looking down
+ * the table. Straight behind the player put their own back across the near half
+ * of the table; offsetting to the right and raising the eye line keeps the whole
+ * table clear, with the near player at the edge of frame rather than in the way. */
 function Aim() {
   const { camera } = useThree();
   useEffect(() => {
-    camera.lookAt(0, 0.85, 0.15);
+    camera.lookAt(-0.15, 0.75, 0.55);
     camera.updateProjectionMatrix();
   }, [camera]);
   return null;
