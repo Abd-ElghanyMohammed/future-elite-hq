@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRemoteStore, createLocalStore } from './store/index.js';
 import { loadConfig, configSource, onConnectionChange } from './lib/api.js';
 import { openRoomSocket } from './lib/roomSocket.js';
+import { attachTtSender, dispatchTt } from './lib/ttLink.js';
 import FirstLogin from './components/FirstLogin.jsx';
 import Icon from './components/Icon.jsx';
 import ProfileModal from './components/ProfileModal.jsx';
@@ -919,6 +920,8 @@ export default function App() {
     };
     const sock = openRoomSocket({
       roomId: loungeId,
+      // table tennis rides the same socket: the game listens for its own types
+      onMessage: (msg) => dispatchTt(msg),
       onOpen: () => {
         if (!alive) return;
         setLink((l) => ({ ...l, kind: 'socket', at: Date.now() }));
@@ -962,7 +965,14 @@ export default function App() {
       },
     });
     sockRef.current = sock;
-    return () => { alive = false; sockRef.current = null; sock.close(); };
+    // the game sends its challenge, ball and result frames through this socket
+    const detachTt = attachTtSender((payload) => sock.sendJson(payload));
+    return () => {
+      alive = false;
+      detachTt();
+      sockRef.current = null;
+      sock.close();
+    };
   }, [store, me && me.id, loungeId]);
 
   /* A socket can sit on a long backoff after a phone was locked, a network

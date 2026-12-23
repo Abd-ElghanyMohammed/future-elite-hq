@@ -350,6 +350,8 @@ export const api = {
   deleteMember: (id) => send(`/api/admin/members/${id}`, { method: 'DELETE' }),
   resetPassword: (id) => send(`/api/admin/members/${id}/reset-password`, { method: 'POST' }),
   posts: () => send('/api/posts'),
+  // the winners board by the court: the last finished matches, for everyone
+  ttRecent: (limit = 5) => send(`/api/tt/recent?limit=${limit}`),
   // The API's canonical names are IMPORTANT / ATTENTION / NORMAL, so the tone
   // goes out as that and not as our internal key. A refusal is shown to him as
   // it is: nothing is retried behind his back, because a retry could post his

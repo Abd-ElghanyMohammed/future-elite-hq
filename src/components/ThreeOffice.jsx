@@ -17,6 +17,8 @@ import { postText, postTitle, postAuthorName } from '../lib/posts.js';
 import { toneOf } from '../lib/notes.js';
 import LookPanel from './LookPanel.jsx';
 import TableTennis, { TtTable, TtLobby, TT_SPOT } from './TableTennis.jsx';
+import { sendTt, onTtMessage } from '../lib/ttLink.js';
+import { api } from '../lib/api.js';
 import { layOut, frameBox, cameraOffset, azimuthFor, DESK_W, DESK_D } from '../office/layout.js';
 import {
   BUILDING, CORRIDOR, FLOORS, HALF_D, HALF_W, ROOM_D, ROOM_W, ROOMS as PLAN_ROOMS, WALLS, aisleOf,
@@ -2094,6 +2096,43 @@ export default function ThreeOffice({
   const [nearTable, setNearTable] = useState(false);
   const [ttLobby, setTtLobby] = useState(false);
   const [ttMatch, setTtMatch] = useState(null);
+  const [ttWaiting, setTtWaiting] = useState('');
+  const [ttInvite, setTtInvite] = useState(null);
+  const [ttResults, setTtResults] = useState([]);
+  const [ttResultsError, setTtResultsError] = useState(false);
+
+  // A challenge from another member, and the start of a match the server
+  // arranged: both sides are told their seat, so neither can invent a match.
+  useEffect(() => {
+    if (!me) return undefined;
+    return onTtMessage((msg) => {
+      if (!msg || !msg.type) return;
+      if (msg.type === 'tt_challenge' && msg.from && msg.from.id && msg.from.id !== me.id) {
+        setTtInvite(msg);
+        return;
+      }
+      if (msg.type === 'tt_start' && Array.isArray(msg.players)) {
+        const otherId = msg.players.find((id) => id !== me.id);
+        const other = (members || []).find((m) => m.id === otherId) || null;
+        setTtInvite(null);
+        setTtWaiting('');
+        setTtLobby(false);
+        setTtMatch({ opponent: other, net: { matchId: msg.match_id, seat: msg.seat } });
+      }
+    });
+  }, [me, members]);
+
+  // The board by the table is read when the lobby opens, so what he sees there
+  // is the server's list and not a stale copy from another screen.
+  useEffect(() => {
+    if (!ttLobby) return undefined;
+    let alive = true;
+    setTtResultsError(false);
+    api.ttRecent()
+      .then((r) => { if (alive) setTtResults((r && r.results) || []); })
+      .catch(() => { if (alive) setTtResultsError(true); });
+    return () => { alive = false; };
+  }, [ttLobby]);
   const [readIndex, setReadIndex] = useState(0);
   // live position of every character, written by their own walk loop
   const posRef = useRef({});
@@ -2542,14 +2581,28 @@ export default function ThreeOffice({
         <TtLobby
           members={members}
           me={me}
+          invite={ttInvite}
+          waiting={ttWaiting}
+          results={ttResults}
+          error={ttResultsError}
+          onAccept={(inv) => {
+            if (inv && inv.from && inv.from.id) sendTt({ type: 'tt_accept', to: inv.from.id, mode: '1v1' });
+            setTtInvite(null);
+          }}
+          onDecline={() => setTtInvite(null)}
+          onChallenge={(who) => {
+            const sent = sendTt({ type: 'tt_challenge', to: who.id, mode: '1v1' });
+            setTtWaiting(sent ? who.display_name : '');
+          }}
           onStart={(who) => { setTtLobby(false); setTtMatch({ opponent: who }); }}
-          onClose={() => setTtLobby(false)}
+          onClose={() => { setTtLobby(false); setTtWaiting(''); }}
         />
       )}
       {ttMatch && (
         <TableTennis
           me={me}
           opponent={ttMatch.opponent}
+          net={ttMatch.net || null}
           onEnd={() => {}}
           onLeave={() => setTtMatch(null)}
         />

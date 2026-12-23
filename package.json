@@ -9,8 +9,10 @@
     "preview": "vite preview",
     "test:tt": "node tools/tt-rules.test.mjs",
     "test:build": "node tools/build-output.test.mjs",
-    "test": "npm run test:tt && npm run test:rally && npm run test:build",
-    "test:rally": "node tools/tt-rally.test.mjs"
+    "test": "npm run test:tt && npm run test:rally && npm run test:pose && npm run test:link && npm run test:build",
+    "test:rally": "node tools/tt-rally.test.mjs",
+    "test:pose": "node tools/tt-pose.test.mjs",
+    "test:link": "node tools/tt-link.test.mjs"
   },
   "dependencies": {
     "@react-three/drei": "9.114.3",

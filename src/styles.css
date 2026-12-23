@@ -1197,6 +1197,15 @@ main { height: 100%; }
 .tt-lobby-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; letter-spacing: 1.4px; }
 .tt-lobby-list { list-style: none; margin: 10px 0 0; padding: 0; max-height: 190px; overflow: auto; }
 .tt-lobby-list li { display: flex; align-items: center; justify-content: space-between; padding: 5px 0; font-size: 14px; }
+.tt-invite {
+  margin: 8px 0 4px; padding: 9px 11px; border: 1px solid #3c6d4b; border-radius: 10px;
+  background: #12241a; display: grid; gap: 8px;
+}
+.tt-invite-row { display: flex; gap: 8px; }
+.tt-winners { margin-top: 12px; border-top: 1px solid #24344a; padding-top: 9px; letter-spacing: 1.2px; }
+.tt-winners-list { list-style: none; margin: 7px 0 0; padding: 0; }
+.tt-winners-list li { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; font-size: 14px; }
+.tt-winner-score { color: #9fb3c8; font-variant-numeric: tabular-nums; }
 .tt-overlay { position: absolute; inset: 0; z-index: 60; background: #0d1420; }
 .tt-canvas { position: absolute; inset: 0; }
 .tt-hud {

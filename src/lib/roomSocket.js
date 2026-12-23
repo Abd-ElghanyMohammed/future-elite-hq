@@ -23,7 +23,7 @@ const BACKOFF_MS = [400, 900, 1800, 3600, 8000, 15000];
 // flowing for a member who is standing perfectly still.
 const PING_MS = 2000;
 
-export function openRoomSocket({ roomId, onSnapshot, onDelta, onGone, onOpen, onClose, onFail }) {
+export function openRoomSocket({ roomId, onSnapshot, onDelta, onGone, onOpen, onClose, onFail, onMessage }) {
   let ws = null;
   let closedByUs = false;
   let tries = 0;
@@ -63,6 +63,12 @@ export function openRoomSocket({ roomId, onSnapshot, onDelta, onGone, onOpen, on
     }
     if (msg.type === 'gone' && Array.isArray(msg.member_ids)) {
       onGone && onGone(msg.member_ids);
+      return;
+    }
+    // anything else that starts with tt_ belongs to the table tennis game:
+    // the socket carries it and the game decides what to do with it
+    if (typeof msg.type === 'string' && msg.type.startsWith('tt_') && onMessage) {
+      onMessage(msg);
     }
   };
 
@@ -133,6 +139,18 @@ export function openRoomSocket({ roomId, onSnapshot, onDelta, onGone, onOpen, on
     }
   };
 
+  // a whole message, not a position: the game's own frames (challenge, ball,
+  // result) are not rate limited here, the server has its own limits
+  const sendJson = (payload) => {
+    if (!ws || ws.readyState !== 1 || !payload) return false;
+    try {
+      ws.send(JSON.stringify(payload));
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
   const close = () => {
     closedByUs = true;
     clearTimeout(retry);
@@ -157,5 +175,5 @@ export function openRoomSocket({ roomId, onSnapshot, onDelta, onGone, onOpen, on
 
   connect();
 
-  return { send, close, isOpen, pings, retryNow, lastFailure };
+  return { send, sendJson, close, isOpen, pings, retryNow, lastFailure };
 }

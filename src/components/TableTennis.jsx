@@ -16,12 +16,16 @@ import Figure from './Figure.jsx';
 import { lookOf } from '../office/look.js';
 import { TABLE, newMatch, scorePoint, serve, stepBall, canHit, hit, botStep, pointWinner, serverOf, scoreLine, RULES } from '../office/tt.js';
 import { play } from '../lib/sound.js';
+import { sendTt, onTtMessage } from '../lib/ttLink.js';import { api } from '../lib/api.js';
+import { newPose, onHit, onPoint, stepPose } from '../office/ttPose.js';
 
 /* The plot the table stands on, out in the plaza between the office and the
  * cafe. The winners board hangs beside it. */
 export const TT_SPOT = { x: 30, z: 7 };
 
 const TABLE_TOP = TABLE.h;
+// the ball travels over the room socket ten times a second while a match runs
+const BALL_SEND_MS = 100;
 const SCALE = 1;
 
 /* One table: top, lines, net, legs. Drawn once in the world and again inside a
@@ -120,13 +124,22 @@ function Player({ member, side, paddleX, swing, reaction, look }) {
 }
 
 /* The match: its own canvas, its own camera behind one end, and the HUD. */
-function Match({ me, opponent, onEnd, onLeave }) {
+function Match({ me, opponent, net, onEnd, onLeave }) {
   const [state, setState] = useState(() => newMatch({ rules: RULES }));
+  // In a match between two members one side owns the ball: seat 0 steps the
+  // physics and streams it, the other side draws what it receives. A bot match
+  // has no net at all, so it is always its own authority.
+  const authority = !net || net.seat === 0;
+  const [remoteBall, setRemoteBall] = useState(null);
+  const [remoteHud, setRemoteHud] = useState('');
+  const resultSent = useRef(false);
   const [hud, setHud] = useState({ score: [0, 0], line: '', server: 0, games: [0, 0] });
   const [over, setOver] = useState(null);
   const paddle = useRef([0, 0]);
   const swing = useRef([0, 0]);
   const reaction = useRef(0);
+  // what the figure is doing: stance, swing, reaction, on their own clocks
+  const pose = useRef(newPose());
   const stateRef = useRef(state);
   const pointer = useRef(0);
   const endedRef = useRef(false);
@@ -145,6 +158,11 @@ function Match({ me, opponent, onEnd, onLeave }) {
     const tick = (now) => {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
+      if (!authority) {
+        // the far side of a match draws the ball it is sent; it does not step it
+        raf = requestAnimationFrame(tick);
+        return;
+      }
       let s = stateRef.current;
       if (s.phase === 'match') {
         if (!endedRef.current) {
@@ -169,7 +187,7 @@ function Match({ me, opponent, onEnd, onLeave }) {
       if (event === 'point' || event === 'net') {
         const who = event === 'net' ? (s.ball.lastHitBy === 0 ? 1 : 0) : pointWinner(s);
         s = scorePoint(s, who);
-        reaction.current = who === 0 ? 0.9 : -0.9;
+        pose.current = onPoint(pose.current, who);
         play.step && play.step();
       }
       for (const p of [0, 1]) {
@@ -177,16 +195,18 @@ function Match({ me, opponent, onEnd, onLeave }) {
         if (contact && p === 1) {
           const { state: s2 } = hit(s, p, contact);
           s = s2;
-          swing.current[p] = 1;
+          pose.current = onHit(pose.current, p);
         } else if (contact && p === 0 && Math.abs(contact.x) < 0.9) {
           const { state: s2 } = hit(s, p, contact);
           s = s2;
-          swing.current[p] = 1;
+          pose.current = onHit(pose.current, p);
         }
       }
-      swing.current[0] = Math.max(0, swing.current[0] - dt * 3.4);
-      swing.current[1] = Math.max(0, swing.current[1] - dt * 3.4);
-      reaction.current *= Math.max(0, 1 - dt * 1.6);
+      // the pose runs on its own clocks: the swing ends in about a third of a
+      // second, the reaction fades over about two
+      pose.current = stepPose(pose.current, dt);
+      swing.current = pose.current.swing;
+      reaction.current = pose.current.reaction;
       stateRef.current = s;
       setState(s);
       setHud({ score: s.score, line: scoreLine(s), server: serverOf(s), games: s.gamesWon });
@@ -196,15 +216,61 @@ function Match({ me, opponent, onEnd, onLeave }) {
     return () => cancelAnimationFrame(raf);
   }, [onEnd]);
 
+  // the ball, streamed: the authority sends its physics ten times a second
+  useEffect(() => {
+    if (!net || !authority) return undefined;
+    const id = setInterval(() => {
+      const s = stateRef.current;
+      if (!s || !s.ball || !s.ball.live) return;
+      sendTt({ type: 'tt_ball', match_id: net.matchId, p: s.ball.p, v: s.ball.v, hud: scoreLine(s) });
+    }, BALL_SEND_MS);
+    return () => clearInterval(id);
+  }, [net, authority]);
+
+  // the other side of a match: the streamed ball, its score, and the end
+  useEffect(() => {
+    if (!net) return undefined;
+    return onTtMessage((msg) => {
+      if (!msg || !msg.type || msg.match_id !== net.matchId) return;
+      if (msg.type === 'tt_ball' && Array.isArray(msg.p)) {
+        setRemoteBall({ p: msg.p });
+        if (typeof msg.hud === 'string') setRemoteHud(msg.hud);
+        return;
+      }
+      if (msg.type === 'tt_result') {
+        const mine = !!(msg.winner && me && msg.winner === me.id);
+        setOver((prev) => prev || { winner: mine ? 0 : 1, line: msg.score || '' });
+        return;
+      }
+      if (msg.type === 'tt_end') onLeave && onLeave();
+    });
+  }, [net, me, onLeave]);
+
+  // the result goes to the server once. It writes the row on the board and
+  // tells both screens, so the name on the board is not one this client typed.
+  useEffect(() => {
+    if (!over || !net || !authority || resultSent.current) return;
+    const winnerId = over.winner === 0 ? (me && me.id) : (opponent && opponent.id);
+    if (!winnerId) return;
+    resultSent.current = true;
+    const g = over.gamesWon || [0, 0];
+    sendTt({ type: 'tt_result', match_id: net.matchId, winner: winnerId, score: `${g[0]}-${g[1]}` });
+  }, [over, net, authority, me, opponent]);
+
   const lookMe = useMemo(() => lookOf(me || { display_name: 'You' }), [me]);
   const lookOpp = useMemo(() => lookOf(opponent || { display_name: 'Bot' }), [opponent]);
+  const shownBall = net && !authority ? remoteBall : state.ball;
+  // the far side's score arrives with the ball: the last segment of the line
+  const shownScore = net && !authority && /\d+\s*-\s*\d+/.test(remoteHud || '')
+    ? (remoteHud.split(',').pop() || '').split('-').map((n) => Number(n) || 0)
+    : hud.score;
 
   return (
     <div className="tt-overlay" role="dialog" aria-label="Table tennis">
       <div className="tt-hud">
         <span className="tt-who">{me ? me.display_name : 'You'}</span>
         <strong className="tt-score">
-          {hud.games[0]} · {hud.score[0]} — {hud.score[1]} · {hud.games[1]}
+          {hud.games[0]} · {shownScore[0]} — {shownScore[1]} · {hud.games[1]}
         </strong>
         <span className="tt-who">{opponent ? opponent.display_name : 'Bot'}</span>
       </div>
@@ -224,8 +290,8 @@ function Match({ me, opponent, onEnd, onLeave }) {
           <TtTable />
           <Player member={me} side={0} paddleX={paddle.current[0]} swing={swing} reaction={reaction.current} look={lookMe} />
           <Player member={opponent} side={1} paddleX={paddle.current[1]} swing={swing} reaction={0} look={lookOpp} />
-          {state.ball && (
-            <mesh position={[state.ball.p[0], state.ball.p[1], state.ball.p[2]]} castShadow>
+          {shownBall && (
+            <mesh position={[shownBall.p[0], shownBall.p[1], shownBall.p[2]]} castShadow>
               <sphereGeometry args={[0.032, 12, 10]} />
               <meshLambertMaterial color="#f7f3e8" />
             </mesh>
@@ -244,7 +310,16 @@ function Match({ me, opponent, onEnd, onLeave }) {
             <button type="button" className="primary" onClick={onLeave}>Leave the table</button>
           </>
         ) : (
-          <button type="button" className="ghost" onClick={onLeave}>Leave the table</button>
+          <button
+            type="button"
+            className="ghost"
+            onClick={() => {
+              if (net && authority) sendTt({ type: 'tt_leave', match_id: net.matchId });
+              onLeave();
+            }}
+          >
+            Leave the table
+          </button>
         )}
       </div>
     </div>
@@ -264,8 +339,35 @@ function Aim() {
   return null;
 }
 
+/* The winners board by the court: the last finished matches, read from the API
+ * so every screen shows the same rows. Rows are written by the server when a
+ * match ends, never by the client that won. */
+export function TtWinners({ results, error }) {
+  return (
+    <div className="tt-winners">
+      <strong>WINNERS</strong>
+      {error ? (
+        <p className="muted small">The board could not be read just now.</p>
+      ) : results && results.length ? (
+        <ul className="tt-winners-list">
+          {results.map((r, i) => (
+            <li key={`${r.played_at || ''}-${i}`}>
+              <span className="tt-winner-name">{r.winner_name}</span>
+              {r.score ? <span className="tt-winner-score">{r.score}</span> : null}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="muted small">No matches yet. The first one takes the board.</p>
+      )}
+    </div>
+  );
+}
+
 /* The lobby: what you get when you walk up to the table. */
-export function TtLobby({ members, me, onStart, onClose }) {
+export function TtLobby({
+  members, me, onStart, onChallenge, onClose, invite, waiting, onAccept, onDecline, results, error,
+}) {
   const online = (members || []).filter((m) => m && m.id !== (me && me.id)).slice(0, 6);
   return (
     <div className="tt-lobby" role="dialog" aria-label="Table tennis">
@@ -274,15 +376,26 @@ export function TtLobby({ members, me, onStart, onClose }) {
         <button type="button" className="ghost" onClick={onClose} aria-label="Close">×</button>
       </div>
       <p className="muted small">First to 11, best of 3. The serve changes every two points.</p>
+      {invite && (
+        <div className="tt-invite">
+          <strong>{(invite.from && invite.from.name) || 'A member'} challenges you</strong>
+          <div className="tt-invite-row">
+            <button type="button" className="primary" onClick={() => onAccept(invite)}>Accept</button>
+            <button type="button" className="ghost" onClick={onDecline}>Not now</button>
+          </div>
+        </div>
+      )}
+      {waiting ? <p className="muted small">Waiting for {waiting} to accept...</p> : null}
       <button type="button" className="primary" onClick={() => onStart(null)}>Play the bot</button>
       <ul className="tt-lobby-list">
         {online.map((m) => (
           <li key={m.id}>
             <span>{m.display_name}</span>
-            <button type="button" className="ghost" onClick={() => onStart(m)}>Challenge</button>
+            <button type="button" className="ghost" onClick={() => onChallenge(m)}>Challenge</button>
           </li>
         ))}
       </ul>
+      <TtWinners results={results} error={error} />
     </div>
   );
 }
