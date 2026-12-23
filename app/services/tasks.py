@@ -12,7 +12,7 @@ from ..repositories import members as members_repo
 from ..repositories import submissions as submissions_repo
 from ..repositories import tasks as tasks_repo
 from ..schemas import TaskCreateIn, TaskUpdateIn
-from .sweep import sweep_quietly
+from .sweep import reset_throttle, sweep_throttled
 
 
 def list_tasks(
@@ -22,7 +22,7 @@ def list_tasks(
     assignee_id: uuid.UUID | None,
     limit: int,
 ) -> list[Task]:
-    sweep_quietly()
+    sweep_throttled()
     with db.session() as cur:
         if viewer.is_admin:
             return tasks_repo.list_tasks(cur, assignee_id=assignee_id, status=status, limit=limit)
@@ -79,6 +79,8 @@ def create_task(actor: Member, payload: TaskCreateIn) -> Task:
         task = tasks_repo.get_task(cur, task_id)
     if task is None:  # pragma: no cover - the row was just written
         raise NotFoundError("Task not found")
+    # A task can be created already past its deadline; sweep it on the next read.
+    reset_throttle()
     return task
 
 
@@ -130,6 +132,7 @@ def restore_task(actor: Member, task_id: uuid.UUID) -> Task:
         if tasks_repo.get_task(cur, task_id, include_deleted=True) is None:
             raise NotFoundError("Task not found")
         tasks_repo.restore(cur, task_id)
+        reset_throttle()
         restored = tasks_repo.get_task(cur, task_id)
     if restored is None:  # pragma: no cover - the row is only unmarked
         raise NotFoundError("Task not found")

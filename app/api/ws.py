@@ -26,8 +26,11 @@ failures from one address.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
+import re
+import time
 import uuid
 from urllib.parse import urlsplit
 
@@ -35,15 +38,224 @@ from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect
 from starlette.concurrency import run_in_threadpool
 
 from .. import ratelimit
+from .. import tabletennis as tt
 from ..config import get_settings
 from ..errors import AppError, AuthError
 from ..presence import presence
 from ..realtime import hub, member_channel
 from ..services import chat as chat_service
+from ..session import COOKIE_NAME
 from .deps import ready_member_from_token
 
 log = logging.getLogger(__name__)
 router = APIRouter()
+
+# ---- table tennis ---------------------------------------------------------
+# Two members, one match, the ball relayed between them. The server keeps the
+# pairing and passes state; it does not simulate anything.
+
+def _brief(member) -> dict:
+    name = getattr(member, "name", None) or getattr(member, "username", None) or ""
+    # the id is a UUID on the member row: send it as text, or send_json raises
+    # and the hub drops the socket it could not write to
+    return {"id": str(member.id), "name": name}
+
+
+def _target_id(payload):
+    # member ids are UUID strings; accept an int too so the shape cannot bite
+    raw = payload.get("to")
+    if isinstance(raw, bool):
+        return None
+    if isinstance(raw, int):
+        return raw
+    if isinstance(raw, str) and raw.strip():
+        return raw.strip()
+    return None
+
+
+# A pending challenge, so a match can only start when the other side asked for
+# one. Keyed (challenger, target); a stale entry is forgotten after five minutes.
+CHALLENGE_TTL_SECONDS = 5 * 60
+_challenges: dict[tuple[str, str], float] = {}
+
+
+def _remember_challenge(challenger: str, target: str) -> None:
+    now = time.time()
+    for key, at in list(_challenges.items()):
+        if now - at > CHALLENGE_TTL_SECONDS:
+            _challenges.pop(key, None)
+    _challenges[(challenger, target)] = now
+
+
+def _take_challenge(challenger: str, target: str) -> bool:
+    """True when `challenger` has an open challenge to `target`; consumes it."""
+    now = time.time()
+    at = _challenges.pop((challenger, target), None)
+    return at is not None and now - at <= CHALLENGE_TTL_SECONDS
+
+
+# A table tennis score line: two small numbers, "11 - 3" or "9:11". Anything
+# else is not a score, and the board stores nothing rather than a free-text field
+# a client could fill with anything.
+_SCORE_RE = re.compile(r"^\d{1,2}\s*[-:]\s*\d{1,2}$")
+
+
+def _clean_score(value) -> str | None:
+    if not isinstance(value, str):
+        return None
+    text = value.strip()
+    return text if _SCORE_RE.match(text) else None
+
+
+def _mode(payload) -> str:
+    return "2v2" if payload.get("mode") == "2v2" else "1v1"
+
+
+def _vec(value) -> list[float] | None:
+    if not isinstance(value, (list, tuple)) or len(value) != 3:
+        return None
+    try:
+        return [float(v) for v in value]
+    except (TypeError, ValueError):
+        return None
+
+
+async def _tt_challenge(room_key: str, member, payload: dict) -> None:
+    target = _target_id(payload)
+    if target is None or target == member.id:
+        return
+    mode = _mode(payload)
+    _remember_challenge(str(member.id), target)
+    await hub.send_to(
+        member_channel(target),
+        {"type": "tt_challenge", "from": _brief(member), "mode": mode, "room_id": room_key},
+    )
+
+async def _tt_accept(room_key: str, member, payload: dict) -> None:
+    target = _target_id(payload)
+    if target is None or target == member.id:
+        return
+    # The target must have challenged this member: nobody gets pulled into a
+    # match they did not ask for, and no match exists without both sides.
+    if not _take_challenge(str(target), str(member.id)):
+        return
+    mode = _mode(payload)
+    match = tt.create(room_key, [str(target), str(member.id)], mode)
+    for seat, who in ((0, target), (1, member.id)):
+        await hub.send_to(
+            member_channel(who),
+            {
+                "type": "tt_start",
+                "match_id": match.id,
+                "seat": seat,
+                "mode": mode,
+                "players": [str(target), str(member.id)],
+            },
+        )
+
+
+async def _tt_leave(member, payload: dict) -> None:
+    # one side walked away from a live match: end it for both, so the other
+    # screen does not keep playing a match with nobody in it
+    match = tt.finish(str(payload.get("match_id") or ""))
+    if match is None or str(member.id) not in match.players:
+        return
+    for other in match.players:
+        await hub.send_to(
+            member_channel(other),
+            {"type": "tt_end", "match_id": match.id, "reason": "left", "by": str(member.id)},
+        )
+
+
+async def _tt_ball(member, payload: dict) -> None:
+    match = tt.get(str(payload.get("match_id") or ""))
+    if match is None or str(member.id) not in match.players:
+        return
+    position = _vec(payload.get("p"))
+    velocity = _vec(payload.get("v"))
+    if position is None or velocity is None:
+        return
+    for other in match.players:
+        if other == str(member.id):
+            continue
+        await hub.send_to(
+            member_channel(other),
+            {
+                "type": "tt_ball",
+                "match_id": match.id,
+                "from": str(member.id),
+                "p": position,
+                "v": velocity,
+                # optional: the owner's score line, forwarded as-is.
+                # A client that does not know the field ignores it.
+                "hud": payload.get("hud"),
+            },
+        )
+
+
+async def _tt_result(room_key: str, member, payload: dict) -> None:
+    match = tt.finish(str(payload.get("match_id") or ""))
+    if match is None or str(member.id) not in match.players:
+        return
+    winner = str(payload.get("winner") or "")
+    if winner not in match.players:
+        # A winner has to be one of the two people who played.
+        return
+    score = _clean_score(payload.get("score"))
+    name = await asyncio.to_thread(_winner_name, winner)
+    for other in match.players:
+        await hub.send_to(
+            member_channel(other),
+            {"type": "tt_result", "match_id": match.id, "winner": winner, "score": score},
+        )
+    # the room hears the result, so the board by the court can show it
+    await hub.send_to(
+        room_key,
+        {
+            "type": "tt_result",
+            "match_id": match.id,
+            "winner": winner,
+            "winner_name": name,
+            "mode": match.mode,
+            "score": score,
+        },
+    )
+    # the shared board: one row per finished match, written here so every
+    # member's board agrees. A failure here never affects the result itself.
+    try:
+        # The name on the board is the server's, looked up from the winner's row:
+        # a client cannot sign the board with someone else's name.
+        if name:
+            await asyncio.to_thread(_record_tt_result, name, score)
+    except Exception:  # noqa: BLE001
+        log.exception("tt_result: could not record the result for the board")
+
+
+def _winner_name(member_id: str) -> str:
+    """The winner's display name, from the database. Sync on purpose: it runs in a thread."""
+    from .. import db
+    from ..repositories import members as members_repo
+
+    try:
+        with db.session() as cur:
+            member = members_repo.find_by_id(cur, uuid.UUID(member_id))
+    except Exception:  # noqa: BLE001
+        log.exception("tt_result: could not read the winner")
+        return ""
+    if member is None:
+        return ""
+    return getattr(member, "display_name", None) or getattr(member, "username", "") or ""
+
+
+def _record_tt_result(winner_name: str, score) -> None:
+    """One row for the board by the court. Sync on purpose: it runs in a thread."""
+    from .. import db
+    from ..repositories import tt_results as tt_results_repo
+
+    with db.session() as cur:
+        tt_results_repo.add(cur, winner_name, score if isinstance(score, str) else None)
+
+
 
 
 def _subprotocols(websocket: WebSocket) -> list[str]:
@@ -54,6 +266,11 @@ def _subprotocols(websocket: WebSocket) -> list[str]:
 def _token(websocket: WebSocket, query_token: str | None, protocols: list[str]) -> str | None:
     if query_token:
         return query_token
+    # the session cookie is the normal route now: the browser sends it on the
+    # handshake by itself, so the page never has to hold the token
+    cookie = websocket.cookies.get(COOKIE_NAME)
+    if cookie:
+        return cookie
     header = websocket.headers.get("authorization", "")
     if header.lower().startswith("bearer "):
         return header.split(" ", 1)[1].strip()
@@ -169,6 +386,16 @@ async def room_socket(
                 await websocket.send_json({"type": "pong"})
             elif kind == "pos":
                 await presence.move(room_id, websocket, member, payload)
+            elif kind == "tt_challenge":
+                await _tt_challenge(room_key, member, payload)
+            elif kind == "tt_accept":
+                await _tt_accept(room_key, member, payload)
+            elif kind == "tt_leave":
+                await _tt_leave(member, payload)
+            elif kind == "tt_ball":
+                await _tt_ball(member, payload)
+            elif kind == "tt_result":
+                await _tt_result(room_key, member, payload)
     except WebSocketDisconnect:
         pass
     finally:

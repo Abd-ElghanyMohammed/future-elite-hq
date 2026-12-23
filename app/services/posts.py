@@ -5,7 +5,7 @@ import uuid
 
 from .. import db
 from ..errors import ForbiddenError, NotFoundError, ValidationError
-from ..models import EMOJIS, Member, Post
+from ..models import PostColor, EMOJIS, Member, Post
 from ..repositories import posts as posts_repo
 from ..schemas import PostCreateIn
 
@@ -26,6 +26,16 @@ def list_posts(
 
 
 def create_post(viewer: Member, payload: PostCreateIn) -> Post:
+    """Write a note to the board.
+
+    The colour is the message: green is an ordinary note anyone may write, and
+    yellow or red tells the whole team that something matters, so only the team
+    leader writes those. The rule is enforced here and not only in the browser,
+    because a member with the API in front of them can send any colour they
+    like - the client is not the place to keep a rule.
+    """
+    if payload.color is not PostColor.NORMAL and not viewer.is_admin:
+        raise ForbiddenError("Only the team leader can post an important or urgent note")
     with db.session() as cur:
         post_id = posts_repo.create(cur, viewer.id, payload.text, payload.color)
         post = posts_repo.get_post(cur, post_id, viewer.id)

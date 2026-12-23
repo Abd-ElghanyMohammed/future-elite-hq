@@ -90,13 +90,17 @@ def list_since_day(cur: RealDictCursor, *, since_day: dt.date, limit: int) -> li
 
 
 def count_new(cur: RealDictCursor, *, since: dt.datetime | None) -> int:
-    """How many standups have arrived since the leader last looked.
+    """How many standups have arrived or changed since the leader last looked.
 
     None means the leader has never opened the inbox, so every row is new.
+    A row is one per member per day, so re-posting the same day updates it in
+    place: the row that changed after the leader looked is what is new, which is
+    why the later of created_at and updated_at is the timestamp that counts.
     """
     cur.execute(
         "SELECT count(*) AS n FROM standups "
-        "WHERE (%s::timestamptz IS NULL OR created_at > %s::timestamptz)",
+        "WHERE (%s::timestamptz IS NULL"
+        " OR GREATEST(created_at, updated_at) > %s::timestamptz)",
         (since, since),
     )
     return int(cur.fetchone()["n"])

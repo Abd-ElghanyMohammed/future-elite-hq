@@ -78,6 +78,9 @@ class Member:
     section: str | None = None
     student_code: str | None = None
     phone: str | None = None
+    # The avatar editor's config (see app/avatar_config.py). None means the
+    # member has never saved one, and the renderer keeps today's look.
+    avatar_config: dict[str, Any] | None = None
     profile_completed: bool = False
     last_seen_at: dt.datetime | None = None
     # Bumped whenever the password changes; a token minted under an older version
@@ -114,6 +117,7 @@ class MemberView:
     section: str | None = None
     last_seen_at: dt.datetime | None = None
     is_online: bool = False
+    avatar_config: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -148,6 +152,7 @@ class MeView:
     profile_completed: bool
     last_seen_at: dt.datetime | None = None
     is_online: bool = False
+    avatar_config: dict[str, Any] | None = None
 
 
 def presence_of(member: Member) -> bool:
@@ -174,6 +179,7 @@ def public_view_of(member: Member) -> MemberView:
         section=member.section,
         last_seen_at=member.last_seen_at,
         is_online=presence_of(member),
+        avatar_config=member.avatar_config,
     )
 
 
@@ -196,6 +202,7 @@ def admin_view_of(member: Member) -> MemberAdminView:
         phone=member.phone,
         last_seen_at=member.last_seen_at,
         is_online=presence_of(member),
+        avatar_config=member.avatar_config,
     )
 
 
@@ -218,6 +225,7 @@ def self_view_of(member: Member) -> MeView:
         profile_completed=member.profile_completed,
         last_seen_at=member.last_seen_at,
         is_online=presence_of(member),
+        avatar_config=member.avatar_config,
     )
 
 

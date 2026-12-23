@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
+import threading
+import time
 
 from .. import db
 from ..models import MeetingKind, MeetingStatus
@@ -50,6 +52,17 @@ def sweep_missed_tasks() -> int:
     return marked
 
 
+def reset_throttle() -> None:
+    """Let the next read sweep, whatever the throttle last did.
+
+    A task that arrives already past its deadline should be marked missed on the
+    next look at the list, not on whichever read happens to fall outside the
+    throttle window.
+    """
+    global _last_sweep
+    _last_sweep = 0.0
+
+
 def sweep_quietly() -> int:
     """Never let the sweep break a read request."""
     try:
@@ -57,3 +70,24 @@ def sweep_quietly() -> int:
     except Exception:
         log.exception("missed-deadline sweep failed")
         return 0
+
+
+_last_sweep = 0.0
+_sweep_lock = threading.Lock()
+
+
+def sweep_throttled(min_interval_seconds: float = 60.0) -> int:
+    """The read-path sweep, at most once per interval.
+
+    It used to run on every task and meeting read, which cost two database
+    round trips per request for a query that only matters once a minute. The
+    background loop still runs it on its own schedule; this keeps the read path
+    correct without paying for it on every call.
+    """
+    global _last_sweep
+    now = time.monotonic()
+    with _sweep_lock:
+        if _last_sweep and now - _last_sweep < min_interval_seconds:
+            return 0
+        _last_sweep = now
+    return sweep_quietly()

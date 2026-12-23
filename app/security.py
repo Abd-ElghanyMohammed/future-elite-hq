@@ -180,6 +180,22 @@ def create_token(member_id: str, secret_key: str, ttl_minutes: int, token_versio
     return jwt.encode(payload, secret_key, algorithm="HS256")
 
 
+def token_issued_at(token: str, secret_key: str) -> dt.datetime | None:
+    """When the token was minted, from its iat claim.
+
+    Raises jwt.PyJWTError when the token does not verify. None when it carries no
+    readable iat, which older tokens may not.
+    """
+    payload = jwt.decode(token, secret_key, algorithms=["HS256"])
+    raw = payload.get("iat")
+    if raw is None:
+        return None
+    try:
+        return dt.datetime.fromtimestamp(int(raw), dt.timezone.utc)
+    except (TypeError, ValueError, OSError):
+        return None
+
+
 def decode_token(token: str, secret_key: str) -> tuple[str, int]:
     """Returns (member id, token version). Raises jwt.PyJWTError when invalid."""
     payload = jwt.decode(token, secret_key, algorithms=["HS256"])
