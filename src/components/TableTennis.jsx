@@ -18,6 +18,7 @@ import { TABLE, newMatch, scorePoint, serve, stepBall, canHit, hit, botStep, poi
 import { play } from '../lib/sound.js';
 import { sendTt, onTtMessage } from '../lib/ttLink.js';import { api } from '../lib/api.js';
 import { newPose, onHit, onPoint, stepPose } from '../office/ttPose.js';
+import { ballPacket, paddlePacket, readBall } from '../office/ttNet.js';
 
 /* The plot the table stands on, out in the plaza between the office and the
  * cafe. The winners board hangs beside it. */
@@ -132,6 +133,8 @@ function Match({ me, opponent, net, onEnd, onLeave }) {
   const authority = !net || net.seat === 0;
   const [remoteBall, setRemoteBall] = useState(null);
   const [remoteHud, setRemoteHud] = useState('');
+  const [remoteGames, setRemoteGames] = useState(null);
+  const remotePaddle = useRef(null);
   const resultSent = useRef(false);
   const [hud, setHud] = useState({ score: [0, 0], line: '', server: 0, games: [0, 0] });
   const [over, setOver] = useState(null);
@@ -158,6 +161,9 @@ function Match({ me, opponent, net, onEnd, onLeave }) {
     const tick = (now) => {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
+      // both sides move their own paddle with the pointer: the far side sends
+      // its position so the side running the physics can use the real one
+      paddle.current[0] += (pointer.current * (TABLE.w / 2) - paddle.current[0]) * Math.min(1, dt * 12);
       if (!authority) {
         // the far side of a match draws the ball it is sent; it does not step it
         raf = requestAnimationFrame(tick);
@@ -178,9 +184,13 @@ function Match({ me, opponent, net, onEnd, onLeave }) {
         stateRef.current = s;
         setState(s);
       }
-      // the player's paddle follows the pointer; the bot chases the ball
-      paddle.current[0] += (pointer.current * (TABLE.w / 2) - paddle.current[0]) * Math.min(1, dt * 12);
-      paddle.current[1] = botStep(s, dt, paddle.current[1], 0.8);
+      // the opponent's paddle: the real member's position when it has arrived,
+      // otherwise the bot's chase, which is what a bot match uses
+      if (remotePaddle.current === null) {
+        paddle.current[1] = botStep(s, dt, paddle.current[1], 0.8);
+      } else {
+        paddle.current[1] += (remotePaddle.current * (TABLE.w / 2) - paddle.current[1]) * Math.min(1, dt * 12);
+      }
       const { state: s1, event } = stepBall(s, dt);
       s = s1;
       if (event === 'bounce') play.step && play.step();
@@ -220,9 +230,19 @@ function Match({ me, opponent, net, onEnd, onLeave }) {
   useEffect(() => {
     if (!net || !authority) return undefined;
     const id = setInterval(() => {
-      const s = stateRef.current;
-      if (!s || !s.ball || !s.ball.live) return;
-      sendTt({ type: 'tt_ball', match_id: net.matchId, p: s.ball.p, v: s.ball.v, hud: scoreLine(s) });
+      const packet = ballPacket(net.matchId, stateRef.current);
+      if (packet) sendTt(packet);
+    }, BALL_SEND_MS);
+    return () => clearInterval(id);
+  }, [net, authority]);
+
+  // the far side sends only its paddle, so the authority plays against the real
+  // player's position rather than against a guess
+  useEffect(() => {
+    if (!net || authority) return undefined;
+    const id = setInterval(() => {
+      const packet = paddlePacket(net.matchId, paddle.current[0]);
+      if (packet) sendTt(packet);
     }, BALL_SEND_MS);
     return () => clearInterval(id);
   }, [net, authority]);
@@ -232,9 +252,13 @@ function Match({ me, opponent, net, onEnd, onLeave }) {
     if (!net) return undefined;
     return onTtMessage((msg) => {
       if (!msg || !msg.type || msg.match_id !== net.matchId) return;
-      if (msg.type === 'tt_ball' && Array.isArray(msg.p)) {
-        setRemoteBall({ p: msg.p });
-        if (typeof msg.hud === 'string') setRemoteHud(msg.hud);
+      if (msg.type === 'tt_ball') {
+        const got = readBall(msg);
+        if (!got) return;
+        if (got.p) setRemoteBall({ p: got.p });
+        if (got.px !== undefined) remotePaddle.current = got.px;
+        if (got.hud) setRemoteHud(got.hud);
+        if (got.games) setRemoteGames(got.games);
         return;
       }
       if (msg.type === 'tt_result') {
@@ -264,13 +288,15 @@ function Match({ me, opponent, net, onEnd, onLeave }) {
   const shownScore = net && !authority && /\d+\s*-\s*\d+/.test(remoteHud || '')
     ? (remoteHud.split(',').pop() || '').split('-').map((n) => Number(n) || 0)
     : hud.score;
+  // the games come from the authority's stream too, so both screens agree
+  const shownGames = net && !authority && remoteGames ? remoteGames : hud.games;
 
   return (
     <div className="tt-overlay" role="dialog" aria-label="Table tennis">
       <div className="tt-hud">
         <span className="tt-who">{me ? me.display_name : 'You'}</span>
         <strong className="tt-score">
-          {hud.games[0]} · {shownScore[0]} — {shownScore[1]} · {hud.games[1]}
+          {shownGames[0]} · {shownScore[0]} — {shownScore[1]} · {shownGames[1]}
         </strong>
         <span className="tt-who">{opponent ? opponent.display_name : 'Bot'}</span>
       </div>

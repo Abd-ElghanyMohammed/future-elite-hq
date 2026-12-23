@@ -39,6 +39,7 @@ from starlette.concurrency import run_in_threadpool
 
 from .. import ratelimit
 from .. import tabletennis as tt
+from .tt_frames import ball_fields
 from ..config import get_settings
 from ..errors import AppError, AuthError
 from ..presence import presence
@@ -171,9 +172,8 @@ async def _tt_ball(member, payload: dict) -> None:
     match = tt.get(str(payload.get("match_id") or ""))
     if match is None or str(member.id) not in match.players:
         return
-    position = _vec(payload.get("p"))
-    velocity = _vec(payload.get("v"))
-    if position is None or velocity is None:
+    fields = ball_fields(payload)
+    if fields is None:
         return
     for other in match.players:
         if other == str(member.id):
@@ -184,11 +184,7 @@ async def _tt_ball(member, payload: dict) -> None:
                 "type": "tt_ball",
                 "match_id": match.id,
                 "from": str(member.id),
-                "p": position,
-                "v": velocity,
-                # optional: the owner's score line, forwarded as-is.
-                # A client that does not know the field ignores it.
-                "hud": payload.get("hud"),
+                **fields,
             },
         )
 
