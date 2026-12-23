@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import uuid
 
 from fastapi import UploadFile
@@ -13,6 +14,8 @@ from ..repositories import submissions as submissions_repo
 from ..repositories import tasks as tasks_repo
 from ..schemas import TaskCreateIn, TaskUpdateIn
 from .sweep import sweep_quietly
+
+log = logging.getLogger(__name__)
 
 
 def list_tasks(
@@ -83,6 +86,27 @@ def update_task(actor: Member, task_id: uuid.UUID, payload: TaskUpdateIn) -> Tas
         raise NotFoundError("Task not found")
     return updated
 
+
+def delete_task(actor: Member, task_id: uuid.UUID) -> None:
+    """Delete a task and its submissions. Admins only, like creating and editing one."""
+    if not actor.is_admin:
+        raise ForbiddenError("Admin only")
+
+    with db.session() as cur:
+        task = tasks_repo.get_task(cur, task_id)
+        if task is None:
+            raise NotFoundError("Task not found")
+        files = tasks_repo.submission_files(cur, task_id)
+        tasks_repo.delete(cur, task_id)
+
+    # The row is gone either way; a stored file that will not delete is not worth
+    # failing the request over, but it should not be silent either.
+    store = storage.get_storage()
+    for key in files:
+        try:
+            store.delete(key)
+        except storage.StorageError:
+            log.warning("task %s deleted but submission file %s remains", task_id, key)
 
 def create_submission(
     viewer: Member,

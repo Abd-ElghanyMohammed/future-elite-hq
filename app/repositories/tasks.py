@@ -111,6 +111,20 @@ def update(cur: RealDictCursor, task_id: uuid.UUID, fields: dict[str, Any]) -> N
     )
 
 
+def submission_files(cur: RealDictCursor, task_id: uuid.UUID) -> list[str]:
+    """Stored file keys of a task's submissions, so deleting the task can clean them up."""
+    cur.execute(
+        "SELECT file_path FROM submissions WHERE task_id = %s AND file_path IS NOT NULL",
+        (task_id,),
+    )
+    return [row["file_path"] for row in cur.fetchall()]
+
+
+def delete(cur: RealDictCursor, task_id: uuid.UUID) -> None:
+    """Remove a task; its submissions cascade with it."""
+    cur.execute("DELETE FROM tasks WHERE id = %s", (task_id,))
+
+
 def due_for_sweep(cur: RealDictCursor) -> list[dict]:
     cur.execute("""
         SELECT t.id, t.title, t.assignee_id, t.created_by, t.due_at

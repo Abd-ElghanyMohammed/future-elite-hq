@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import uuid
 
-from fastapi import APIRouter, File, Form, Query, UploadFile, status
+from fastapi import APIRouter, File, Form, Query, Response, UploadFile, status
 
 from .. import ratelimit
 from ..config import get_settings
@@ -49,6 +49,16 @@ def create_task(payload: TaskCreateIn, actor: AdminMember) -> TaskOut:
 @admin_router.patch("/{task_id}", response_model=TaskOut, summary="Edit a task")
 def update_task(task_id: uuid.UUID, payload: TaskUpdateIn, actor: AdminMember) -> TaskOut:
     return TaskOut.model_validate(tasks_service.update_task(actor, task_id, payload))
+
+
+@admin_router.delete(
+    "/{task_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Delete a task and its submissions",
+)
+def delete_task(task_id: uuid.UUID, actor: AdminMember) -> Response:
+    tasks_service.delete_task(actor, task_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post(
