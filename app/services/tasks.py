@@ -30,6 +30,28 @@ def list_tasks(
         return tasks_repo.list_tasks(cur, assignee_id=viewer.id, status=status, limit=limit)
 
 
+def list_tasks_for_admin(
+    actor: Member,
+    *,
+    status: TaskStatus | None,
+    assignee_id: uuid.UUID | None,
+    limit: int,
+    include_deleted: bool,
+) -> list[Task]:
+    """The admin list. include_deleted adds the deleted rows, marked with deleted_at,
+    so an admin can see what was removed and restore it."""
+    if not actor.is_admin:
+        raise ForbiddenError("Admin only")
+    with db.session() as cur:
+        return tasks_repo.list_tasks(
+            cur,
+            assignee_id=assignee_id,
+            status=status,
+            limit=limit,
+            include_deleted=include_deleted,
+        )
+
+
 def get_visible_task(viewer: Member, task_id: uuid.UUID) -> Task:
     with db.session() as cur:
         task = tasks_repo.get_task(cur, task_id)
@@ -82,6 +104,36 @@ def update_task(actor: Member, task_id: uuid.UUID, payload: TaskUpdateIn) -> Tas
     if updated is None:  # pragma: no cover
         raise NotFoundError("Task not found")
     return updated
+
+
+def delete_task(actor: Member, task_id: uuid.UUID) -> None:
+    """Hide a task. Admins only, like creating and editing one.
+
+    Nothing is removed: the row, its submissions and their stored files all stay,
+    so the task can be restored later.
+    """
+    if not actor.is_admin:
+        raise ForbiddenError("Admin only")
+
+    with db.session() as cur:
+        if tasks_repo.get_task(cur, task_id) is None:
+            raise NotFoundError("Task not found")
+        tasks_repo.soft_delete(cur, task_id)
+
+
+def restore_task(actor: Member, task_id: uuid.UUID) -> Task:
+    """Bring a deleted task back into every list. Admins only."""
+    if not actor.is_admin:
+        raise ForbiddenError("Admin only")
+
+    with db.session() as cur:
+        if tasks_repo.get_task(cur, task_id, include_deleted=True) is None:
+            raise NotFoundError("Task not found")
+        tasks_repo.restore(cur, task_id)
+        restored = tasks_repo.get_task(cur, task_id)
+    if restored is None:  # pragma: no cover - the row is only unmarked
+        raise NotFoundError("Task not found")
+    return restored
 
 
 def create_submission(

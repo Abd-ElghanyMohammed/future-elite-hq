@@ -470,6 +470,7 @@ class TaskOut(OutModel):
     updated_at: dt.datetime
     submission_count: int
     is_overdue: bool
+    deleted_at: dt.datetime | None = None
 
 
 class TaskListOut(OutModel):
