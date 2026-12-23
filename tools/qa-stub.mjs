@@ -134,13 +134,19 @@ const server = http.createServer(async (q, r) => {
     return json(r, { messages: MSGS });
   }
   if (p === '/api/tasks' || p === '/api/tasks/') {
-    // the desk computer's list: one open task, one of his own, one nearly due
+    // the shape the API really returns: assignee and creator as people, the
+    // assigned/submitted/missed statuses, and is_overdue from the server
     const now = Date.now();
+    const him = { id: 'm0', display_name: 'Mohamed hamdi', username: 'mohamed' };
+    const nour = { id: 'm1', display_name: 'Nour', username: 'nour' };
+    const sara = { id: 'm2', display_name: 'Sara', username: 'sara' };
+    const iso = (ms) => new Date(now + ms).toISOString();
     return json(r, {
       tasks: [
-        { id: 't1', title: 'Draft the incident report', status: 'open', created_by: { display_name: 'Mohamed hamdi' }, due_at: new Date(now + 3 * 86400e3).toISOString() },
-        { id: 't2', title: 'Review the access log', status: 'claimed', claimed_by: { display_name: 'Mohamed hamdi' }, created_by: { display_name: 'Nour' }, due_at: new Date(now + 86400e3).toISOString() },
-        { id: 't3', title: 'Submit the weekly summary', status: 'open', created_by: { display_name: 'Sara' }, due_at: new Date(now + 7200e3).toISOString() },
+        { id: 't1', title: 'Review the access log', description: 'Last week only', assignee: him, assignee_id: 'm0', creator: nour, created_by: 'm1', due_at: iso(6 * 3600e3), status: 'assigned', is_overdue: false, submission_count: 0 },
+        { id: 't2', title: 'Submit the weekly summary', description: null, assignee: him, assignee_id: 'm0', creator: sara, created_by: 'm2', due_at: iso(-2 * 3600e3), status: 'assigned', is_overdue: true, submission_count: 0 },
+        { id: 't3', title: 'Draft the incident report', description: null, assignee: sara, assignee_id: 'm2', creator: him, created_by: 'm0', due_at: iso(3 * 86400e3), status: 'assigned', is_overdue: false, submission_count: 0 },
+        { id: 't4', title: 'Patch the staging box', description: null, assignee: nour, assignee_id: 'm1', creator: him, created_by: 'm0', due_at: iso(-86400e3), status: 'missed', is_overdue: false, submission_count: 0 },
       ],
     });
   }

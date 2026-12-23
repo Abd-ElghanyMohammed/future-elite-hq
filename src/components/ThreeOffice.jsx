@@ -2495,7 +2495,7 @@ export default function ThreeOffice({
       )}
 
       {!editing && deskSit && !meeting && (
-        <DeskComputer me={me} onClose={() => setDeskSit(false)} />
+        <DeskComputer me={me} members={members} onClose={() => setDeskSit(false)} />
       )}
 
       {!editing && deskSit && !reading && !meeting && mySeat && (

@@ -60,20 +60,72 @@ export function listTasks() {
   return call('/api/tasks');
 }
 
-export function createTask({ title, description, due_at, assigned_to }) {
+/* A task is always for someone: the API requires an assignee, so the leader
+ * assigns it when it is created. There is no claim step in this product. */
+export function createTask({ title, description, due_at, assignee_id, assigned_to }) {
   const body = { title: String(title || '').trim() };
   if (description) body.description = description;
   if (due_at) body.due_at = due_at;
-  if (assigned_to) body.assigned_to = assigned_to;
-  return call('/api/tasks', { method: 'POST', body });
+  const who = assignee_id || assigned_to;
+  if (!who) throw new Error('Choose who the task is for');
+  body.assignee_id = who;
+  return call('/api/admin/tasks', { method: 'POST', body });
 }
 
-export function claimTask(id) {
-  return call(`/api/tasks/${encodeURIComponent(id)}/claim`, { method: 'POST' });
+/* Submitting is multipart: a note, a file, or both. */
+export async function submitTask(id, { text = '', file = null } = {}) {
+  const base = await getBase();
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+  const form = new FormData();
+  if (text) form.append('text', text);
+  if (file) form.append('file', file);
+  const headers = { accept: 'application/json' };
+  const token = getToken();
+  if (token) headers.authorization = `Bearer ${token}`;
+  try {
+    const res = await fetch(`${base}/api/tasks/${encodeURIComponent(id)}/submissions`, {
+      method: 'POST',
+      headers,
+      body: form,
+      signal: ctrl.signal,
+    });
+    const raw = await res.text();
+    let data = null;
+    try {
+      data = raw ? JSON.parse(raw) : null;
+    } catch {
+      data = null;
+    }
+    if (!res.ok) {
+      const detail = data && (data.detail || data.message || data.error);
+      const err = new Error(typeof detail === 'string' && detail ? detail : `Request failed (${res.status})`);
+      err.status = res.status;
+      throw err;
+    }
+    return data;
+  } catch (err) {
+    if (err && err.name === 'AbortError') throw new Error('The server did not answer in time');
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
-export function submitTask(id) {
-  return call(`/api/tasks/${encodeURIComponent(id)}/submit`, { method: 'POST' });
-}
+/* The statuses the API uses. */
+export const TASK_STATUS = { assigned: 'Assigned', submitted: 'Waiting', missed: 'Missed', done: 'Done' };
 
-export const TASK_STATUS = { open: 'Open', claimed: 'Claimed', submitted: 'Waiting', done: 'Done' };
+const SOON_MS = 24 * 3600 * 1000;
+
+/* How a due date should read. Overdue is the API's own answer where it has one
+ * (is_overdue, or the server's own missed), so the screen and the server cannot
+ * disagree about whether something is late. */
+export function dueState(task, now = Date.now()) {
+  if (!task) return 'none';
+  if (task.status === 'missed' || task.is_overdue) return 'overdue';
+  const at = task.due_at ? new Date(task.due_at).getTime() : NaN;
+  if (!Number.isFinite(at)) return 'none';
+  if (at - now <= 0) return 'overdue';
+  if (at - now <= SOON_MS) return 'soon';
+  return 'due';
+}

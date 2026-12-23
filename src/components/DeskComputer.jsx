@@ -7,15 +7,18 @@
  * already exists - the same TasksPanel, the same lib/tasks.js calls - so there
  * is one tasks API and one set of rules, not a second copy for the monitor.
  *
- * The leader gets a line to post a task from here; everyone else sees the list
- * they already have, with what is theirs to submit and what is nearly due.
+ * The leader posts a task from here: what it is, who it is for and when it is
+ * due, all on the screen. A task is always for someone, which is why the
+ * assignee is a required choice and not a text field.
  */
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import TasksPanel from './TasksPanel.jsx';
 import { createTask } from '../lib/tasks.js';
 
-export default function DeskComputer({ me, onClose }) {
+export default function DeskComputer({ me, members, onClose }) {
   const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [assignee, setAssignee] = useState('');
   const [dueAt, setDueAt] = useState('');
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
@@ -24,18 +27,25 @@ export default function DeskComputer({ me, onClose }) {
   const [round, setRound] = useState(0);
   const leader = !!(me && me.is_admin);
 
+  const people = useMemo(
+    () => (members || []).filter((m) => m && m.id).slice().sort((a, b) => String(a.display_name || '').localeCompare(String(b.display_name || ''))),
+    [members],
+  );
+
   const post = async (e) => {
     e.preventDefault();
     const clean = title.trim();
-    if (!clean || busy) return;
+    if (!clean || !assignee || busy) return;
     setBusy(true);
     setNote('');
     try {
-      await createTask({ title: clean, description: '', due_at: dueAt || null });
+      await createTask({ title: clean, description: description.trim() || null, due_at: dueAt || null, assignee_id: assignee });
       setTitle('');
+      setDescription('');
+      setAssignee('');
       setDueAt('');
       setRound((n) => n + 1);
-      setNote('Posted to the board.');
+      setNote('Posted. It is on the list below.');
     } catch (err) {
       setNote(err && err.message ? err.message : 'The task was not posted');
     } finally {
@@ -56,9 +66,27 @@ export default function DeskComputer({ me, onClose }) {
             className="desk-screen-input"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="Post a task for the team"
+            placeholder="What needs doing"
             aria-label="Task title"
           />
+          <input
+            className="desk-screen-input"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Details (optional)"
+            aria-label="Task details"
+          />
+          <select
+            className="desk-screen-input desk-screen-who"
+            value={assignee}
+            onChange={(e) => setAssignee(e.target.value)}
+            aria-label="Who it is for"
+          >
+            <option value="">Who is it for?</option>
+            {people.map((m) => (
+              <option key={m.id} value={m.id}>{m.display_name || m.username || m.id}</option>
+            ))}
+          </select>
           <input
             className="desk-screen-input desk-screen-due"
             type="date"
@@ -66,7 +94,7 @@ export default function DeskComputer({ me, onClose }) {
             onChange={(e) => setDueAt(e.target.value)}
             aria-label="Due date"
           />
-          <button type="submit" className="primary" disabled={busy || !title.trim()}>
+          <button type="submit" className="primary" disabled={busy || !title.trim() || !assignee}>
             {busy ? 'Posting…' : 'Post task'}
           </button>
           {note ? <span className="muted small desk-screen-note">{note}</span> : null}

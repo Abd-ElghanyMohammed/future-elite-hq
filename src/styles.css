@@ -1166,6 +1166,11 @@ main { height: 100%; }
 .tasks-head { display: flex; align-items: center; justify-content: space-between; }
 .tasks-head strong { font-size: 12px; letter-spacing: 2px; }
 .tasks-x { background: none; border: 0; color: #fff; font-size: 20px; line-height: 1; cursor: pointer; }
+.task-row.is-soon { border-left: 3px solid #d9a441; }
+.task-row.is-overdue { border-left: 3px solid #d9534f; }
+.task-flag { font-size: 11px; letter-spacing: 1px; padding: 1px 6px; border-radius: 6px; }
+.task-flag.soon { color: #f0c36b; background: rgba(217,164,65,.14); }
+.task-flag.late { color: #ff8b86; background: rgba(217,83,79,.16); }
 .tasks-error { border-radius: 8px; padding: 8px 10px; font-size: 12px; }
 .tasks-group ul { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .task-row { border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
@@ -1218,6 +1223,7 @@ main { height: 100%; }
 .desk-screen-new { display: flex; gap: 8px; align-items: center; padding: 10px 12px; border-bottom: 1px solid #1d2b3d; flex-wrap: wrap; }
 .desk-screen-input { flex: 1 1 220px; background: #0f1a2a; border: 1px solid #24344a; color: #e9eef5; border-radius: 8px; padding: 8px 10px; font: inherit; }
 .desk-screen-due { flex: 0 0 150px; }
+.desk-screen-who { flex: 0 0 180px; }
 .desk-screen-note { flex: 1 1 100%; }
 .desk-screen-body { overflow: auto; padding: 4px 6px 10px; }
 /* the tasks room, inside the monitor: the same panel, in the flow of the screen
