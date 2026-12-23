@@ -1675,15 +1675,18 @@ function TtNear({ me, posRef, onNear }) {
   return null;
 }
 
-function DeskNear({ me, seat, posRef, onNear }) {
+function DeskNear({ me, seat, posRef, onNear, fallback }) {
   const tick = useRef(0);
   useFrame(() => {
     tick.current = (tick.current + 1) % 6;
     if (tick.current) return;
-    const p = me && posRef.current[me.id];
+    // his own position comes from the figures when they are running, and from
+    // where he has walked to when they are not yet: a member whose socket has
+    // not connected is still standing at his desk, and the prompt has to know it
+    const p = me && (posRef.current[me.id] || fallback);
     const home = seat ? { x: seat.x, z: seat.z + 1.15 } : null;
     const d = p && home ? Math.hypot(p.x - home.x, p.z - home.z) : 99;
-    onNear(d < 2.4 && d > 0.45);
+    onNear(d < 2.4);
   });
   return null;
 }
@@ -2206,10 +2209,19 @@ export default function ThreeOffice({
   const speakerSpot = speakerId ? places[speakerId] : null;
   // the view the member gets when nobody is talking: their own end of the table
   const fpSpot = speakerSpot || (meetFocus ? { x: meetFocus.x, z: meetFocus.z } : null);
+  // First person at his own desk is not a button he toggles: he sits down and he
+  // is looking through his own eyes, he stands up and he is back over the
+  // office. A meeting owns the view while it runs, because there the eyes are
+  // the meeting's.
+  const [deskSit, setDeskSit] = useState(false);
   useEffect(() => {
-    // the first-person view belongs to a meeting; when it ends, come back
-    if (!meeting && fp) setFp(false);
-  }, [meeting, fp]);
+    if (meeting) return;
+    setFp(deskSit);
+  }, [meeting, deskSit]);
+  // walking away from the desk is standing up, with nothing to press
+  useEffect(() => {
+    if (!nearDesk && deskSit) setDeskSit(false);
+  }, [nearDesk, deskSit]);
   useEffect(() => {
     if (!reading) return;
     if (fp) setReading(false);
@@ -2454,9 +2466,11 @@ export default function ThreeOffice({
           />
           <BoardNear me={me} seat={mySeat} posRef={posRef} onNear={setNearBoard} />
           {meeting && <MeetingBoard entries={board} room={MEET_ROOMS[0]} />}
-          {!meeting && <DeskNear me={me} seat={mySeat} posRef={posRef} onNear={setNearDesk} />}
+          {!meeting && (
+            <DeskNear me={me} seat={mySeat} posRef={posRef} onNear={setNearDesk} fallback={walkTo || mySeat} />
+          )}
           <TtNear me={me} posRef={posRef} onNear={setNearTable} />
-          <WalkSurface enabled={!!me && !editing && !fp} onPick={goTo} />
+          <WalkSurface enabled={!!me && !editing && (!fp || deskSit)} onPick={goTo} />
           {!editing && <WalkMarker target={walkTo} />}
 
           <ContactShadows position={[0, 0.02, 0]} opacity={0.35} scale={HALF_W * 2 + 10} blur={2.4} far={6} />
@@ -2470,9 +2484,23 @@ export default function ThreeOffice({
         </div>
       )}
 
-      {!editing && !fp && !reading && nearDesk && !nearBoard && !meeting && mySeat && (
+      {!editing && deskSit && !reading && !meeting && mySeat && (
         <div className="board-prompt desk-prompt">
-          <button className="board-btn" onClick={() => goTo({ x: mySeat.x, z: mySeat.z + 1.15 })}>
+          <button
+            className="board-btn"
+            onClick={() => {
+              setDeskSit(false);
+              goTo({ x: mySeat.x, z: mySeat.z + 1.15 });
+            }}
+          >
+            Stand up
+          </button>
+        </div>
+      )}
+
+      {!editing && !fp && !deskSit && !reading && nearDesk && !nearBoard && !meeting && mySeat && (
+        <div className="board-prompt desk-prompt">
+          <button className="board-btn" onClick={() => setDeskSit(true)}>
             Sit at your desk
           </button>
         </div>
