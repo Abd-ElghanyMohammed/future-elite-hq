@@ -24,6 +24,11 @@ export default function TasksPanel({ me, onClose }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
+  // submitting is work, not a click: a note, a file, or both, and nothing goes
+  // out until there is something in it
+  const [openFor, setOpenFor] = useState('');
+  const [note, setNote] = useState('');
+  const [file, setFile] = useState(null);
   const myId = me && me.id;
 
   const load = useCallback(async () => {
@@ -49,6 +54,9 @@ export default function TasksPanel({ me, onClose }) {
     try {
       await fn(id);
       await load();
+      setOpenFor('');
+      setNote('');
+      setFile(null);
     } catch (err) {
       setError(err && err.message ? err.message : 'That did not go through');
     } finally {
@@ -77,6 +85,7 @@ export default function TasksPanel({ me, onClose }) {
           {when === 'overdue' ? <span className="task-flag late">overdue</span> : null}
           {when === 'soon' ? <span className="task-flag soon">due soon</span> : null}
           {t.status === 'submitted' ? <span>waiting for the leader</span> : null}
+          {t.submission_count ? <span>{t.submission_count} submission{t.submission_count > 1 ? 's' : ''}</span> : null}
         </div>
         {action}
       </li>
@@ -95,9 +104,38 @@ export default function TasksPanel({ me, onClose }) {
       {mine.length ? (
         <section className="tasks-group">
           <div className="dr-label">YOURS</div>
-          <ul>{mine.map((t) => row(t, (
-            <button className="primary task-act" disabled={busy === t.id} onClick={() => act((id) => submitTask(id, { text: 'Submitted from the desk' }), t.id)}>
-              {busy === t.id ? 'Sending...' : 'Submit'}
+          <ul>{mine.map((t) => row(t, openFor === t.id ? (
+            <div className="task-submit">
+              <textarea
+                className="task-submit-note"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="What did you do? (a note, a file, or both)"
+                aria-label="Submission note"
+                rows={2}
+              />
+              <div className="task-submit-row">
+                <input
+                  className="task-submit-file"
+                  type="file"
+                  onChange={(e) => setFile(e.target.files && e.target.files[0] ? e.target.files[0] : null)}
+                  aria-label="Attach a file"
+                />
+                <button
+                  className="primary task-act"
+                  disabled={busy === t.id || (!note.trim() && !file)}
+                  onClick={() => act((id) => submitTask(id, { text: note.trim(), file }), t.id)}
+                >
+                  {busy === t.id ? 'Sending...' : 'Send it'}
+                </button>
+                <button className="ghost task-act" onClick={() => { setOpenFor(''); setNote(''); setFile(null); }}>
+                  Cancel
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button className="primary task-act" onClick={() => { setOpenFor(t.id); setNote(''); setFile(null); }}>
+              Submit
             </button>
           )))}</ul>
         </section>

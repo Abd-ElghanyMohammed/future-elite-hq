@@ -1166,6 +1166,10 @@ main { height: 100%; }
 .tasks-head { display: flex; align-items: center; justify-content: space-between; }
 .tasks-head strong { font-size: 12px; letter-spacing: 2px; }
 .tasks-x { background: none; border: 0; color: #fff; font-size: 20px; line-height: 1; cursor: pointer; }
+.task-submit { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.task-submit-note { width: 100%; background: #0f1a2a; border: 1px solid #24344a; color: #e9eef5; border-radius: 8px; padding: 7px 9px; font: inherit; resize: vertical; }
+.task-submit-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.task-submit-file { color: #9fb3c8; font-size: 12px; }
 .task-row.is-soon { border-left: 3px solid #d9a441; }
 .task-row.is-overdue { border-left: 3px solid #d9534f; }
 .task-flag { font-size: 11px; letter-spacing: 1px; padding: 1px 6px; border-radius: 6px; }
