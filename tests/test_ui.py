@@ -1,8 +1,9 @@
 """The web UI is served by the API itself, on the same origin.
 
-The front end in app/static/frontend is the Vite build that production runs: a
-small index.html that loads hashed asset files, not the older single-file page
-(app.css / app.js) the tests used to describe.
+The front end in app/static/frontend is the build the office rebuild produces: one
+self-contained index.html with its script inlined, not the older chunked bundle
+(index.html plus hashed files under assets/) and not the first single-file page
+(app.css / app.js). The page reads /app/config.json at runtime for its API base.
 """
 
 from __future__ import annotations
@@ -23,24 +24,28 @@ def test_login_page_is_served_at_app(client):
 
     body = response.text
     assert "Future Elite HQ" in body
-    # the built page mounts the app into #root and loads hashed assets
+    # the built page mounts the app into #root
     assert 'id="root"' in body
-    assert re.search(r'\./assets/index-[A-Za-z0-9_-]+\.js', body)
+    # the build is one file: its module script is inline, so there is nothing
+    # under ./assets/ to fetch
+    assert re.search(r'<script type="module"[^>]*>', body)
+    assert "./assets/" not in body
 
 
-def test_static_assets_are_served(client):
+def test_the_shell_is_self_contained(client):
+    """One document, no external script or stylesheet to go missing behind it."""
     body = client.get("/app/").text
-    css_path = re.search(r'href="\./(assets/index-[A-Za-z0-9_-]+\.css)"', body)
-    js_path = re.search(r'src="\./(assets/index-[A-Za-z0-9_-]+\.js)"', body)
-    assert css_path and js_path, body[:400]
+    assert not re.search(r'<script[^>]+src="', body)
+    assert not re.search(r'<link[^>]+rel="stylesheet"', body)
+    # the app reads its API base from config.json at runtime
+    assert "config.json" in body
 
-    css = client.get("/app/" + css_path.group(1))
-    assert css.status_code == 200
-    assert css.headers["content-type"].startswith("text/css")
 
-    js = client.get("/app/" + js_path.group(1))
-    assert js.status_code == 200
-    assert "javascript" in js.headers["content-type"]
+def test_the_config_is_served_and_same_origin(client):
+    response = client.get("/app/config.json")
+    assert response.status_code == 200
+    assert "json" in response.headers["content-type"]
+    assert response.json()["apiBase"] == ""
 
 
 def test_unknown_static_path_serves_the_app_shell(client):
