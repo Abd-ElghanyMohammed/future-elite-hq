@@ -1597,10 +1597,17 @@ function FirstPerson({ active, me, posRef, seat, place, spot, seated, controlsRe
         L.pitch += (wantPitch - L.pitch) * 0.12;
       }
     } else if (!L.init) {
-      // nobody drags to look around at first: face the middle of the room, not
-      // whatever wall happens to be in front of the chair
-      L.yaw = Math.atan2(0 - ex, 0 - ez);
-      L.pitch = -0.04;
+      if (seated) {
+        // sitting at his own desk: the screen in front of him is the point of
+        // sitting down, so the eyes open on the desk rather than on the room
+        L.yaw = Math.PI;
+        L.pitch = -0.12;
+      } else {
+        // nobody drags to look around at first: face the middle of the room, not
+        // whatever wall happens to be in front of the chair
+        L.yaw = Math.atan2(0 - ex, 0 - ez);
+        L.pitch = -0.04;
+      }
       L.init = true;
     }
     if (spot) {
@@ -2459,7 +2466,7 @@ export default function ThreeOffice({
             place={mine}
             spot={reading ? null : fpSpot}
             controlsRef={controlsRef}
-            seated={!!(places[me && me.id] && places[me.id].sit)}
+            seated={deskSit}
             from={reading ? { x: BOARD_READ_FROM.x, y: 3.0, z: BOARD_READ_FROM.z } : null}
             lookAtPoint={reading ? BOARD_LOOK : null}
             eyeRef={fpEye}
