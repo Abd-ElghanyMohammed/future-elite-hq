@@ -628,10 +628,24 @@ export default function Figure({ look, anim, dim = false, explain = false }) {
       headRef.current.rotation.z = headRoll;
     }
 
-    armRef[0].current && (armRef[0].current.rotation.x = -sw * 0.6 * (1 - sit) - 0.5 * sit + armX[0]);
-    armRef[1].current && (armRef[1].current.rotation.x = sw * 0.6 * (1 - sit) - 0.5 * sit + armX[1]);
+    // playing table tennis: a stance over the table and a swing with the right
+    // arm, driven by the match rather than by this figure's own idle. The swing
+    // is a value that falls from 1 to 0 after the hit, so the arm travels from
+    // low to high and comes back down on its own.
+    const stance = num(a && a.stance, 0, 1, 0);
+    const swing = num(a && a.swing, 0, 1, 0);
+    const swingArc = Math.sin(swing * Math.PI); // 0 at the ends, 1 through the hit
+    if (stance > 0.01) {
+      legRef[0].current && (legRef[0].current.rotation.x = -0.18 * stance);
+      legRef[1].current && (legRef[1].current.rotation.x = 0.18 * stance);
+      kneeRef[0].current && (kneeRef[0].current.rotation.x = 0.34 * stance);
+      kneeRef[1].current && (kneeRef[1].current.rotation.x = 0.34 * stance);
+    }
+    armRef[0].current && (armRef[0].current.rotation.x = -sw * 0.6 * (1 - sit) - 0.5 * sit + armX[0] - 0.35 * stance);
+    armRef[1].current && (armRef[1].current.rotation.x = sw * 0.6 * (1 - sit) - 0.5 * sit + armX[1] - 0.9 * stance - 1.5 * swingArc);
     armRef[0].current && (armRef[0].current.rotation.z = armZ[0]);
-    armRef[1].current && (armRef[1].current.rotation.z = armZ[1]);
+    armRef[1].current && (armRef[1].current.rotation.z = armZ[1] - 0.35 * stance + 0.5 * swingArc);
+    if (rootRef.current && stance > 0.01) rootRef.current.position.y = -0.48 * sit - 0.09 * stance;
     // explaining from the head of the table: one arm up and angled out as if
     // presenting, the other a little off the body, and a slow idle loop so he
     // reads as talking rather than posing

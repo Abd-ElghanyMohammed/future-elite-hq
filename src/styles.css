@@ -1186,3 +1186,28 @@ main { height: 100%; }
 .login-card.login-locked h1{font-size:19px}
 .login-count{font-size:40px;line-height:1.05;letter-spacing:.5px;font-variant-numeric:tabular-nums;color:var(--text);padding:4px 0 2px}
 .login-tries{margin:-4px 0 0}
+
+/* Table tennis: the lobby at the table, and the match over the office. */
+.tt-prompt { bottom: 96px; }
+.tt-lobby {
+  position: absolute; right: 18px; bottom: 90px; width: 300px; max-width: calc(100% - 36px);
+  background: #0f1724; color: #e9eef5; border: 1px solid #24344a; border-radius: 14px;
+  padding: 14px 16px; z-index: 40; box-shadow: 0 18px 40px rgba(0,0,0,.45);
+}
+.tt-lobby-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; letter-spacing: 1.4px; }
+.tt-lobby-list { list-style: none; margin: 10px 0 0; padding: 0; max-height: 190px; overflow: auto; }
+.tt-lobby-list li { display: flex; align-items: center; justify-content: space-between; padding: 5px 0; font-size: 14px; }
+.tt-overlay { position: absolute; inset: 0; z-index: 60; background: #0d1420; }
+.tt-canvas { position: absolute; inset: 0; }
+.tt-hud {
+  position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 16px; z-index: 62;
+  background: rgba(10,16,26,.72); border: 1px solid #24344a; border-radius: 12px;
+  padding: 8px 18px; color: #e9eef5; font-size: 15px;
+}
+.tt-score { font-size: 20px; letter-spacing: 1px; }
+.tt-serve { position: absolute; top: 66px; left: 50%; transform: translateX(-50%); z-index: 62; color: #9fb3c8; font-size: 13px; letter-spacing: 1.2px; }
+.tt-actions {
+  position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 62;
+  display: flex; flex-direction: column; align-items: center; gap: 8px; color: #e9eef5;
+}

@@ -16,6 +16,7 @@ import { lookOf } from '../office/look.js';
 import { postText, postTitle, postAuthorName } from '../lib/posts.js';
 import { toneOf } from '../lib/notes.js';
 import LookPanel from './LookPanel.jsx';
+import TableTennis, { TtTable, TtLobby, TT_SPOT } from './TableTennis.jsx';
 import { layOut, frameBox, cameraOffset, azimuthFor, DESK_W, DESK_D } from '../office/layout.js';
 import {
   BUILDING, CORRIDOR, FLOORS, HALF_D, HALF_W, ROOM_D, ROOM_W, ROOMS as PLAN_ROOMS, WALLS, aisleOf,
@@ -1656,6 +1657,22 @@ function BoardNear({ me, seat, posRef, onNear }) {
  * DeskNear — the same rule as the board, for the member's own chair: near your
  * desk and not already in the chair, the app offers to sit you down.
  */
+/*
+ * TtNear — is the member standing at the table? Sampled every few frames, the
+ * same way the desk and the board are, because this only drives one button.
+ */
+function TtNear({ me, posRef, onNear }) {
+  const tick = useRef(0);
+  useFrame(() => {
+    tick.current = (tick.current + 1) % 6;
+    if (tick.current) return;
+    const p = me && posRef.current[me.id];
+    const d = p ? Math.hypot(p.x - TT_SPOT.x, p.z - TT_SPOT.z) : 99;
+    onNear(d < 3.4);
+  });
+  return null;
+}
+
 function DeskNear({ me, seat, posRef, onNear }) {
   const tick = useRef(0);
   useFrame(() => {
@@ -2074,6 +2091,9 @@ export default function ThreeOffice({
   const [nearBoard, setNearBoard] = useState(false);
   const [reading, setReading] = useState(false);
   const [nearDesk, setNearDesk] = useState(false);
+  const [nearTable, setNearTable] = useState(false);
+  const [ttLobby, setTtLobby] = useState(false);
+  const [ttMatch, setTtMatch] = useState(null);
   const [readIndex, setReadIndex] = useState(0);
   // live position of every character, written by their own walk loop
   const posRef = useRef({});
@@ -2297,6 +2317,7 @@ export default function ThreeOffice({
             <boxGeometry args={[0.12, 0.12, BOARD_W - 1.2]} />
             <meshLambertMaterial color="#8a6a45" />
           </mesh>
+          <TtTable x={TT_SPOT.x} z={TT_SPOT.z} />
           <Whiteboard
             x={BOARD_X}
             z={BOARD_Z}
@@ -2395,6 +2416,7 @@ export default function ThreeOffice({
           <BoardNear me={me} seat={mySeat} posRef={posRef} onNear={setNearBoard} />
           {meeting && <MeetingBoard entries={board} room={MEET_ROOMS[0]} />}
           {!meeting && <DeskNear me={me} seat={mySeat} posRef={posRef} onNear={setNearDesk} />}
+          <TtNear me={me} posRef={posRef} onNear={setNearTable} />
           <WalkSurface enabled={!!me && !editing && !fp} onPick={goTo} />
           {!editing && <WalkMarker target={walkTo} />}
 
@@ -2402,6 +2424,12 @@ export default function ThreeOffice({
         </Canvas>
       )}
       </div>
+
+      {!editing && !fp && !ttMatch && nearTable && (
+        <div className="board-prompt tt-prompt">
+          <button className="board-btn" onClick={() => setTtLobby(true)}>Play table tennis</button>
+        </div>
+      )}
 
       {!editing && !fp && !reading && nearDesk && !nearBoard && !meeting && mySeat && (
         <div className="board-prompt desk-prompt">
@@ -2509,6 +2537,23 @@ export default function ThreeOffice({
         </div>
         )}
       </div>
+
+      {ttLobby && !ttMatch && (
+        <TtLobby
+          members={members}
+          me={me}
+          onStart={(who) => { setTtLobby(false); setTtMatch({ opponent: who }); }}
+          onClose={() => setTtLobby(false)}
+        />
+      )}
+      {ttMatch && (
+        <TableTennis
+          me={me}
+          opponent={ttMatch.opponent}
+          onEnd={() => {}}
+          onLeave={() => setTtMatch(null)}
+        />
+      )}
 
       {editing && editLook && (
         <div className="look-overlay" role="dialog" aria-label="Change your look">
