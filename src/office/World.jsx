@@ -15,15 +15,18 @@ import { ROOMS, roomChairs } from '../lib/meeting.js';
 export const WorldLabels = createContext(true);
 export const WorldFoliage = createContext(true);
 
-export const WORLD = { x0: -40, x1: 40, z0: -14, z1: 34 };
+export const WORLD = { x0: -60, x1: 60, z0: -24, z1: 50 };
 
 // zone plates: centre x/z and size
+// The office building is 34 x 28, centred on the origin, so every plate below
+// keeps a gap from it and from its neighbours: a member has to be able to walk
+// to a door, not squeeze between two things that touch.
 export const ZONES = {
-  lounge: { x: 25, z: 0, w: 24, d: 20, color: '#f0dfc6', label: 'LOUNGE' },
-  meeting: { x: -6, z: 20, w: 26, d: 18, color: '#dfe4ef', label: 'MEETINGS' },
-  gym: { x: -26, z: 0, w: 24, d: 20, color: '#3f4550', label: 'GYM' },
-  pool: { x: -30, z: 24, w: 20, d: 18, color: '#dbe7ec', label: 'POOL' },
-  padel: { x: 19, z: 24, w: 24, d: 20, color: '#d5e2cc', label: 'PADEL' },
+  lounge: { x: 38, z: 0, w: 28, d: 26, color: '#f0dfc6', label: 'CAFE / LOUNGE' },
+  meeting: { x: -9, z: 32, w: 30, d: 20, color: '#dfe4ef', label: 'MEETINGS' },
+  gym: { x: -38, z: 0, w: 24, d: 22, color: '#3f4550', label: 'GYM' },
+  pool: { x: -40, z: 32, w: 20, d: 18, color: '#dbe7ec', label: 'POOL' },
+  padel: { x: 32, z: 36, w: 24, d: 20, color: '#d5e2cc', label: 'PADEL' },
 };
 
 const FONT = 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif';

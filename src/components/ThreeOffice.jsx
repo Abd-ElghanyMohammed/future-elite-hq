@@ -465,6 +465,13 @@ function WalkSurface({ onPick, enabled }) {
       onPointerUp={(e) => {
         const d = down.current;
         down.current = null;
+        if (typeof window !== 'undefined') {
+          window.__fe = window.__fe || {};
+          window.__fe.up = (window.__fe.up || 0) + 1;
+          window.__fe.upEnabled = enabled;
+          window.__fe.upDown = !!d;
+          window.__fe.upPoint = { x: e.point && e.point.x, z: e.point && e.point.z };
+        }
         if (!enabled || !d) return;
         if (Math.hypot((e.clientX || 0) - d.x, (e.clientY || 0) - d.y) > 9) return;
         onPick({ x: e.point.x, z: e.point.z });
@@ -728,6 +735,13 @@ function Character({
       st.hadNet = false;
       const tx = place ? place.x : home.current.x;
       const tz = place ? place.z : home.current.z;
+      if (isSelf && typeof window !== 'undefined') {
+        window.__fe = window.__fe || {};
+        window.__fe.loop = (window.__fe.loop || 0) + 1;
+        window.__fe.loopTarget = { x: tx, z: tz };
+        window.__fe.loopAt = { x: st.x, z: st.z };
+        window.__fe.loopLegs = st.route ? st.route.length : 0;
+      }
       // plan the walk once per destination, around the tables and in through
       // the door of a meeting room
       const key = `${tx}:${tz}`;
@@ -1145,9 +1159,15 @@ function SideTable({ x, z }) {
 const BOARD_W = 8.6;
 const BOARD_H = 4.4;
 const BOARD_Y = 3.3;
-const BOARD_STAND = { x: 1.2, z: -7.5 };
-const BOARD_READ_FROM = { x: 1.9, z: -7.5 };
-const BOARD_LOOK = { x: -CORRIDOR / 2 + 0.12, y: BOARD_Y - 0.1, z: -7.5 };
+/* The board stands in the plaza between the office and the cafe, facing the
+ * building: open floor in front of it, no walkway behind it, and the lounge
+ * next to it. It used to hang on the corridor wall, where it was in everybody's
+ * way and nobody could stand back far enough to read it. */
+const BOARD_X = 24.5;
+const BOARD_Z = 0;
+const BOARD_STAND = { x: 21.2, z: 0 };
+const BOARD_READ_FROM = { x: 20.5, z: 0 };
+const BOARD_LOOK = { x: BOARD_X - 0.1, y: BOARD_Y - 0.1, z: BOARD_Z };
 const BOARD_CW = 1024;
 const BOARD_CH = 524;
 
@@ -1616,7 +1636,7 @@ function BoardNear({ me, seat, posRef, onNear }) {
     // means: in the strip along the back wall, and not sitting at your own desk.
     const home = seat ? { x: seat.x, z: seat.z + 1.15 } : null;
     const atOwnDesk = p && home ? Math.hypot(p.x - home.x, p.z - home.z) < 0.9 : false;
-    const near = !!p && !atOwnDesk && Math.abs(p.z - BOARD_STAND.z) < 4.6 && p.x > -CORRIDOR / 2 && p.x < 3.6;
+    const near = !!p && !atOwnDesk && Math.abs(p.x - BOARD_STAND.x) < 3.4 && Math.abs(p.z - BOARD_STAND.z) < 5;
     onNear(near);
   });
   return null;
@@ -2137,6 +2157,12 @@ export default function ThreeOffice({
     if (mineKey) setWalkTo(null);
   }, [mineKey]);
   const goTo = useCallback((p) => {
+    if (typeof window !== 'undefined') {
+      window.__fe = window.__fe || {};
+      window.__fe.goto = (window.__fe.goto || 0) + 1;
+      window.__fe.gotoPoint = { x: p.x, z: p.z };
+      window.__fe.gotoOk = walkable(p.x, p.z);
+    }
     if (!walkable(p.x, p.z)) return;
     setWalkTo({ x: p.x, z: p.z });
     // he has walked once: the hint has done its job
@@ -2232,10 +2258,16 @@ export default function ThreeOffice({
               <FloorLamp x={r.x + ROOM_W / 2 - 1.2} z={r.z - ROOM_D / 2 + 2.2} />
             </group>
           ))}
+          {/* the board's own partition: it is a free-standing wall, so the
+              board is not floating in mid-air in the middle of the plaza */}
+          <mesh position={[BOARD_X + 0.18, 2.8, BOARD_Z]} castShadow receiveShadow>
+            <boxGeometry args={[0.24, 5.6, BOARD_W + 0.7]} />
+            <meshLambertMaterial color="#e8e2d6" />
+          </mesh>
           <Whiteboard
-            x={-CORRIDOR / 2 + 0.12}
-            z={-7.5}
-            rotY={Math.PI / 2}
+            x={BOARD_X}
+            z={BOARD_Z}
+            rotY={-Math.PI / 2}
             unread={boardUnread}
             posts={boardPosts}
             reading={reading}

@@ -12,12 +12,15 @@ import {
   ENTRANCES,
   ROOMS,
   WALLS,
-  chairBox,
   deskBox,
   roomAt,
 } from './plan.js';
 
-export const BODY_R = 0.42;
+// A body has to fit between the front edge of a desk and the chair it sits on,
+// which is 0.40 apart: any wider and a member is stuck in their own chair the
+// moment they try to stand up. Chairs are furniture a person walks round, not
+// a wall, so they are not solid at all.
+export const BODY_R = 0.34;
 
 /* Walls never move; desks and chairs are registered once the roster is known,
  * because a desk only exists where somebody sits. */
@@ -29,7 +32,7 @@ export function setSeats(seats) {
   for (const id of Object.keys(seats || {})) {
     const seat = seats[id];
     if (!seat) continue;
-    furniture.push(deskBox(seat), chairBox(seat));
+    furniture.push(deskBox(seat));
   }
   solids = furniture.length ? WALLS.concat(furniture) : WALLS;
 }
