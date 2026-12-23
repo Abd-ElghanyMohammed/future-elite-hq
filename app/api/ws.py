@@ -29,6 +29,8 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
+import time
 import uuid
 from urllib.parse import urlsplit
 
@@ -71,6 +73,40 @@ def _target_id(payload):
     return None
 
 
+# A pending challenge, so a match can only start when the other side asked for
+# one. Keyed (challenger, target); a stale entry is forgotten after five minutes.
+CHALLENGE_TTL_SECONDS = 5 * 60
+_challenges: dict[tuple[str, str], float] = {}
+
+
+def _remember_challenge(challenger: str, target: str) -> None:
+    now = time.time()
+    for key, at in list(_challenges.items()):
+        if now - at > CHALLENGE_TTL_SECONDS:
+            _challenges.pop(key, None)
+    _challenges[(challenger, target)] = now
+
+
+def _take_challenge(challenger: str, target: str) -> bool:
+    """True when `challenger` has an open challenge to `target`; consumes it."""
+    now = time.time()
+    at = _challenges.pop((challenger, target), None)
+    return at is not None and now - at <= CHALLENGE_TTL_SECONDS
+
+
+# A table tennis score line: two small numbers, "11 - 3" or "9:11". Anything
+# else is not a score, and the board stores nothing rather than a free-text field
+# a client could fill with anything.
+_SCORE_RE = re.compile(r"^\d{1,2}\s*[-:]\s*\d{1,2}$")
+
+
+def _clean_score(value) -> str | None:
+    if not isinstance(value, str):
+        return None
+    text = value.strip()
+    return text if _SCORE_RE.match(text) else None
+
+
 def _mode(payload) -> str:
     return "2v2" if payload.get("mode") == "2v2" else "1v1"
 
@@ -89,6 +125,7 @@ async def _tt_challenge(room_key: str, member, payload: dict) -> None:
     if target is None or target == member.id:
         return
     mode = _mode(payload)
+    _remember_challenge(str(member.id), target)
     await hub.send_to(
         member_channel(target),
         {"type": "tt_challenge", "from": _brief(member), "mode": mode, "room_id": room_key},
@@ -97,6 +134,10 @@ async def _tt_challenge(room_key: str, member, payload: dict) -> None:
 async def _tt_accept(room_key: str, member, payload: dict) -> None:
     target = _target_id(payload)
     if target is None or target == member.id:
+        return
+    # The target must have challenged this member: nobody gets pulled into a
+    # match they did not ask for, and no match exists without both sides.
+    if not _take_challenge(str(target), str(member.id)):
         return
     mode = _mode(payload)
     match = tt.create(room_key, [str(target), str(member.id)], mode)
@@ -156,12 +197,16 @@ async def _tt_result(room_key: str, member, payload: dict) -> None:
     match = tt.finish(str(payload.get("match_id") or ""))
     if match is None or str(member.id) not in match.players:
         return
-    winner = payload.get("winner")
-    score = payload.get("score")
+    winner = str(payload.get("winner") or "")
+    if winner not in match.players:
+        # A winner has to be one of the two people who played.
+        return
+    score = _clean_score(payload.get("score"))
+    name = await asyncio.to_thread(_winner_name, winner)
     for other in match.players:
         await hub.send_to(
             member_channel(other),
-            {"type": "tt_result", "match_id": match.id, "winner": str(winner), "score": score},
+            {"type": "tt_result", "match_id": match.id, "winner": winner, "score": score},
         )
     # the room hears the result, so the board by the court can show it
     await hub.send_to(
@@ -169,8 +214,8 @@ async def _tt_result(room_key: str, member, payload: dict) -> None:
         {
             "type": "tt_result",
             "match_id": match.id,
-            "winner": str(winner),
-            "winner_name": _brief(member)["name"] if str(winner) == str(member.id) else "",
+            "winner": winner,
+            "winner_name": name,
             "mode": match.mode,
             "score": score,
         },
@@ -178,13 +223,28 @@ async def _tt_result(room_key: str, member, payload: dict) -> None:
     # the shared board: one row per finished match, written here so every
     # member's board agrees. A failure here never affects the result itself.
     try:
-        name = payload.get("winner_name") or (
-            _brief(member)["name"] if str(winner) == str(member.id) else ""
-        )
+        # The name on the board is the server's, looked up from the winner's row:
+        # a client cannot sign the board with someone else's name.
         if name:
             await asyncio.to_thread(_record_tt_result, name, score)
     except Exception:  # noqa: BLE001
         log.exception("tt_result: could not record the result for the board")
+
+
+def _winner_name(member_id: str) -> str:
+    """The winner's display name, from the database. Sync on purpose: it runs in a thread."""
+    from .. import db
+    from ..repositories import members as members_repo
+
+    try:
+        with db.session() as cur:
+            member = members_repo.find_by_id(cur, uuid.UUID(member_id))
+    except Exception:  # noqa: BLE001
+        log.exception("tt_result: could not read the winner")
+        return ""
+    if member is None:
+        return ""
+    return getattr(member, "display_name", None) or getattr(member, "username", "") or ""
 
 
 def _record_tt_result(winner_name: str, score) -> None:
