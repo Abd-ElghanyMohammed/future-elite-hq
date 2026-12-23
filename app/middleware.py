@@ -18,18 +18,17 @@ from .config import _normalise_origin
 # The 3D front end ships as one inline module script and sets inline styles, so
 # script-src and style-src have to allow inline. Everything else is closed: no
 # external script may be loaded, no plugin content, no base tag rewrite, and the
-# page may not be framed. The only cross-origin things the app genuinely uses are
-# the config file it reads from GitHub, the API and WebSocket on the alwaysdata
-# host, and the Agora voice-meeting endpoints.
+# page may not be framed. The only cross-origin host the app uses is Agora, for
+# voice meetings; the API, the websocket and the config file are all its own
+# origin, so the retired hosts that used to be listed here are gone.
 CONTENT_SECURITY_POLICY = (
     "default-src 'self'; "
     "script-src 'self' 'unsafe-inline'; "
     "style-src 'self' 'unsafe-inline'; "
-    "img-src 'self' data: blob: https://raw.githubusercontent.com; "
+    "img-src 'self' data: blob:; "
     "media-src 'self' data: blob:; "
     "font-src 'self' data:; "
-    "connect-src 'self' https://futureelitehq.alwaysdata.net "
-    "wss://futureelitehq.alwaysdata.net https://raw.githubusercontent.com "
+    "connect-src 'self' "
     "https://*.agora.io wss://*.agora.io https://*.agoraio.cn wss://*.agoraio.cn; "
     "worker-src 'self' blob:; "
     "frame-ancestors 'none'; "
