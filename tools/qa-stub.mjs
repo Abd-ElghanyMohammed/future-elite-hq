@@ -133,6 +133,16 @@ const server = http.createServer(async (q, r) => {
     }
     return json(r, { messages: MSGS });
   }
+  if (p === '/api/tt/recent') {
+    // the winners board: two finished matches, newest first, the way the API
+    // returns them, so the lobby can be checked with real-looking rows
+    return json(r, {
+      results: [
+        { winner_name: 'Mohamed hamdi', score: '2-1', played_at: new Date(Date.now() - 3600e3).toISOString() },
+        { winner_name: 'Nour', score: '2-0', played_at: new Date(Date.now() - 7200e3).toISOString() },
+      ],
+    });
+  }
   if (/\/positions$/.test(p)) return json(r, { positions: [], stale_after_seconds: 3 });
   if (/\/position$/.test(p)) return json(r, { ok: true });
   if (p === '/api/posts') {
