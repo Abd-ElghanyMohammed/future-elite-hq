@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import datetime as dt
+
 from .conftest import ADMIN_PASSWORD, ADMIN_USERNAME
 from .helpers import auth, login, new_active_member
 
@@ -103,3 +105,44 @@ def test_deleting_or_restoring_an_unknown_task_is_404(client):
 
     assert client.delete(f"/api/admin/tasks/{missing}", headers=admin).status_code == 404
     assert client.post(f"/api/admin/tasks/{missing}/restore", headers=admin).status_code == 404
+
+
+def test_admin_can_list_deleted_tasks_with_include_deleted(client):
+    admin = auth(login(client, ADMIN_USERNAME, ADMIN_PASSWORD))
+    assignee, assignee_token = new_active_member(client, admin)
+    task, _ = _submitted_task(client, admin, assignee, assignee_token)
+
+    assert client.delete(f"/api/admin/tasks/{task['id']}", headers=admin).status_code == 204
+
+    live = client.get("/api/admin/tasks", headers=admin).json()["tasks"]
+    assert live == []
+
+    everything = client.get("/api/admin/tasks?include_deleted=1", headers=admin).json()["tasks"]
+    assert [item["id"] for item in everything] == [task["id"]]
+    assert everything[0]["deleted_at"] is not None
+
+    assert (
+        client.get("/api/admin/tasks?include_deleted=1", headers=auth(assignee_token)).status_code
+        == 403
+    )
+
+
+def test_a_deleted_overdue_task_is_not_swept_into_a_meeting(client):
+    admin = auth(login(client, ADMIN_USERNAME, ADMIN_PASSWORD))
+    assignee, _ = new_active_member(client, admin)
+    overdue = _create_task(
+        client,
+        admin,
+        assignee["id"],
+        due_at=(dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=2)).isoformat(),
+    )
+
+    assert client.delete(f"/api/admin/tasks/{overdue['id']}", headers=admin).status_code == 204
+
+    # Reading the task list is what runs the missed-deadline sweep.
+    assert client.get("/api/tasks", headers=admin).json()["tasks"] == []
+    assert client.get("/api/meetings", headers=admin).json()["meetings"] == []
+
+    restored = client.post(f"/api/admin/tasks/{overdue['id']}/restore", headers=admin)
+    assert restored.status_code == 200
+    assert restored.json()["status"] == "assigned"

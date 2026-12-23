@@ -30,6 +30,28 @@ def list_tasks(
         return tasks_repo.list_tasks(cur, assignee_id=viewer.id, status=status, limit=limit)
 
 
+def list_tasks_for_admin(
+    actor: Member,
+    *,
+    status: TaskStatus | None,
+    assignee_id: uuid.UUID | None,
+    limit: int,
+    include_deleted: bool,
+) -> list[Task]:
+    """The admin list. include_deleted adds the deleted rows, marked with deleted_at,
+    so an admin can see what was removed and restore it."""
+    if not actor.is_admin:
+        raise ForbiddenError("Admin only")
+    with db.session() as cur:
+        return tasks_repo.list_tasks(
+            cur,
+            assignee_id=assignee_id,
+            status=status,
+            limit=limit,
+            include_deleted=include_deleted,
+        )
+
+
 def get_visible_task(viewer: Member, task_id: uuid.UUID) -> Task:
     with db.session() as cur:
         task = tasks_repo.get_task(cur, task_id)

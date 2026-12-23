@@ -9,7 +9,7 @@ from ..models import MemberSummary, Task, TaskStatus
 
 TASK_SELECT = """
 SELECT t.id, t.title, t.description, t.assignee_id, t.created_by, t.due_at, t.status,
-       t.created_at, t.updated_at,
+       t.created_at, t.updated_at, t.deleted_at,
        c.display_name AS creator_display_name,
        c.username AS creator_username,
        c.avatar AS creator_avatar,
@@ -49,6 +49,7 @@ def _to_task(row: dict) -> Task:
         created_at=row["created_at"],
         updated_at=row["updated_at"],
         submission_count=int(row["submission_count"] or 0),
+        deleted_at=row["deleted_at"],
     )
 
 
@@ -58,10 +59,12 @@ def list_tasks(
     assignee_id: uuid.UUID | None = None,
     status: TaskStatus | None = None,
     limit: int = 200,
+    include_deleted: bool = False,
 ) -> list[Task]:
+    hidden = "" if include_deleted else " WHERE t.deleted_at IS NULL"
     cur.execute(
         TASK_SELECT
-        + " WHERE t.deleted_at IS NULL"
+        + hidden
         + " AND (%s::uuid IS NULL OR t.assignee_id = %s::uuid)"
         + " AND (%s::text IS NULL OR t.status = %s::text)"
         + " ORDER BY t.due_at ASC NULLS LAST, t.created_at DESC LIMIT %s",
