@@ -54,11 +54,20 @@ def update_task(task_id: uuid.UUID, payload: TaskUpdateIn, actor: AdminMember) -
 @admin_router.delete(
     "/{task_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    summary="Delete a task and its submissions",
+    summary="Delete a task (soft): it leaves every list, the row and its files stay",
 )
 def delete_task(task_id: uuid.UUID, actor: AdminMember) -> Response:
     tasks_service.delete_task(actor, task_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@admin_router.post(
+    "/{task_id}/restore",
+    response_model=TaskOut,
+    summary="Restore a deleted task",
+)
+def restore_task(task_id: uuid.UUID, actor: AdminMember) -> TaskOut:
+    return TaskOut.model_validate(tasks_service.restore_task(actor, task_id))
 
 
 @router.post(

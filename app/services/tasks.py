@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import logging
 import uuid
 
 from fastapi import UploadFile
@@ -14,8 +13,6 @@ from ..repositories import submissions as submissions_repo
 from ..repositories import tasks as tasks_repo
 from ..schemas import TaskCreateIn, TaskUpdateIn
 from .sweep import sweep_quietly
-
-log = logging.getLogger(__name__)
 
 
 def list_tasks(
@@ -88,25 +85,34 @@ def update_task(actor: Member, task_id: uuid.UUID, payload: TaskUpdateIn) -> Tas
 
 
 def delete_task(actor: Member, task_id: uuid.UUID) -> None:
-    """Delete a task and its submissions. Admins only, like creating and editing one."""
+    """Hide a task. Admins only, like creating and editing one.
+
+    Nothing is removed: the row, its submissions and their stored files all stay,
+    so the task can be restored later.
+    """
     if not actor.is_admin:
         raise ForbiddenError("Admin only")
 
     with db.session() as cur:
-        task = tasks_repo.get_task(cur, task_id)
-        if task is None:
+        if tasks_repo.get_task(cur, task_id) is None:
             raise NotFoundError("Task not found")
-        files = tasks_repo.submission_files(cur, task_id)
-        tasks_repo.delete(cur, task_id)
+        tasks_repo.soft_delete(cur, task_id)
 
-    # The row is gone either way; a stored file that will not delete is not worth
-    # failing the request over, but it should not be silent either.
-    store = storage.get_storage()
-    for key in files:
-        try:
-            store.delete(key)
-        except storage.StorageError:
-            log.warning("task %s deleted but submission file %s remains", task_id, key)
+
+def restore_task(actor: Member, task_id: uuid.UUID) -> Task:
+    """Bring a deleted task back into every list. Admins only."""
+    if not actor.is_admin:
+        raise ForbiddenError("Admin only")
+
+    with db.session() as cur:
+        if tasks_repo.get_task(cur, task_id, include_deleted=True) is None:
+            raise NotFoundError("Task not found")
+        tasks_repo.restore(cur, task_id)
+        restored = tasks_repo.get_task(cur, task_id)
+    if restored is None:  # pragma: no cover - the row is only unmarked
+        raise NotFoundError("Task not found")
+    return restored
+
 
 def create_submission(
     viewer: Member,

@@ -61,7 +61,8 @@ def list_tasks(
 ) -> list[Task]:
     cur.execute(
         TASK_SELECT
-        + " WHERE (%s::uuid IS NULL OR t.assignee_id = %s::uuid)"
+        + " WHERE t.deleted_at IS NULL"
+        + " AND (%s::uuid IS NULL OR t.assignee_id = %s::uuid)"
         + " AND (%s::text IS NULL OR t.status = %s::text)"
         + " ORDER BY t.due_at ASC NULLS LAST, t.created_at DESC LIMIT %s",
         (
@@ -75,8 +76,12 @@ def list_tasks(
     return [_to_task(row) for row in cur.fetchall()]
 
 
-def get_task(cur: RealDictCursor, task_id: uuid.UUID) -> Task | None:
-    cur.execute(TASK_SELECT + " WHERE t.id = %s", (task_id,))
+def get_task(
+    cur: RealDictCursor, task_id: uuid.UUID, *, include_deleted: bool = False
+) -> Task | None:
+    """One task. A deleted one is invisible unless the caller asks for it."""
+    hidden = "" if include_deleted else " AND t.deleted_at IS NULL"
+    cur.execute(TASK_SELECT + " WHERE t.id = %s" + hidden, (task_id,))
     row = cur.fetchone()
     return _to_task(row) if row else None
 
@@ -111,18 +116,20 @@ def update(cur: RealDictCursor, task_id: uuid.UUID, fields: dict[str, Any]) -> N
     )
 
 
-def submission_files(cur: RealDictCursor, task_id: uuid.UUID) -> list[str]:
-    """Stored file keys of a task's submissions, so deleting the task can clean them up."""
+def soft_delete(cur: RealDictCursor, task_id: uuid.UUID) -> None:
+    """Mark a task deleted. The row and its submissions stay as they are."""
     cur.execute(
-        "SELECT file_path FROM submissions WHERE task_id = %s AND file_path IS NOT NULL",
+        "UPDATE tasks SET deleted_at = now(), updated_at = now() WHERE id = %s",
         (task_id,),
     )
-    return [row["file_path"] for row in cur.fetchall()]
 
 
-def delete(cur: RealDictCursor, task_id: uuid.UUID) -> None:
-    """Remove a task; its submissions cascade with it."""
-    cur.execute("DELETE FROM tasks WHERE id = %s", (task_id,))
+def restore(cur: RealDictCursor, task_id: uuid.UUID) -> None:
+    """Clear the deleted mark so the task is listed again."""
+    cur.execute(
+        "UPDATE tasks SET deleted_at = NULL, updated_at = now() WHERE id = %s",
+        (task_id,),
+    )
 
 
 def due_for_sweep(cur: RealDictCursor) -> list[dict]:
@@ -130,6 +137,7 @@ def due_for_sweep(cur: RealDictCursor) -> list[dict]:
         SELECT t.id, t.title, t.assignee_id, t.created_by, t.due_at
         FROM tasks t
         WHERE t.status = 'assigned'
+          AND t.deleted_at IS NULL
           AND t.due_at IS NOT NULL
           AND t.due_at < now()
           AND NOT EXISTS (SELECT 1 FROM submissions s WHERE s.task_id = t.id)
