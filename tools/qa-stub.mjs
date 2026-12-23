@@ -151,6 +151,35 @@ const server = http.createServer(async (q, r) => {
     });
   }
   if (p === '/api/tt/recent') {
+    // five finished matches, newest first, so the board can be checked full
+    const base = Date.now();
+    const names = ['Mohamed hamdi', 'Nour', 'Sara', 'Ali', 'Hana'];
+    return json(r, {
+      results: names.map((n, i) => ({
+        winner_name: n,
+        score: i === 1 ? '2-0' : '2-1',
+        played_at: new Date(base - (i + 1) * 3600e3).toISOString(),
+      })),
+    });
+  }
+  if (p === '/api/tasks' || p === '/api/tasks/') {
+    // the shape the API really returns: assignee and creator as people, the
+    // assigned/submitted/missed statuses, and is_overdue from the server
+    const now = Date.now();
+    const him = { id: 'm0', display_name: 'Mohamed hamdi', username: 'mohamed' };
+    const nour = { id: 'm1', display_name: 'Nour', username: 'nour' };
+    const sara = { id: 'm2', display_name: 'Sara', username: 'sara' };
+    const iso = (ms) => new Date(now + ms).toISOString();
+    return json(r, {
+      tasks: [
+        { id: 't1', title: 'Review the access log', description: 'Last week only', assignee: him, assignee_id: 'm0', creator: nour, created_by: 'm1', due_at: iso(6 * 3600e3), status: 'assigned', is_overdue: false, submission_count: 0 },
+        { id: 't2', title: 'Submit the weekly summary', description: null, assignee: him, assignee_id: 'm0', creator: sara, created_by: 'm2', due_at: iso(-2 * 3600e3), status: 'assigned', is_overdue: true, submission_count: 0 },
+        { id: 't3', title: 'Draft the incident report', description: null, assignee: sara, assignee_id: 'm2', creator: him, created_by: 'm0', due_at: iso(3 * 86400e3), status: 'assigned', is_overdue: false, submission_count: 0 },
+        { id: 't4', title: 'Patch the staging box', description: null, assignee: nour, assignee_id: 'm1', creator: him, created_by: 'm0', due_at: iso(-86400e3), status: 'missed', is_overdue: false, submission_count: 0 },
+      ],
+    });
+  }
+  if (p === '/api/tt/recent') {
     // the winners board: two finished matches, newest first, the way the API
     // returns them, so the lobby can be checked with real-looking rows
     return json(r, {

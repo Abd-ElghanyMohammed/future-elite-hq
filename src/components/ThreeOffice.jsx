@@ -2001,6 +2001,9 @@ export default function ThreeOffice({
   const [ttInvite, setTtInvite] = useState(null);
   const [ttResults, setTtResults] = useState([]);
   const [ttReading, setTtReading] = useState(false);
+  // false until the first read settles: an empty board before the answer is not
+  // the same thing as a board with no matches on it
+  const [ttLoaded, setTtLoaded] = useState(false);
   const [ttResultsError, setTtResultsError] = useState(false);
 
   // A challenge from another member, and the start of a match the server
@@ -2030,11 +2033,17 @@ export default function ThreeOffice({
   // and when the lobby opens: the three moments the rows can have changed while
   // he was standing there.
   const refreshTtResults = useCallback(() => {
+    // the rows already on screen stay there while the new ones are fetched: an
+    // empty board flashing after a match reads as a lost result
     setTtResultsError(false);
     api.ttRecent()
       .then((r) => setTtResults((r && r.results) || []))
-      .catch(() => setTtResultsError(true));
+      .catch(() => setTtResultsError(true))
+      .finally(() => setTtLoaded(true));
   }, []);
+  // once when the office opens, so the board is not blank from across the
+  // plaza, and then again whenever he walks up or a match ends
+  useEffect(() => { refreshTtResults(); }, [refreshTtResults]);
   useEffect(() => {
     if (!ttLobby && !nearTable) return undefined;
     refreshTtResults();
@@ -2273,7 +2282,7 @@ export default function ThreeOffice({
             <meshLambertMaterial color="#8a6a45" />
           </mesh>
           <TtTable x={TT_SPOT.x} z={TT_SPOT.z} />
-          <TtBoard x={TT_SPOT.x + 3.6} z={TT_SPOT.z} results={ttResults} error={ttResultsError} />
+          <TtBoard x={TT_SPOT.x + 3.6} z={TT_SPOT.z} results={ttResults} error={ttResultsError} loading={!ttLoaded} />
           <Whiteboard
             x={BOARD_X}
             z={BOARD_Z}
@@ -2397,7 +2406,7 @@ export default function ThreeOffice({
           <div className="tt-board-read-head">
             <button type="button" className="ghost tt-board-read-x" onClick={() => setTtReading(false)} aria-label="Close the board">×</button>
           </div>
-          <TtWinners results={ttResults} error={ttResultsError} />
+          <TtWinners results={ttResults} error={ttResultsError} loading={!ttLoaded} />
         </div>
       )}
 

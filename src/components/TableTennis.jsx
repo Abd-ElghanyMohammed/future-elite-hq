@@ -371,7 +371,7 @@ function Aim() {
  * the plaza where the match was played, so the result is read where it happened
  * rather than in a panel over the office. It faces the table and is sized to be
  * read from where a player stands when they finish. */
-export function TtBoard({ x = 0, z = 0, results, error }) {
+export function TtBoard({ x = 0, z = 0, results, error, loading = false }) {
   const rows = (results || []).slice(0, 4);
   return (
     <group position={[x, 0, z]} rotation={[0, -Math.PI / 2, 0]}>
@@ -390,6 +390,8 @@ export function TtBoard({ x = 0, z = 0, results, error }) {
           <div className="tt-world-title">WINNERS</div>
           {error ? (
             <div className="tt-world-empty">The board could not be read</div>
+          ) : !rows.length && loading ? (
+            <div className="tt-world-empty">Reading…</div>
           ) : rows.length ? (
             rows.map((r, i) => (
               <div className="tt-world-row" key={`${r.played_at || ''}-${i}`}>
@@ -409,12 +411,16 @@ export function TtBoard({ x = 0, z = 0, results, error }) {
 /* The winners board by the court: the last finished matches, read from the API
  * so every screen shows the same rows. Rows are written by the server when a
  * match ends, never by the client that won. */
-export function TtWinners({ results, error }) {
+export function TtWinners({ results, error, loading = false }) {
   return (
     <div className="tt-winners">
       <strong>WINNERS</strong>
       {error ? (
         <p className="muted small">The board could not be read just now.</p>
+      ) : loading && !(results && results.length) ? (
+        // a read is in flight and there is nothing older to keep: say nothing
+        // rather than "no matches", which would read as a lost result
+        <p className="muted small">Reading the board…</p>
       ) : results && results.length ? (
         <ul className="tt-winners-list">
           {results.map((r, i) => (
