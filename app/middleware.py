@@ -27,6 +27,11 @@ CONTENT_SECURITY_POLICY = (
     "media-src 'self' data: blob:; "
     "font-src 'self' data:; "
     "connect-src 'self' https://raw.githubusercontent.com "
+    # The agent-office config.json that ships as the fallback still points apiBase at
+    # the old alwaysdata host. If ./config.json is ever missing the app falls back to
+    # it and every call is blocked, which looks like a blank app. This entry can go
+    # once that fallback file names the current host.
+    "https://futureelitehq.alwaysdata.net "
     "https://*.agora.io wss://*.agora.io https://*.agoraio.cn wss://*.agoraio.cn; "
     "worker-src 'self' blob:; "
     "frame-ancestors 'none'; "
