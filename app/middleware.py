@@ -17,8 +17,8 @@ from .config import _normalise_origin
 # script-src and style-src have to allow inline. Everything else is closed: no
 # external script may be loaded, no plugin content, no base tag rewrite, and the
 # page may not be framed. The only cross-origin things the app genuinely uses are
-# the config file it reads from GitHub, the API and WebSocket on the alwaysdata
-# host, and the Agora voice-meeting endpoints.
+# the config file it reads from GitHub and the Agora voice-meeting endpoints.
+# The API and WebSocket are same-origin, so 'self' covers them.
 CONTENT_SECURITY_POLICY = (
     "default-src 'self'; "
     "script-src 'self' 'unsafe-inline'; "
@@ -26,8 +26,7 @@ CONTENT_SECURITY_POLICY = (
     "img-src 'self' data: blob: https://raw.githubusercontent.com; "
     "media-src 'self' data: blob:; "
     "font-src 'self' data:; "
-    "connect-src 'self' https://futureelitehq.alwaysdata.net "
-    "wss://futureelitehq.alwaysdata.net https://raw.githubusercontent.com "
+    "connect-src 'self' https://raw.githubusercontent.com "
     "https://*.agora.io wss://*.agora.io https://*.agoraio.cn wss://*.agoraio.cn; "
     "worker-src 'self' blob:; "
     "frame-ancestors 'none'; "
