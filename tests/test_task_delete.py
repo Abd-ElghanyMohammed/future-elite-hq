@@ -146,3 +146,42 @@ def test_a_deleted_overdue_task_is_not_swept_into_a_meeting(client):
     restored = client.post(f"/api/admin/tasks/{overdue['id']}/restore", headers=admin)
     assert restored.status_code == 200
     assert restored.json()["status"] == "assigned"
+
+
+def test_include_deleted_only_widens_the_list_and_never_drops_a_filter(client):
+    admin = auth(login(client, ADMIN_USERNAME, ADMIN_PASSWORD))
+    first, first_token = new_active_member(client, admin)
+    second, _ = new_active_member(client, admin)
+
+    live = _create_task(client, admin, first["id"], title="Live, first assignee")
+    deleted = _create_task(client, admin, first["id"], title="Deleted, first assignee")
+    finished = _create_task(client, admin, second["id"], title="Deleted and done")
+    assert (
+        client.patch(
+            f"/api/admin/tasks/{finished['id']}", json={"status": "done"}, headers=admin
+        ).status_code
+        == 200
+    )
+    for task in (deleted, finished):
+        assert client.delete(f"/api/admin/tasks/{task['id']}", headers=admin).status_code == 204
+
+    def listed(query: str) -> set[str]:
+        response = client.get(f"/api/admin/tasks{query}", headers=admin)
+        assert response.status_code == 200, response.text
+        return {item["id"] for item in response.json()["tasks"]}
+
+    # The flag alone widens the list to deleted rows.
+    assert listed("?include_deleted=1") == {live["id"], deleted["id"], finished["id"]}
+    assert listed("") == {live["id"]}
+
+    # With an assignee, only that member's rows, deleted or not.
+    assert listed(f"?include_deleted=1&assignee_id={first['id']}") == {live["id"], deleted["id"]}
+
+    # With a status, only rows in that status, deleted or not.
+    assert listed("?include_deleted=1&status=done") == {finished["id"]}
+    assert listed("?include_deleted=1&status=assigned") == {live["id"], deleted["id"]}
+
+    # Both together: the filters combine, the flag does not bypass either.
+    assert listed(f"?include_deleted=1&assignee_id={second['id']}&status=assigned") == set()
+    assert listed(f"?include_deleted=1&assignee_id={first['id']}&status=done") == set()
+    assert listed(f"?include_deleted=1&assignee_id={second['id']}&status=done") == {finished["id"]}

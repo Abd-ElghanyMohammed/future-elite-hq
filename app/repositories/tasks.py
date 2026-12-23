@@ -61,12 +61,18 @@ def list_tasks(
     limit: int = 200,
     include_deleted: bool = False,
 ) -> list[Task]:
-    hidden = "" if include_deleted else " WHERE t.deleted_at IS NULL"
+    # include_deleted only widens which rows are visible. The caller's filters are
+    # always applied: build one WHERE list so the flag can never drop them.
+    clauses = [
+        "(%s::uuid IS NULL OR t.assignee_id = %s::uuid)",
+        "(%s::text IS NULL OR t.status = %s::text)",
+    ]
+    if not include_deleted:
+        clauses.insert(0, "t.deleted_at IS NULL")
     cur.execute(
         TASK_SELECT
-        + hidden
-        + " AND (%s::uuid IS NULL OR t.assignee_id = %s::uuid)"
-        + " AND (%s::text IS NULL OR t.status = %s::text)"
+        + " WHERE "
+        + " AND ".join(clauses)
         + " ORDER BY t.due_at ASC NULLS LAST, t.created_at DESC LIMIT %s",
         (
             assignee_id,
