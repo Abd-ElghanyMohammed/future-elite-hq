@@ -1,0 +1,15 @@
+{
+  "build": "20f06d3e800e",
+  "commit": "7cf0920c2c113023877cbaf302131a31e983c4e7",
+  "parent": "aa64aaa20333f92ac3d3ae7f4a1ca66d36e47755",
+  "branch": "standup-map",
+  "builtAt": "2026-12-20T21:49:52.013Z",
+  "files": {
+    "src/office/layout.js": "d36571cdd236c427",
+    "src/office/solid.js": "cdca8b5b3d86ee87",
+    "src/office/World.jsx": "3c5a43eeb2c35964",
+    "src/office/zones.js": "6aeb2675da540600",
+    "src/components/ThreeOffice.jsx": "9dea3a17a31b7771",
+    "src/styles.css": "52867a264f0fb737"
+  }
+}
