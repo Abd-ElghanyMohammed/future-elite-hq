@@ -133,6 +133,17 @@ const server = http.createServer(async (q, r) => {
     }
     return json(r, { messages: MSGS });
   }
+  if (p === '/api/tasks' || p === '/api/tasks/') {
+    // the desk computer's list: one open task, one of his own, one nearly due
+    const now = Date.now();
+    return json(r, {
+      tasks: [
+        { id: 't1', title: 'Draft the incident report', status: 'open', created_by: { display_name: 'Mohamed hamdi' }, due_at: new Date(now + 3 * 86400e3).toISOString() },
+        { id: 't2', title: 'Review the access log', status: 'claimed', claimed_by: { display_name: 'Mohamed hamdi' }, created_by: { display_name: 'Nour' }, due_at: new Date(now + 86400e3).toISOString() },
+        { id: 't3', title: 'Submit the weekly summary', status: 'open', created_by: { display_name: 'Sara' }, due_at: new Date(now + 7200e3).toISOString() },
+      ],
+    });
+  }
   if (p === '/api/tt/recent') {
     // the winners board: two finished matches, newest first, the way the API
     // returns them, so the lobby can be checked with real-looking rows

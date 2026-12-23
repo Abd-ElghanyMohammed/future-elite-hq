@@ -17,6 +17,7 @@ import { postText, postTitle, postAuthorName } from '../lib/posts.js';
 import { toneOf } from '../lib/notes.js';
 import LookPanel from './LookPanel.jsx';
 import TableTennis, { TtTable, TtLobby, TT_SPOT } from './TableTennis.jsx';
+import DeskComputer from './DeskComputer.jsx';
 import { sendTt, onTtMessage } from '../lib/ttLink.js';
 import { api } from '../lib/api.js';
 import { layOut, frameBox, cameraOffset, azimuthFor, DESK_W, DESK_D } from '../office/layout.js';
@@ -1572,8 +1573,10 @@ function FirstPerson({ active, me, posRef, seat, place, spot, seated, controlsRe
       const dx = 0 - ex;
       const dz = 0 - ez;
       const dd = Math.hypot(dx, dz) || 1;
-      ex += (dx / dd) * 0.35;
-      ez += (dz / dd) * 0.35;
+      // far enough back that the whole screen is in frame with some desk around
+      // it: he is reading tasks on it, not inspecting one pixel
+      ex += (dx / dd) * 0.85;
+      ez += (dz / dd) * 0.85;
     }
     c.position.set(ex, eyeY, ez);
     // tell the figures where the lens is, so whoever is closer than a shoulder
@@ -2489,6 +2492,10 @@ export default function ThreeOffice({
         <div className="board-prompt tt-prompt">
           <button className="board-btn" onClick={() => setTtLobby(true)}>Play table tennis</button>
         </div>
+      )}
+
+      {!editing && deskSit && !meeting && (
+        <DeskComputer me={me} onClose={() => setDeskSit(false)} />
       )}
 
       {!editing && deskSit && !reading && !meeting && mySeat && (

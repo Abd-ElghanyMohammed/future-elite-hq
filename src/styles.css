@@ -1206,6 +1206,29 @@ main { height: 100%; }
 .tt-winners-list { list-style: none; margin: 7px 0 0; padding: 0; }
 .tt-winners-list li { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; font-size: 14px; }
 .tt-winner-score { color: #9fb3c8; font-variant-numeric: tabular-nums; }
+.desk-screen {
+  position: absolute; left: 50%; top: 12%; transform: translateX(-50%);
+  width: min(760px, 88%); max-height: 74%; display: flex; flex-direction: column;
+  background: #0b1220; color: #e9eef5; border: 10px solid #10161f; border-radius: 10px;
+  box-shadow: 0 24px 60px rgba(0,0,0,.55), inset 0 0 60px rgba(60,120,190,.10);
+  z-index: 45; overflow: hidden;
+}
+.desk-screen-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; border-bottom: 1px solid #1d2b3d; }
+.desk-screen-title { letter-spacing: 2px; font-size: 12px; color: #9fb3c8; }
+.desk-screen-new { display: flex; gap: 8px; align-items: center; padding: 10px 12px; border-bottom: 1px solid #1d2b3d; flex-wrap: wrap; }
+.desk-screen-input { flex: 1 1 220px; background: #0f1a2a; border: 1px solid #24344a; color: #e9eef5; border-radius: 8px; padding: 8px 10px; font: inherit; }
+.desk-screen-due { flex: 0 0 150px; }
+.desk-screen-note { flex: 1 1 100%; }
+.desk-screen-body { overflow: auto; padding: 4px 6px 10px; }
+/* the tasks room, inside the monitor: the same panel, in the flow of the screen
+   instead of floating over the office */
+.desk-screen-body .tasks-overlay {
+  position: static; inset: auto; width: auto; height: auto; max-height: none;
+  padding: 10px 12px 14px; background: transparent; border: 0; box-shadow: none;
+  overflow: visible;
+}
+.desk-screen-body .tasks-head { display: none; }
+
 .tt-overlay { position: absolute; inset: 0; z-index: 60; background: #0d1420; }
 .tt-canvas { position: absolute; inset: 0; }
 .tt-hud {
