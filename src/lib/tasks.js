@@ -122,7 +122,11 @@ const SOON_MS = 24 * 3600 * 1000;
  * disagree about whether something is late. */
 export function dueState(task, now = Date.now()) {
   if (!task) return 'none';
+  // the server's own answers first: it calls a task missed when the deadline
+  // went by, and is_overdue while it is still assigned and late
   if (task.status === 'missed' || task.is_overdue) return 'overdue';
+  // work already handed in or closed is not late, whatever the date says
+  if (task.status === 'submitted' || task.status === 'done') return 'none';
   const at = task.due_at ? new Date(task.due_at).getTime() : NaN;
   if (!Number.isFinite(at)) return 'none';
   if (at - now <= 0) return 'overdue';
