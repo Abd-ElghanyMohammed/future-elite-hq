@@ -1158,7 +1158,7 @@ function SideTable({ x, z }) {
  */
 const BOARD_W = 8.6;
 const BOARD_H = 4.4;
-const BOARD_Y = 3.3;
+const BOARD_Y = 2.9;
 /* The board stands in the plaza between the office and the cafe, facing the
  * building: open floor in front of it, no walkway behind it, and the lounge
  * next to it. It used to hang on the corridor wall, where it was in everybody's
@@ -1180,19 +1180,21 @@ function boardNoteLayout(count, w, h, small) {
   const max = small ? 1 : 6;
   const n = Math.max(0, Math.min(count, max));
   if (!n) return [];
-  const cols = small ? 1 : 2;
+  const cols = small ? 1 : 3;
   const rows = Math.max(1, Math.ceil(n / cols));
-  const pad = small ? 34 : 44;
-  const top = small ? 132 : 128;
-  const gapX = small ? 26 : 24;
-  const gapY = 18;
+  const pad = small ? 34 : 40;
+  const top = small ? 120 : 112;
+  // notes overlap: a board of pinned paper, not a table of rows
+  const gapX = small ? 0 : -16;
+  const gapY = small ? 0 : -14;
   const cw = (w - pad * 2 - gapX * (cols - 1)) / cols;
   const ch = (h - top - pad - gapY * (rows - 1)) / rows;
+  const TILT = [-0.045, 0.035, -0.028, 0.05, -0.038, 0.022];
   const out = [];
   for (let i = 0; i < n; i += 1) {
     const c = i % cols;
     const r = Math.floor(i / cols);
-    out.push({ i, x: pad + c * (cw + gapX), y: top + r * (ch + gapY), w: cw, h: ch });
+    out.push({ i, x: pad + c * (cw + gapX), y: top + r * (ch + gapY), w: cw, h: ch, rot: TILT[i % TILT.length] });
   }
   return out;
 }
@@ -1330,66 +1332,65 @@ function drawBoard(ctx, w, h, { unread, posts, reading, index, wide, small }) {
   }
   notes.forEach((n) => {
     const post = list[n.i] || {};
-    // a sheet of paper with a pin in it
-    ctx.save();
-    ctx.shadowColor = 'rgba(15, 23, 42, 0.16)';
-    ctx.shadowBlur = 10;
-    ctx.shadowOffsetY = 4;
     const tone = toneOf(post);
-    ctx.fillStyle = tone.paper;
-    ctx.fillRect(n.x, n.y, n.w, n.h);
-    ctx.restore();
-    // the colour the writer chose, as a bar down the edge and a short label,
-    // so the meaning survives a small phone screen
+    // A sticky note: a square of paper, pinned, turned a degree or two off
+    // square, overlapping its neighbour the way notes really sit on a board.
+    // The colour is the message, so it is a band right across the top where it
+    // reads at a glance from the map, and the word is there as well so the
+    // colour is never the only thing carrying it.
+    ctx.save();
+    ctx.translate(n.x + n.w / 2, n.y + n.h / 2);
+    ctx.rotate(n.rot || 0);
+    const left = -n.w / 2;
+    const top = -n.h / 2;
+    const bandH = small ? 40 : 26;
+    ctx.shadowColor = 'rgba(15, 23, 42, 0.28)';
+    ctx.shadowBlur = 14;
+    ctx.shadowOffsetY = 7;
+    // the note itself is the colour: green, yellow or red paper, so the board
+    // reads at a glance from the far side of the map
     ctx.fillStyle = tone.edge;
-    ctx.fillRect(n.x, n.y, small ? 5 : 7, n.h);
-    // on a phone the note is the only one on the wall, so the tone gets a band
-    // right across the top: the label is readable from where the member stands
-    const bandH = small ? 58 : 0;
-    if (small) {
-      ctx.fillStyle = tone.chip;
-      ctx.fillRect(n.x, n.y, n.w, bandH);
-      ctx.fillStyle = tone.chipText;
-      ctx.font = '700 26px system-ui, -apple-system, Segoe UI, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(tone.label, n.x + n.w / 2, n.y + 39);
-      ctx.textAlign = 'left';
-    } else {
-      const chipH = 20;
-      const chipW = 92;
-      ctx.fillStyle = tone.chip;
-      ctx.fillRect(n.x + n.w - chipW - 8, n.y + 8, chipW, chipH);
-      ctx.fillStyle = tone.chipText;
-      ctx.font = '700 12px system-ui, -apple-system, Segoe UI, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(tone.label, n.x + n.w - chipW / 2 - 8, n.y + 8 + chipH - 6);
-      ctx.textAlign = 'left';
-    }
+    ctx.fillRect(left, top, n.w, n.h);
+    ctx.shadowColor = 'transparent';
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 0;
+    ctx.fillStyle = 'rgba(255,255,255,0.22)';
+    ctx.fillRect(left, top + bandH, n.w, 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `700 ${small ? 21 : 13}px system-ui, -apple-system, Segoe UI, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText(tone.label, 0, top + bandH - (small ? 13 : 8));
+    ctx.textAlign = 'left';
+    // the pin, just under the band
     ctx.beginPath();
-    ctx.arc(n.x + n.w / 2, n.y + T.pin + 6, T.pin, 0, Math.PI * 2);
+    ctx.arc(0, top + bandH + (small ? 20 : 15), T.pin, 0, Math.PI * 2);
     ctx.fillStyle = n.i === 0 && unread > 0 ? '#e5484d' : '#9aa4b2';
     ctx.fill();
     const title = postTitle(post) || 'Untitled note';
     const who = postAuthorName(post);
-    const footY = n.y + n.h - (small ? 16 : 14);
-    const titleBottom = small ? footY : footY - T.who * 1.6;
+    const footY = top + n.h - (small ? 18 : 14);
+    const titleBottom = small ? footY : footY - T.who * 1.7;
     wrapText(
       title,
-      n.x + T.pad * 0.5,
-      n.y + bandH + T.title * 0.95 + 16,
-      n.w - T.pad,
+      left + (small ? 22 : 18),
+      top + bandH + (small ? 56 : 42),
+      n.w - (small ? 44 : 36),
       `bold ${T.title}px system-ui, -apple-system, Segoe UI, sans-serif`,
-      '#0f172a',
+      tone.ink,
       T.line,
-      small ? 3 : 2,
+      small ? 3 : 3,
       titleBottom,
     );
-    if (who && !small) {
-      ctx.fillStyle = '#8b95a7';
+    if (who) {
+      ctx.fillStyle = tone.ink;
+      ctx.globalAlpha = 0.75;
       ctx.font = `600 ${T.who}px system-ui, -apple-system, Segoe UI, sans-serif`;
-      ctx.fillText(String(who).slice(0, 28), n.x + T.pad * 0.5, footY);
+      ctx.fillText(String(who).slice(0, 26), left + (small ? 22 : 18), footY);
+      ctx.globalAlpha = 1;
     }
+    ctx.restore();
   });
+
   if (unread > 0) {
     const cx = w - T.pad - T.badgeR;
     const cy = T.pad + T.badgeR;
@@ -1419,11 +1420,20 @@ function Whiteboard({ x, z, rotY, unread = 0, posts = [], reading = false, index
   }, [canvas, tex, unread, posts, reading, index, wide, small]);
   return (
     <group position={[x, BOARD_Y, z]} rotation={[0, rotY, 0]}>
+      {/* double sided: the board stands free in the plaza, so the map camera
+          is behind it half the time and a one-sided panel would show as a
+          blank grey rectangle from the default view */}
       <mesh>
         <planeGeometry args={[BOARD_W + 0.24, BOARD_H + 0.24]} />
-        <meshLambertMaterial color="#3d4657" />
+        <meshLambertMaterial color="#3d4657" side={THREE.DoubleSide} />
       </mesh>
       <mesh position={[0, 0, 0.03]}>
+        <planeGeometry args={[BOARD_W, BOARD_H]} />
+        {tex ? <meshBasicMaterial map={tex} toneMapped={false} /> : <meshBasicMaterial color="#f2f4f3" />}
+      </mesh>
+      {/* the same notes on the back of the board: it stands free, so the map
+          camera looks at either face depending on where the member is */}
+      <mesh position={[0, 0, -0.03]} rotation={[0, Math.PI, 0]}>
         <planeGeometry args={[BOARD_W, BOARD_H]} />
         {tex ? <meshBasicMaterial map={tex} toneMapped={false} /> : <meshBasicMaterial color="#f2f4f3" />}
       </mesh>
@@ -2258,11 +2268,34 @@ export default function ThreeOffice({
               <FloorLamp x={r.x + ROOM_W / 2 - 1.2} z={r.z - ROOM_D / 2 + 2.2} />
             </group>
           ))}
-          {/* the board's own partition: it is a free-standing wall, so the
-              board is not floating in mid-air in the middle of the plaza */}
-          <mesh position={[BOARD_X + 0.18, 2.8, BOARD_Z]} castShadow receiveShadow>
-            <boxGeometry args={[0.24, 5.6, BOARD_W + 0.7]} />
-            <meshLambertMaterial color="#e8e2d6" />
+          {/* an easel: the board stands on two legs with a bar between them and
+              a foot behind, out in the plaza, so it reads as an object you walk
+              up to rather than as a wall or a panel hung on one */}
+          {[-1, 1].map((side) => (
+            <mesh
+              key={`leg${side}`}
+              position={[BOARD_X + 0.5, (BOARD_Y + BOARD_H / 2) / 2, BOARD_Z + side * (BOARD_W / 2 - 0.7)]}
+              rotation={[0, 0, -0.14]}
+              castShadow
+            >
+              <boxGeometry args={[0.16, BOARD_Y + BOARD_H / 2, 0.16]} />
+              <meshLambertMaterial color="#8a6a45" />
+            </mesh>
+          ))}
+          {[-1, 1].map((side) => (
+            <mesh
+              key={`back${side}`}
+              position={[BOARD_X + 1.5, 1.0, BOARD_Z + side * (BOARD_W / 2 - 0.7)]}
+              rotation={[0, 0, 0.5]}
+              castShadow
+            >
+              <boxGeometry args={[0.12, 2.2, 0.12]} />
+              <meshLambertMaterial color="#8a6a45" />
+            </mesh>
+          ))}
+          <mesh position={[BOARD_X + 0.5, 0.55, BOARD_Z]} castShadow>
+            <boxGeometry args={[0.12, 0.12, BOARD_W - 1.2]} />
+            <meshLambertMaterial color="#8a6a45" />
           </mesh>
           <Whiteboard
             x={BOARD_X}

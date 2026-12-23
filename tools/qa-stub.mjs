@@ -135,7 +135,28 @@ const server = http.createServer(async (q, r) => {
   }
   if (/\/positions$/.test(p)) return json(r, { positions: [], stale_after_seconds: 3 });
   if (/\/position$/.test(p)) return json(r, { ok: true });
-  if (p === '/api/posts') return json(r, { items: [], total: 0 });
+  if (p === '/api/posts') {
+    // seeded notes in all three colours, so a QA run sees the board the way a
+    // team's board looks: an ordinary note, something worth attention, and one
+    // the leader marked urgent
+    const SEED = [
+      { text: 'Section 3 lab report is due Sunday 23:59', color: 'NORMAL', who: 'Karim' },
+      { text: 'Meeting moved to 7pm tonight', color: 'ATTENTION', who: 'Mohamed hamdi' },
+      { text: 'Server password rotation tomorrow - everyone re-login', color: 'IMPORTANT', who: 'Mohamed hamdi' },
+      { text: 'Anyone free to review my pentest writeup?', color: 'NORMAL', who: 'Nour' },
+      { text: 'Bring your laptops to the Thursday session', color: 'ATTENTION', who: 'Sara' },
+      { text: 'Do not share the deploy link outside the team', color: 'IMPORTANT', who: 'Karim' },
+    ];
+    const items = SEED.map((x, i) => ({
+      id: 'p' + i,
+      text: x.text,
+      color: x.color,
+      author: { id: 'm' + i, display_name: x.who },
+      created_at: new Date(Date.now() - i * 3600e3).toISOString(),
+      reactions: [],
+    }));
+    return json(r, { items, total: items.length });
+  }
   if (p === '/api/board/summary') return json(r, { unseen_posts: 0, total_posts: 0 });
   if (p === '/api/meetings/usage') return json(r, { used: 0, limit: 0 });
   if (p.startsWith('/api/')) return json(r, {});

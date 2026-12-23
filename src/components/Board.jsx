@@ -188,7 +188,9 @@ export default function Board({ store, me, emojis, maxLength = 2000, onClose, on
               maxLength={maxLength}
             />
             <div className="tone-row" role="group" aria-label="What kind of note is this">
-              {TONES.map((k) => (
+              {/* a member writes ordinary notes; yellow and red tell the whole
+                  team that something matters, so only the leader creates them */}
+              {(me && me.is_admin ? TONES : ['green']).map((k) => (
                 <button
                   key={k}
                   type="button"
