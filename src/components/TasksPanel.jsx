@@ -7,6 +7,7 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { listTasks, submitTask, dueState } from '../lib/tasks.js';
+import VoiceNote from './VoiceNote.jsx';
 
 function who(person) {
   return (person && person.display_name) || 'someone';
@@ -120,6 +121,10 @@ export default function TasksPanel({ me, onClose }) {
                   type="file"
                   onChange={(e) => setFile(e.target.files && e.target.files[0] ? e.target.files[0] : null)}
                   aria-label="Attach a file"
+                />
+                <VoiceNote
+                  onRecorded={(blobFile) => setFile(blobFile)}
+                  onCleared={() => setFile(null)}
                 />
                 <button
                   className="primary task-act"

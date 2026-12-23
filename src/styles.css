@@ -1170,6 +1170,10 @@ main { height: 100%; }
 .task-submit-note { width: 100%; background: #0f1a2a; border: 1px solid #24344a; color: #e9eef5; border-radius: 8px; padding: 7px 9px; font: inherit; resize: vertical; }
 .task-submit-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .task-submit-file { color: #9fb3c8; font-size: 12px; }
+.voice-note { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.voice-note-play { height: 30px; max-width: 190px; }
+.voice-note-error { color: #f0c36b; }
+
 .task-row.is-soon { border-left: 3px solid #d9a441; }
 .task-row.is-overdue { border-left: 3px solid #d9534f; }
 .task-flag { font-size: 11px; letter-spacing: 1px; padding: 1px 6px; border-radius: 6px; }
