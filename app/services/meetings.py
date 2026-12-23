@@ -10,11 +10,11 @@ from ..repositories import meetings as meetings_repo
 from ..repositories import members as members_repo
 from ..repositories import tasks as tasks_repo
 from ..schemas import MeetingCreateIn
-from .sweep import sweep_quietly
+from .sweep import sweep_throttled
 
 
 def list_meetings(viewer: Member, limit: int = 200) -> list[Meeting]:
-    sweep_quietly()
+    sweep_throttled()
     with db.session() as cur:
         if viewer.is_admin:
             return meetings_repo.list_meetings(cur, limit=limit)

@@ -103,6 +103,7 @@ class MemberPublicOut(OutModel):
     section: str | None = None
     last_seen_at: dt.datetime | None = None
     is_online: bool = False
+    avatar_config: dict[str, object] | None = None
 
 
 class MemberAdminOut(MemberPublicOut):
@@ -113,6 +114,15 @@ class MemberAdminOut(MemberPublicOut):
     profile_completed: bool | None = None
     student_code: str | None = None
     phone: str | None = None
+
+
+class AvatarConfigOut(OutModel):
+    """The member's stored config (None when they have never saved one) plus the
+    documented default, so an editor can render a starting point without a copy
+    of the contract of its own."""
+
+    config: dict[str, object] | None = None
+    default: dict[str, object]
 
 
 class MeOut(MemberAdminOut):
@@ -470,7 +480,6 @@ class TaskOut(OutModel):
     updated_at: dt.datetime
     submission_count: int
     is_overdue: bool
-    deleted_at: dt.datetime | None = None
 
 
 class TaskListOut(OutModel):

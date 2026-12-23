@@ -9,7 +9,7 @@ from ..models import MemberSummary, Task, TaskStatus
 
 TASK_SELECT = """
 SELECT t.id, t.title, t.description, t.assignee_id, t.created_by, t.due_at, t.status,
-       t.created_at, t.updated_at, t.deleted_at,
+       t.created_at, t.updated_at,
        c.display_name AS creator_display_name,
        c.username AS creator_username,
        c.avatar AS creator_avatar,
@@ -49,7 +49,6 @@ def _to_task(row: dict) -> Task:
         created_at=row["created_at"],
         updated_at=row["updated_at"],
         submission_count=int(row["submission_count"] or 0),
-        deleted_at=row["deleted_at"],
     )
 
 
@@ -59,20 +58,11 @@ def list_tasks(
     assignee_id: uuid.UUID | None = None,
     status: TaskStatus | None = None,
     limit: int = 200,
-    include_deleted: bool = False,
 ) -> list[Task]:
-    # include_deleted only widens which rows are visible. The caller's filters are
-    # always applied: build one WHERE list so the flag can never drop them.
-    clauses = [
-        "(%s::uuid IS NULL OR t.assignee_id = %s::uuid)",
-        "(%s::text IS NULL OR t.status = %s::text)",
-    ]
-    if not include_deleted:
-        clauses.insert(0, "t.deleted_at IS NULL")
     cur.execute(
         TASK_SELECT
-        + " WHERE "
-        + " AND ".join(clauses)
+        + " WHERE (%s::uuid IS NULL OR t.assignee_id = %s::uuid)"
+        + " AND (%s::text IS NULL OR t.status = %s::text)"
         + " ORDER BY t.due_at ASC NULLS LAST, t.created_at DESC LIMIT %s",
         (
             assignee_id,
@@ -85,12 +75,8 @@ def list_tasks(
     return [_to_task(row) for row in cur.fetchall()]
 
 
-def get_task(
-    cur: RealDictCursor, task_id: uuid.UUID, *, include_deleted: bool = False
-) -> Task | None:
-    """One task. A deleted one is invisible unless the caller asks for it."""
-    hidden = "" if include_deleted else " AND t.deleted_at IS NULL"
-    cur.execute(TASK_SELECT + " WHERE t.id = %s" + hidden, (task_id,))
+def get_task(cur: RealDictCursor, task_id: uuid.UUID) -> Task | None:
+    cur.execute(TASK_SELECT + " WHERE t.id = %s", (task_id,))
     row = cur.fetchone()
     return _to_task(row) if row else None
 
@@ -125,28 +111,11 @@ def update(cur: RealDictCursor, task_id: uuid.UUID, fields: dict[str, Any]) -> N
     )
 
 
-def soft_delete(cur: RealDictCursor, task_id: uuid.UUID) -> None:
-    """Mark a task deleted. The row and its submissions stay as they are."""
-    cur.execute(
-        "UPDATE tasks SET deleted_at = now(), updated_at = now() WHERE id = %s",
-        (task_id,),
-    )
-
-
-def restore(cur: RealDictCursor, task_id: uuid.UUID) -> None:
-    """Clear the deleted mark so the task is listed again."""
-    cur.execute(
-        "UPDATE tasks SET deleted_at = NULL, updated_at = now() WHERE id = %s",
-        (task_id,),
-    )
-
-
 def due_for_sweep(cur: RealDictCursor) -> list[dict]:
     cur.execute("""
         SELECT t.id, t.title, t.assignee_id, t.created_by, t.due_at
         FROM tasks t
         WHERE t.status = 'assigned'
-          AND t.deleted_at IS NULL
           AND t.due_at IS NOT NULL
           AND t.due_at < now()
           AND NOT EXISTS (SELECT 1 FROM submissions s WHERE s.task_id = t.id)

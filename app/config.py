@@ -96,6 +96,11 @@ class Settings:
     password_change_failures: int = 5
     ws_handshake_failures: int = 20
     ws_handshake_window_seconds: int = 300
+    # A session with no authenticated request for this long is over: the token
+    # is revoked and the member signs in again. Longer than the client's visible
+    # 10 minutes on purpose, so a slow member is never cut off mid-action; the
+    # client timer is the courtesy, this is the control.
+    session_idle_hard_minutes: int = 15
 
 
 def _default_database_url() -> str:
@@ -185,6 +190,7 @@ def get_settings() -> Settings:
         enable_docs=_bool("ENABLE_DOCS", False),
         unauth_requests_per_minute=_int("UNAUTH_REQUESTS_PER_MINUTE", 120),
         login_max_attempts=_int("LOGIN_MAX_ATTEMPTS", 4),
+        session_idle_hard_minutes=_int("SESSION_IDLE_HARD_MINUTES", 15),
         login_window_seconds=_int("LOGIN_WINDOW_SECONDS", 900),
         login_cooldown_seconds=_int("LOGIN_COOLDOWN_SECONDS", 60),
         login_lockout_attempts=_int("LOGIN_LOCKOUT_ATTEMPTS", 10),

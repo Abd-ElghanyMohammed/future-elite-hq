@@ -6,7 +6,9 @@ import uuid
 from typing import Annotated
 
 import jwt
-from fastapi import Depends
+import datetime as dt
+
+from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from .. import db, security
@@ -20,6 +22,7 @@ from ..errors import (
 from ..models import Member
 from ..repositories import members as members_repo
 from ..services import activity as activity_service
+from ..session import COOKIE_NAME
 
 bearer_scheme = HTTPBearer(auto_error=False, description="Token from POST /api/auth/login")
 
@@ -44,12 +47,39 @@ def member_from_token(token: str) -> Member:
     return member
 
 
+def _enforce_idle(member: Member) -> Member:
+    """End a session that has been idle past the hard limit, and revoke it.
+
+    The client signs itself out after 10 idle minutes as a courtesy; this is the
+    part a stolen token cannot ignore. The member's last activity is the same
+    column presence uses, so there is one truth about when they were last here.
+    Revoking bumps token_version, which kills every token minted before it: an
+    idle session cannot be resumed, not even by the browser that held it.
+    """
+    settings = get_settings()
+    if member.last_seen_at is None:
+        return member
+    idle_seconds = (dt.datetime.now(dt.timezone.utc) - member.last_seen_at).total_seconds()
+    if idle_seconds <= settings.session_idle_hard_minutes * 60:
+        return member
+    with db.session() as cur:
+        members_repo.bump_token_version(cur, member.id)
+    raise AuthError("Session ended after a long idle; sign in again")
+
+
 def get_current_member(
+    request: Request,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
 ) -> Member:
-    if credentials is None or not credentials.credentials:
+    token = ""
+    if credentials is not None and credentials.credentials:
+        token = credentials.credentials
+    else:
+        token = request.cookies.get(COOKIE_NAME, "")
+    if not token:
         raise AuthError("Not authenticated")
-    member = member_from_token(credentials.credentials)
+    member = member_from_token(token)
+    member = _enforce_idle(member)
     activity_service.touch(member)
     return member
 

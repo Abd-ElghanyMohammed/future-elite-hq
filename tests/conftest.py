@@ -112,6 +112,9 @@ def client(database):
         )
 
     app = create_app()
-    with TestClient(app) as test_client:
+    # base_url points at a local host on purpose: the app redirects plain-http
+    # requests aimed at a non-local host to https (app/middleware.py,
+    # HTTPSRedirectMiddleware), and TestClient's default host is "testserver".
+    with TestClient(app, base_url="http://127.0.0.1:8000") as test_client:
         yield test_client
     db.close_pool()

@@ -33,6 +33,7 @@ from .api import (
     rooms,
     standups,
     tasks,
+    tt,
     ws,
 )
 from .config import get_settings
@@ -195,6 +196,7 @@ def create_app() -> FastAPI:
         activity,
         desktop,
         files,
+        tt,
         ws,
     )
     for module in modules:
