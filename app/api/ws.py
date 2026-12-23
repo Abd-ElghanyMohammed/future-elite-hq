@@ -112,15 +112,6 @@ def _mode(payload) -> str:
     return "2v2" if payload.get("mode") == "2v2" else "1v1"
 
 
-def _vec(value) -> list[float] | None:
-    if not isinstance(value, (list, tuple)) or len(value) != 3:
-        return None
-    try:
-        return [float(v) for v in value]
-    except (TypeError, ValueError):
-        return None
-
-
 async def _tt_challenge(room_key: str, member, payload: dict) -> None:
     target = _target_id(payload)
     if target is None or target == member.id:
