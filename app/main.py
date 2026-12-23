@@ -39,6 +39,7 @@ from .api import (
 from .config import get_settings
 from .errors import AppError
 from .middleware import (
+    ForwardedSchemeMiddleware,
     HTTPSRedirectMiddleware,
     NormaliseOriginMiddleware,
     SecurityMiddleware,
@@ -143,6 +144,10 @@ def create_app() -> FastAPI:
     # Outermost of all: a plain-http request is answered with a permanent redirect
     # to https before anything else touches it.
     app.add_middleware(HTTPSRedirectMiddleware)
+
+    # Added after it, so it is even further out: the proxy's X-Forwarded-Proto
+    # becomes the scope scheme before the redirect check or the router see it.
+    app.add_middleware(ForwardedSchemeMiddleware)
 
     @app.exception_handler(AppError)
     async def handle_app_error(request: Request, exc: AppError) -> JSONResponse:

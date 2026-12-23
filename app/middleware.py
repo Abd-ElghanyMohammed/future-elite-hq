@@ -102,6 +102,31 @@ class SecurityMiddleware:
         await self.app(scope, receive, send_with_headers)
 
 
+class ForwardedSchemeMiddleware:
+    """Take the scheme from the proxy's X-Forwarded-Proto.
+
+    Behind the platform proxy the ASGI scope always reports http, because TLS ends
+    at the edge. Anything the framework builds from that scope then comes out as
+    http: Starlette's trailing-slash redirect is the one that bites, because it
+    sends the client to a plain-http URL that this app immediately redirects back
+    to https - two extra hops and one request in the clear.
+
+    A request the proxy reports as https is treated as https here, once, before
+    anything else looks at the scope.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] in ("http", "websocket") and scope.get("scheme") != "https":
+            forwarded = Headers(scope=scope).get("x-forwarded-proto", "")
+            if forwarded.split(",")[0].strip().lower() == "https":
+                scope = dict(scope)
+                scope["scheme"] = "https"
+        await self.app(scope, receive, send)
+
+
 class HTTPSRedirectMiddleware:
     """Permanent redirect from plain http to https.
 
