@@ -1,109 +1,97 @@
 /*
- * layout.js — where every desk goes.
+ * layout.js — who sits where.
  *
- * One desk per member, one character per desk, no overlaps. A single
- * department of more than four people lays out one labelled row per section so
- * the room still reads as a team; small teams get rows of three, which keeps
- * the room full instead of one lonely line of desks.
+ * The roster is ordered by the desk slot the server holds, and the first
+ * sixteen of it fill the four rooms in that order: room A, then B, then C,
+ * then D, four to a room. Nobody is given a chair twice, and a member whose
+ * slot is not a number still gets one of the seats left over rather than
+ * standing in the corridor with no desk.
+ *
+ * Camera framing lives here too, because it is the same arithmetic: project
+ * the corners of what must be in shot onto the screen axes and divide.
  */
+import {
+  BUILDING,
+  CAPACITY,
+  DESK_D,
+  DESK_W,
+  ROOM_D,
+  ROOM_W,
+  ROOMS,
+  SEATS,
+  seatOf,
+} from './plan.js';
 
-export const ROOM_W = 26;
-export const ROOM_D = 20;
-export const DESK_W = 2.6;
-export const DESK_D = 1.5;
-export const DESK_GAP = 1.3;
-export const ROW_GAP = 3.6;
-export const ROW_MAX = 4;
-
-const SECTION_ROW_MAX = 4;
-
-function rowsOf(list, max, offsetRatio) {
-  const rows = [];
-  for (let i = 0; i < list.length; i += max) {
-    rows.push({ members: list.slice(i, i + max), offset: rows.length % 2 === 1 ? offsetRatio : 0 });
-  }
-  return rows;
-}
+export { DESK_D, DESK_W, ROOM_D, ROOM_W, ROOMS, SEATS, BUILDING, CAPACITY } from './plan.js';
 
 /**
  * @param {Array} members
- * @returns {{ rows: Array, seats: Object, bounds: {w:number,d:number} }}
+ * @returns {{ rows: Array, seats: Object, bounds: Object }}
  */
 export function layOut(members, { narrow = false } = {}) {
-  // A phone frame is wide and short: four desks across puts the heads a few
-  // pixels apart. Three across makes the room deeper, so rows separate.
-  // A desk belongs to the member whose own desk field names it. A member with
-  // no desk value is not seated at all rather than being given the next free
-  // chair, and two members claiming one desk do not both get it: that guessing
-  // is what put people in each other's seats.
-  const claimed = new Set();
-  const list = members.filter((m) => {
-    const slot = Number(m.desk_slot);
-    if (!Number.isFinite(slot)) return false;
-    const key = Math.floor(slot);
-    if (claimed.has(key)) return false;
-    claimed.add(key);
-    return true;
-  });
-  // a stable order keeps desks from jumping between renders
+  const list = (members || []).slice();
+  // a stable order: the server's slot first, then the roster's own id, so two
+  // members with the same slot cannot swap chairs between renders
   list.sort((a, b) => {
-    const sa = a.desk_slot ?? 999;
-    const sb = b.desk_slot ?? 999;
+    const sa = Number.isFinite(Number(a.desk_slot)) && a.desk_slot !== null ? Number(a.desk_slot) : 9999;
+    const sb = Number.isFinite(Number(b.desk_slot)) && b.desk_slot !== null ? Number(b.desk_slot) : 9999;
     if (sa !== sb) return sa - sb;
     return String(a.id).localeCompare(String(b.id));
   });
 
-  // sixteen desks go four across with an aisle between every pair of bays;
-  // a bigger roster goes six across instead of squeezing six rows into a
-  // floor that only has room for four
-  const wide = list.length > ROW_MAX * 4;
-  const rowMax = narrow ? 3 : wide ? 6 : ROW_MAX;
-  const sectionRowMax = narrow ? 3 : wide ? 6 : SECTION_ROW_MAX;
-  const departments = new Set(list.map((m) => m.department || 'Team'));
-  const sections = new Set(list.map((m) => (m.section || '').trim()).filter(Boolean));
-  const singleDepartment = departments.size <= 1;
-
-  let rows = [];
-  if (singleDepartment && list.length > 4 && sections.size > 1) {
-    const bySection = new Map();
-    for (const m of list) {
-      const key = (m.section || '').trim() || 'Team';
-      if (!bySection.has(key)) bySection.set(key, []);
-      bySection.get(key).push(m);
-    }
-    for (const [label, group] of bySection) {
-      const parts = rowsOf(group, sectionRowMax, 0.33);
-      parts.forEach((r, i) => rows.push({ label: i === 0 ? label : `${label} (cont.)`, members: r.members, offset: rows.length % 2 === 1 ? 0.33 : 0 }));
-    }
-  } else if (singleDepartment) {
-    const max = list.length <= 6 ? 2 : rowMax;
-    rows = rowsOf(list, max, 0.33).map((r) => ({ ...r, label: '' }));
-  } else {
-    rows = rowsOf(list, rowMax, 0.33).map((r) => ({ ...r, label: '' }));
-  }
-
-  const widest = rows.reduce((n, r) => Math.max(n, r.members.length), 1);
-  const width = widest * (DESK_W + DESK_GAP);
-  // three desks across makes a deep room; squeeze the row gap rather than let
-  // desks march out past the floor
-  const rowGap = Math.min(ROW_GAP, (ROOM_D - 4.5) / Math.max(rows.length, 1));
-  const depth = rows.length * rowGap;
   const seats = {};
-
-  const startZ = -(depth / 2) + rowGap / 2;
-  rows.forEach((row, ri) => {
-    const z = startZ + ri * rowGap;
-    const count = row.members.length;
-    const rowWidth = count * (DESK_W + DESK_GAP) - DESK_GAP;
-    const startX = -(rowWidth / 2) + DESK_W / 2 + (row.offset ? (DESK_W + DESK_GAP) * row.offset : 0);
-    row.members.forEach((m, i) => {
-      const x = startX + i * (DESK_W + DESK_GAP);
-      seats[m.id] = { x, z, row: ri, index: i };
-      row.z = z;
-    });
+  const taken = new Set();
+  const overflow = [];
+  list.forEach((m) => {
+    if (Object.keys(seats).length >= CAPACITY) {
+      overflow.push(m);
+      return;
+    }
+    let index = -1;
+    // the slot the server gave, read as a position in the roster: the slots
+    // the team leader hands out are 1..n, not room numbers
+    const slot = Number(m.desk_slot);
+    if (Number.isFinite(slot) && m.desk_slot !== null) {
+      const want = Math.floor(slot) - 1;
+      if (want >= 0 && want < CAPACITY && !taken.has(want)) index = want;
+    }
+    if (index < 0) {
+      for (let i = 0; i < CAPACITY; i += 1) {
+        if (!taken.has(i)) {
+          index = i;
+          break;
+        }
+      }
+    }
+    if (index < 0) return;
+    taken.add(index);
+    const seat = seatOf(index);
+    if (!seat) return;
+    seats[m.id] = { ...seat, row: Math.floor(index / SEATS), column: index % SEATS };
   });
 
-  return { rows, seats, bounds: { w: Math.max(width, 12), d: Math.max(depth, 6) } };
+  // one row per room, in room order, so a room with nobody in it still exists
+  const rows = ROOMS.map((room) => ({
+    room: room.id,
+    label: room.name,
+    members: [],
+  }));
+  Object.keys(seats).forEach((id) => {
+    const seat = seats[id];
+    const row = rows[seat.room];
+    if (row) row.members.push(list.find((m) => m.id === id));
+  });
+  rows.forEach((r) => {
+    r.members = r.members.filter(Boolean);
+    r.members.sort((a, b) => (seats[a.id].column - seats[b.id].column));
+  });
+
+  // a phone shows one room at a time; a wide frame shows the building
+  const bounds = narrow
+    ? { w: ROOM_W + 2, d: ROOM_D + 2, x0: -ROOM_W / 2, x1: ROOM_W / 2, z0: -ROOM_D / 2, z1: ROOM_D / 2 }
+    : { w: BUILDING.x1 - BUILDING.x0, d: BUILDING.z1 - BUILDING.z0, ...BUILDING };
+
+  return { rows, seats, bounds, overflow };
 }
 
 /**

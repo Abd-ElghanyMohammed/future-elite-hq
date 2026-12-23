@@ -16,7 +16,11 @@ import { lookOf } from '../office/look.js';
 import { postText, postTitle, postAuthorName } from '../lib/posts.js';
 import { toneOf } from '../lib/notes.js';
 import LookPanel from './LookPanel.jsx';
-import { layOut, frameBox, cameraOffset, azimuthFor, ROOM_W, ROOM_D, DESK_W, DESK_D } from '../office/layout.js';
+import { layOut, frameBox, cameraOffset, azimuthFor, DESK_W, DESK_D } from '../office/layout.js';
+import {
+  BUILDING, CORRIDOR, FLOORS, HALF_D, HALF_W, ROOM_D, ROOM_W, ROOMS as PLAN_ROOMS, WALLS, aisleOf,
+} from '../office/plan.js';
+import { blocked, route as planRoute, setSeats as setCollisionSeats, step as collideStep } from '../office/collide.js';
 import World, { WORLD, ZONES, WorldFoliage, WorldLabels } from '../office/World.jsx';
 import { meetingSeats, meetingRoomCentre, ROOMS } from '../lib/meeting.js';
 import { uidForMember } from '../lib/voice.js';
@@ -51,28 +55,28 @@ const RUG = '#eae5da';
 // their desk into open floor, far enough from every other seat that no desk
 // or colleague stands between the camera and the whole figure.
 function stageSpot(seat, seats, meId) {
-  // Find a spot in front of the member where nothing of the office stands
-  // between them and the camera: no desk row, no chair, no monitor. Walk out
-  // from their desk and take the first lane that is clear.
-  const inRoom = (x, z) => Math.abs(x) < ROOM_W / 2 - 1.6 && z < ROOM_D / 2 - 1.2 && z > -ROOM_D / 2 + 1.2;
-  const clearLane = (x, z) => {
+  // The open floor of the member's own room, in front of their desk: far
+  // enough from every other chair that no colleague and no desk stands
+  // between the camera and the whole figure.
+  const room = PLAN_ROOMS[seat && seat.room] || PLAN_ROOMS[0];
+  const aisle = aisleOf(room);
+  const clear = (x, z) => {
     for (const id in seats) {
       const s = seats[id];
-      if (id === meId) continue;
-      const nearX = Math.abs(s.x - x) < 1.9;
-      const ahead = s.z > z - 0.4 && s.z < z + 4.2;
-      if (nearX && ahead) return false;
+      if (id === meId || !s) continue;
+      if (Math.abs(s.x - x) < 1.9 && Math.abs(s.z - z) < 2.7) return false;
     }
-    return true;
+    return !blocked(x, z, 0.8);
   };
-  for (let dz = 2.4; dz <= 7; dz += 0.4) {
-    for (const dx of [0, 1.6, -1.6, 3.2, -3.2]) {
-      const x = seat.x + dx;
-      const z = seat.z + dz;
-      if (inRoom(x, z) && clearLane(x, z)) return { x, z };
-    }
+  const tries = [
+    aisle,
+    { x: room.x, z: room.z },
+    { x: room.x, z: aisle.z + (room.in === 'south' ? -1.4 : 1.4) },
+  ];
+  for (const spot of tries) {
+    if (clear(spot.x, spot.z)) return spot;
   }
-  return { x: seat.x, z: Math.min(seat.z + 2.6, ROOM_D / 2 - 3.4) };
+  return aisle;
 }
 
 
@@ -81,14 +85,6 @@ function stageSpot(seat, seats, meId) {
 // room's front and back walls, DOOR_W wide.
 const ROOM_DOOR = 2.4;
 const MEET_ROOMS = ROOMS.map((r) => ({ x: ZONES.meeting.x + r.x, z: ZONES.meeting.z + r.z, w: r.w, d: r.d }));
-// the table in each meeting room, a little wider than the top so a walk keeps
-// clear of the edge
-const MEET_TABLES = MEET_ROOMS.map((r, i) => ({
-  x0: r.x - ROOMS[i].table[0] / 2 - 0.35,
-  x1: r.x + ROOMS[i].table[0] / 2 + 0.35,
-  z0: r.z - ROOMS[i].table[1] / 2 - 0.35,
-  z1: r.z + ROOMS[i].table[1] / 2 + 0.35,
-}));
 
 function insideRect(x, z, r) {
   return x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1;
@@ -105,59 +101,32 @@ function crosses(a, b, r) {
   return false;
 }
 
-// the corners of a rectangle, as four ways round it
-function ways(r) {
-  return [
-    [{ x: r.x0, z: r.z0 }, { x: r.x1, z: r.z0 }],
-    [{ x: r.x1, z: r.z0 }, { x: r.x1, z: r.z1 }],
-    [{ x: r.x1, z: r.z1 }, { x: r.x0, z: r.z1 }],
-    [{ x: r.x0, z: r.z1 }, { x: r.x0, z: r.z0 }],
-  ];
-}
-
-// a walk that goes round the tables instead of over them
-function routeTo(from, to, obstacles) {
-  const legs = [];
-  let cur = { x: from.x, z: from.z };
-  // a meeting room is entered through its opening, never through the glass
+// A walk across the office goes out of the door, down the corridor and in
+// through the other door; a meeting room is entered through its opening,
+// never through the glass.
+function routeFor(from, to) {
+  const legs = planRoute(from, to);
   for (const r of MEET_ROOMS) {
-    const a = insideRect(cur.x, cur.z, { x0: r.x - r.w / 2, x1: r.x + r.w / 2, z0: r.z - r.d / 2, z1: r.z + r.d / 2 });
-    const b = insideRect(to.x, to.z, { x0: r.x - r.w / 2, x1: r.x + r.w / 2, z0: r.z - r.d / 2, z1: r.z + r.d / 2 });
+    const box = { x0: r.x - r.w / 2, x1: r.x + r.w / 2, z0: r.z - r.d / 2, z1: r.z + r.d / 2 };
+    const a = insideRect(from.x, from.z, box);
+    const b = insideRect(to.x, to.z, box);
     if (a === b) continue;
-    const near = a ? to : cur;
-    // one door, on the office side: in and out through it, never the wall
     const door = { x: r.x, z: r.z - r.d / 2 - 0.35 };
-    legs.push(door);
+    if (b) legs.splice(Math.max(0, legs.length - 1), 0, door);
+    else legs.unshift(door);
   }
-  legs.push({ x: to.x, z: to.z });
-  const out = [];
-  for (const leg of legs) {
-    let best = null;
-    for (const r of obstacles) {
-      if (!crosses(cur, leg, r)) continue;
-      let pick = null;
-      let pickLen = Infinity;
-      for (const [c1, c2] of ways(r)) {
-        if (crosses(cur, c1, r) || crosses(c1, c2, r)) continue;
-        const len = Math.hypot(c1.x - cur.x, c1.z - cur.z) + Math.hypot(c2.x - c1.x, c2.z - c1.z) + Math.hypot(leg.x - c2.x, leg.z - c2.z);
-        if (len < pickLen) { pickLen = len; pick = [c1, c2]; }
-      }
-      if (pick) best = pick;
-    }
-    if (best) out.push(...best);
-    out.push(leg);
-    cur = leg;
-  }
-  return out;
+  return legs;
 }
 
-// The meeting rooms are booked through the meeting flow, so a walk cannot end
-// inside one; the rest of the campus is open floor.
+// Where a member may ask to walk: campus floor outside the building, open
+// floor inside it. Walls, desks and chairs are not a destination, and the
+// meeting rooms are booked through the meeting flow, so a walk cannot end
+// inside one.
 function walkable(x, z) {
   if (x < WORLD.x0 + 1.5 || x > WORLD.x1 - 1.5 || z < WORLD.z0 + 1.5 || z > WORLD.z1 - 1.5) return false;
   const m = ZONES.meeting;
   if (Math.abs(x - m.x) < m.w / 2 + 0.8 && Math.abs(z - m.z) < m.d / 2 + 0.8) return false;
-  return true;
+  return !blocked(x, z);
 }
 
 const SKIN = ['#e8c39e', '#d9a97c', '#b9825a', '#8d5f3f', '#f0d3b6'];
@@ -182,11 +151,22 @@ function Floor() {
   }, []);
   return (
     <group>
-      {planks.map((p, i) => (
-        <mesh key={i} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, p.z]} receiveShadow>
-          <planeGeometry args={[ROOM_W, p.d]} />
-          <meshLambertMaterial color={p.tone} />
-        </mesh>
+      {FLOORS.map((f, fi) => (
+        <group key={`floor${fi}`} position={[f.x, 0, f.z]}>
+          {f.room === null ? (
+            <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+              <planeGeometry args={[f.w, f.d]} />
+              <meshLambertMaterial color={WOOD_B} />
+            </mesh>
+          ) : (
+            planks.map((p, i) => (
+              <mesh key={i} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, p.z]} receiveShadow>
+                <planeGeometry args={[ROOM_W, p.d]} />
+                <meshLambertMaterial color={p.tone} />
+              </mesh>
+            ))
+          )}
+        </group>
       ))}
       {/* No seam strips: two coplanar layers a hair apart z-fight once the
           camera pulls back, and the fight shows up as long thin lines running
@@ -198,44 +178,54 @@ function Floor() {
 function Walls() {
   return (
     <group>
-      {/* back wall */}
-      <mesh position={[0, WALL_H / 2, -ROOM_D / 2]} receiveShadow>
-        <planeGeometry args={[ROOM_W, WALL_H]} />
-        <meshLambertMaterial color={WALL} />
-      </mesh>
-      <mesh position={[0, WALL_H - 0.9, -ROOM_D / 2 + 0.02]}>
-        <planeGeometry args={[ROOM_W, 1.8]} />
-        <meshLambertMaterial color={WALL_BAND} />
-      </mesh>
-      <mesh position={[0, 0.28, -ROOM_D / 2 + 0.03]}>
-        <planeGeometry args={[ROOM_W, 0.56]} />
-        <meshLambertMaterial color={SKIRT} />
-      </mesh>
-      {/* wainscot rail and crown moulding */}
-      <mesh position={[0, 1.35, -ROOM_D / 2 + 0.03]}>
-        <planeGeometry args={[ROOM_W, 0.09]} />
-        <meshLambertMaterial color="#c8c0ae" />
-      </mesh>
-      <mesh position={[0, WALL_H - 0.12, -ROOM_D / 2 + 0.03]}>
-        <planeGeometry args={[ROOM_W, 0.22]} />
-        <meshLambertMaterial color="#cfc7b5" />
-      </mesh>
-      {/* left wall */}
-      <mesh position={[-ROOM_W / 2, WALL_H / 2, 0]} rotation={[0, Math.PI / 2, 0]} receiveShadow>
-        <planeGeometry args={[ROOM_D, WALL_H]} />
-        <meshLambertMaterial color={WALL} />
-      </mesh>
-      <mesh position={[-ROOM_W / 2 + 0.02, WALL_H - 0.9, 0]} rotation={[0, Math.PI / 2, 0]}>
-        <planeGeometry args={[ROOM_D, 1.8]} />
-        <meshLambertMaterial color={WALL_BAND} />
-      </mesh>
-      <mesh position={[-ROOM_W / 2 + 0.03, 0.28, 0]} rotation={[0, Math.PI / 2, 0]}>
-        <planeGeometry args={[ROOM_D, 0.56]} />
-        <meshLambertMaterial color={SKIRT} />
-      </mesh>
-      {/* ceiling band */}
+      {/* Every wall of the building, from the plan: the outer shell, the four
+          walls onto the corridor and the door gaps between them. */}
+      {WALLS.map((w, i) => {
+        // A dollhouse: the walls on the camera's own side are cut down to a
+        // parapet, so the rooms behind them can be seen and walked in. The two
+        // far sides stay full height, which is what keeps it reading as a room.
+        // only the two far outer walls of the building stand full height; every
+        // wall nearer the camera is a parapet, so no room is walled off from
+        // the view
+        const far = w.z1 <= BUILDING.z0 + 0.5 || w.x1 <= BUILDING.x0 + 0.5;
+        const mx = (w.x0 + w.x1) / 2;
+        const mz = (w.z0 + w.z1) / 2;
+        const h = far ? WALL_H : 2.1;
+        const near = !far;
+        return (
+          <mesh key={`w${i}`} position={[mx, h / 2, mz]} castShadow receiveShadow>
+            <boxGeometry args={[w.x1 - w.x0, h, w.z1 - w.z0]} />
+            <meshLambertMaterial color={near ? WALL_BAND : WALL} />
+          </mesh>
+        );
+      })}
+      {/* skirting at the foot of every wall and a crown at the top */}
+      {WALLS.map((w, i) => {
+        const mx = (w.x0 + w.x1) / 2;
+        const mz = (w.z0 + w.z1) / 2;
+        if (!(w.z1 <= BUILDING.z0 + 0.5 || w.x1 <= BUILDING.x0 + 0.5)) return null;
+        return (
+          <mesh key={`s${i}`} position={[mx, 0.28, mz]}>
+            <boxGeometry args={[w.x1 - w.x0 + 0.05, 0.56, w.z1 - w.z0 + 0.05]} />
+            <meshLambertMaterial color={SKIRT} />
+          </mesh>
+        );
+      })}
+      {WALLS.map((w, i) => {
+        const mx = (w.x0 + w.x1) / 2;
+        const mz = (w.z0 + w.z1) / 2;
+        if (!(w.z1 <= BUILDING.z0 + 0.5 || w.x1 <= BUILDING.x0 + 0.5)) return null;
+        return (
+          <mesh key={`c${i}`} position={[mx, WALL_H - 0.12, mz]}>
+            <boxGeometry args={[w.x1 - w.x0 + 0.05, 0.24, w.z1 - w.z0 + 0.05]} />
+            <meshLambertMaterial color="#cfc7b5" />
+          </mesh>
+        );
+      })}
+      {/* the ceiling faces down: out of the way from above, a ceiling from
+          inside the room */}
       <mesh position={[0, WALL_H, 0]} rotation={[Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[ROOM_W, ROOM_D]} />
+        <planeGeometry args={[HALF_W * 2, HALF_D * 2]} />
         <meshLambertMaterial color={CEIL} />
       </mesh>
     </group>
@@ -244,7 +234,7 @@ function Walls() {
 
 function Window({ x }) {
   return (
-    <group position={[x, 5.4, -ROOM_D / 2 + 0.06]}>
+    <group position={[x, 5.4, -HALF_D + 0.14]}>
       <mesh>
         <planeGeometry args={[4.2, 2.6]} />
         <meshLambertMaterial color="#cfe3ea" />
@@ -743,7 +733,7 @@ function Character({
       const key = `${tx}:${tz}`;
       if (st.destKey !== key) {
         st.destKey = key;
-        st.route = routeTo({ x: st.x, z: st.z }, { x: tx, z: tz }, MEET_TABLES);
+        st.route = routeFor({ x: st.x, z: st.z }, { x: tx, z: tz });
         st.leg = 0;
       }
       // pace from the trip length, held for the whole walk so a figure never
@@ -768,18 +758,27 @@ function Character({
         st.watchZ = st.z;
         st.watchAt = performance.now();
       }
-      if (st.moving > 0.05 && st.watchAt && performance.now() - st.watchAt > 900) {
-        st.x = tx;
-        st.z = tz;
+      if (st.moving > 0.05 && st.watchAt && performance.now() - st.watchAt > 1400) {
+        // stuck: drop the route and let it be planned again from where the body
+        // actually is. Only a destination on open floor is snapped to, so a
+        // figure is never put inside a desk or a wall.
         st.route = null;
         st.leg = 0;
+        st.destKey = '';
         st.watchAt = 0;
+        if (!blocked(tx, tz)) {
+          st.x = tx;
+          st.z = tz;
+        }
       }
       // a walking pace rather than a slide: ~3 units a second
       if (dist > 0.05) {
         const stepLen = Math.min(dist, 3.1 * dt);
-        st.x += (dx / dist) * stepLen;
-        st.z += (dz / dist) * stepLen;
+        // a step is tested before it is taken: the body slides along a desk or
+        // a wall instead of walking into it, and never leaves the floor
+        const taken = collideStep(st.x, st.z, st.x + (dx / dist) * stepLen, st.z + (dz / dist) * stepLen);
+        st.x = taken.x;
+        st.z = taken.z;
         st.moving = Math.min(1, st.moving + dt * 6);
         st.cycle += dt * 9.5;
         const side = Math.sin(st.cycle) >= 0 ? 1 : -1;
@@ -998,11 +997,11 @@ function NameTag({ member, scale, lift = 0, short = false, innerRef = null }) {
   );
 }
 
-function Rug({ bounds, department, tagScale }) {
-  const w = Math.min(ROOM_W - 1.5, bounds.w + 5.5);
-  const d = Math.min(ROOM_D - 1.5, bounds.d + 5.0);
+function RoomRug({ room }) {
+  const w = ROOM_W - 2.6;
+  const d = ROOM_D - 2.4;
   return (
-    <group>
+    <group position={[room.x, 0, room.z]}>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, 0]} receiveShadow>
         <planeGeometry args={[w, d]} />
         <meshLambertMaterial color={RUG} />
@@ -1019,31 +1018,29 @@ function Rug({ bounds, department, tagScale }) {
           <meshBasicMaterial color="#c3bcae" />
         </mesh>
       ))}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.016, 0]}>
-        <ringGeometry args={[Math.min(w, d) * 0.42, Math.min(w, d) * 0.43, 4]} />
-        <meshBasicMaterial color="#cfc8ba" />
-      </mesh>
-      <Html
-        position={[0, 0.02, d / 2 - 0.55]}
-        center
-        zIndexRange={[15, 0]}
-        style={{ pointerEvents: 'none' }}
-      >
-        <div
-          style={{
-            transform: `scale(${tagScale}) rotate(-1deg)`,
-            color: '#6f6a5e',
-            fontSize: 12,
-            letterSpacing: 2.4,
-            fontWeight: 700,
-            whiteSpace: 'nowrap',
-            fontFamily: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif',
-          }}
-        >
-          {(department || 'TEAM').toUpperCase()}
-        </div>
-      </Html>
     </group>
+  );
+}
+
+/* The department name on the corridor floor: the one spot every room walks
+ * past, so it belongs to the whole team rather than to one room. */
+function DepartmentLabel({ department, tagScale }) {
+  return (
+    <Html position={[0, 0.02, 1.1]} center zIndexRange={[15, 0]} style={{ pointerEvents: 'none' }}>
+      <div
+        style={{
+          transform: `scale(${tagScale}) rotate(-1deg)`,
+          color: '#6f6a5e',
+          fontSize: 12,
+          letterSpacing: 2.4,
+          fontWeight: 700,
+          whiteSpace: 'nowrap',
+          fontFamily: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif',
+        }}
+      >
+        {(department || 'TEAM').toUpperCase()}
+      </div>
+    </Html>
   );
 }
 
@@ -1148,9 +1145,9 @@ function SideTable({ x, z }) {
 const BOARD_W = 8.6;
 const BOARD_H = 4.4;
 const BOARD_Y = 3.3;
-const BOARD_STAND = { x: 0, z: -ROOM_D / 2 + 5.4 };
-const BOARD_READ_FROM = { x: 0, z: -ROOM_D / 2 + 6.2 };
-const BOARD_LOOK = { x: 0, y: BOARD_Y - 0.1, z: -ROOM_D / 2 + 0.12 };
+const BOARD_STAND = { x: 1.2, z: -7.5 };
+const BOARD_READ_FROM = { x: 1.9, z: -7.5 };
+const BOARD_LOOK = { x: -CORRIDOR / 2 + 0.12, y: BOARD_Y - 0.1, z: -7.5 };
 const BOARD_CW = 1024;
 const BOARD_CH = 524;
 
@@ -1619,7 +1616,7 @@ function BoardNear({ me, seat, posRef, onNear }) {
     // means: in the strip along the back wall, and not sitting at your own desk.
     const home = seat ? { x: seat.x, z: seat.z + 1.15 } : null;
     const atOwnDesk = p && home ? Math.hypot(p.x - home.x, p.z - home.z) < 0.9 : false;
-    const near = !!p && !atOwnDesk && Math.abs(p.x) < 4.2 && p.z < -5.4 && p.z > -ROOM_D / 2;
+    const near = !!p && !atOwnDesk && Math.abs(p.z - BOARD_STAND.z) < 4.6 && p.x > -CORRIDOR / 2 && p.x < 3.6;
     onNear(near);
   });
   return null;
@@ -1761,8 +1758,8 @@ function CameraRig({ view, focus, meet, resetToken, controlsRef, span, crowdedRo
     } else {
       // the office plus its neighbours: enough of the map to show it is a place
       box = crowdedRoom
-        ? { x0: -ROOM_W / 2, x1: ROOM_W / 2, z0: -ROOM_D / 2, z1: ROOM_D / 2 + 1, y0: 0, y1: 3 }
-        : { x0: -24, x1: 34, z0: -12, z1: 22, y0: 0, y1: WALL_H };
+        ? { x0: BUILDING.x0 - 2, x1: BUILDING.x1 + 2, z0: BUILDING.z0 - 2, z1: BUILDING.z1 + 2, y0: 0, y1: 4 }
+        : { x0: BUILDING.x0 - 5, x1: BUILDING.x1 + 5, z0: BUILDING.z0 - 4, z1: BUILDING.z1 + 8, y0: 0, y1: WALL_H };
     }
     if (phone && view !== 'world') {
       // The box is given the depth a phone screen needs to fill its height:
@@ -1975,6 +1972,10 @@ export default function ThreeOffice({
     [narrow],
   );
   const { rows, seats, bounds } = useMemo(() => layOut(members, { narrow }), [members, narrow]);
+  // the walk collides with the desks that exist, not with an empty floor plan
+  useEffect(() => {
+    setCollisionSeats(seats);
+  }, [seats]);
   // One label per name. Two roster entries carrying the same display name used
   // to stack two identical pills on the same spot, which read on screen as a
   // single label with the name printed twice. The first member with a name
@@ -2018,6 +2019,19 @@ export default function ThreeOffice({
   const tagScale = crowded ? (size.w < 520 ? 0.46 : 0.78) : size.w < 520 ? 0.6 : size.w < 900 ? 0.9 : 0.85;
 
   const mySeat = me ? seats[me.id] : null;
+  // a phone frames the member's own room; a wide frame holds the whole building
+  const span = useMemo(() => {
+    if (!narrow || !mySeat) return bounds;
+    const room = PLAN_ROOMS[mySeat.room] || PLAN_ROOMS[0];
+    return {
+      w: ROOM_W + 2.8,
+      d: ROOM_D + 3.2,
+      x0: room.x - ROOM_W / 2 - 1.4,
+      x1: room.x + ROOM_W / 2 + 1.4,
+      z0: room.z - ROOM_D / 2 - 1.6,
+      z1: room.z + ROOM_D / 2 + 1.6,
+    };
+  }, [narrow, mySeat, bounds]);
   // where the member walks to; the look editor takes the spot over when it opens
   const [walkTo, setWalkTo] = useState(null);
   // one line of help on the first look at the floor, then out of the way
@@ -2156,7 +2170,7 @@ export default function ThreeOffice({
           <color attach="background" args={['#0b1020']} />
           <fog attach="fog" args={['#0b1020', 120, 240]} />
           <SceneGuard />
-          <CameraRig view={view} focus={focus} meet={meetShot} resetToken={resetToken} controlsRef={controlsRef} span={bounds} crowdedRoom={crowded} editFocus={stage} posRef={posRef} fitToken={fitToken} />
+          <CameraRig view={view} focus={focus} meet={meetShot} resetToken={resetToken} controlsRef={controlsRef} span={span} crowdedRoom={crowded} editFocus={stage} posRef={posRef} fitToken={fitToken} />
           <OrbitControls
             ref={controlsRef}
             makeDefault
@@ -2200,17 +2214,28 @@ export default function ThreeOffice({
           </WorldFoliage.Provider>
           <Floor />
           <Walls />
-          <Window x={-6.5} />
-          <Window x={6.5} />
-          <Rug bounds={bounds} department={department} tagScale={Math.min(tagScale, 1.5)} />
+          {PLAN_ROOMS.slice(0, 2).map((r) => (
+            <Window key={`win${r.id}`} x={r.x} />
+          ))}
+          {PLAN_ROOMS.map((r) => (
+            <RoomRug key={`rug${r.id}`} room={r} />
+          ))}
+          <DepartmentLabel department={department} tagScale={Math.min(tagScale, 1.5)} />
 
-          {/* furnishing: what makes it read as an office rather than a diagram */}
-          <Bookshelf x={-8.6} z={-ROOM_D / 2 + 0.5} />
-          <Bookshelf x={8.6} z={-ROOM_D / 2 + 0.5} />
+          {/* furnishing: what makes it read as an office rather than a diagram,
+              the same four pieces in every room */}
+          {PLAN_ROOMS.map((r) => (
+            <group key={`fur${r.id}`}>
+              <Bookshelf x={r.x - 4.4} z={r.z - ROOM_D / 2 + 0.5} />
+              <Bookshelf x={r.x + 4.4} z={r.z - ROOM_D / 2 + 0.5} />
+              <FloorLamp x={r.x - ROOM_W / 2 + 1.2} z={r.z - ROOM_D / 2 + 2.2} />
+              <FloorLamp x={r.x + ROOM_W / 2 - 1.2} z={r.z - ROOM_D / 2 + 2.2} />
+            </group>
+          ))}
           <Whiteboard
-            x={0}
-            z={-ROOM_D / 2 + 0.12}
-            rotY={0}
+            x={-CORRIDOR / 2 + 0.12}
+            z={-7.5}
+            rotY={Math.PI / 2}
             unread={boardUnread}
             posts={boardPosts}
             reading={reading}
@@ -2224,10 +2249,6 @@ export default function ThreeOffice({
               if (onBoardRead) onBoardRead();
             }}
           />
-          <FloorLamp x={-ROOM_W / 2 + 1.6} z={-ROOM_D / 2 + 2.2} />
-          <FloorLamp x={ROOM_W / 2 - 1.6} z={-ROOM_D / 2 + 2.2} />
-          <SideTable x={ROOM_W / 2 - 2.4} z={-ROOM_D / 2 + 5.4} />
-          <SideTable x={-ROOM_W / 2 + 2.4} z={-ROOM_D / 2 + 5.4} />
 
           {!(editing && narrow) &&
             rows.map((row) =>
@@ -2312,7 +2333,7 @@ export default function ThreeOffice({
           <WalkSurface enabled={!!me && !editing && !fp} onPick={goTo} />
           {!editing && <WalkMarker target={walkTo} />}
 
-          <ContactShadows position={[0, 0.02, 0]} opacity={0.35} scale={ROOM_W + 6} blur={2.4} far={6} />
+          <ContactShadows position={[0, 0.02, 0]} opacity={0.35} scale={HALF_W * 2 + 10} blur={2.4} far={6} />
         </Canvas>
       )}
       </div>
