@@ -47,7 +47,7 @@ def member_from_token(token: str) -> Member:
     return member
 
 
-def _enforce_idle(member: Member) -> Member:
+def _enforce_idle(member: Member, token: str) -> Member:
     """End a session that has been idle past the hard limit, and revoke it.
 
     The client signs itself out after 10 idle minutes as a courtesy; this is the
@@ -58,6 +58,13 @@ def _enforce_idle(member: Member) -> Member:
     """
     settings = get_settings()
     if member.last_seen_at is None:
+        return member
+    # A token minted after the last recorded activity belongs to a sign-in that
+    # happened since: the session is new, whatever the gap before it. Without
+    # this, a member returning from a long absence would be signed out by the
+    # very first request made with the token they just received.
+    issued_at = security.token_issued_at(token, settings.secret_key)
+    if issued_at is not None and issued_at >= member.last_seen_at:
         return member
     idle_seconds = (dt.datetime.now(dt.timezone.utc) - member.last_seen_at).total_seconds()
     if idle_seconds <= settings.session_idle_hard_minutes * 60:
@@ -79,7 +86,7 @@ def get_current_member(
     if not token:
         raise AuthError("Not authenticated")
     member = member_from_token(token)
-    member = _enforce_idle(member)
+    member = _enforce_idle(member, token)
     activity_service.touch(member)
     return member
 

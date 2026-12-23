@@ -52,6 +52,17 @@ def sweep_missed_tasks() -> int:
     return marked
 
 
+def reset_throttle() -> None:
+    """Let the next read sweep, whatever the throttle last did.
+
+    A task that arrives already past its deadline should be marked missed on the
+    next look at the list, not on whichever read happens to fall outside the
+    throttle window.
+    """
+    global _last_sweep
+    _last_sweep = 0.0
+
+
 def sweep_quietly() -> int:
     """Never let the sweep break a read request."""
     try:

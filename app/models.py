@@ -280,6 +280,7 @@ class Task:
     created_at: dt.datetime
     updated_at: dt.datetime
     submission_count: int = 0
+    deleted_at: dt.datetime | None = None
 
     @property
     def is_overdue(self) -> bool:
