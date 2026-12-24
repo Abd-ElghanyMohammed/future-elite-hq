@@ -23,8 +23,6 @@ const M = {
   note: '#8d9c86',
   noteBand: '#d8d2bc',
   case: '#2c2f33',
-  wood: '#6b5233',
-  woodDark: '#4a3a24',
 };
 
 

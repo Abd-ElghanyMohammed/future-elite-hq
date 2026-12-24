@@ -21,12 +21,12 @@
 export const FELT_SIZE = { w: 2.3, d: 1.05 };
 
 export const FELT_COLOURS = {
-  base: '#414a36',
+  base: '#3a4431',
   light: '#4c563f',
   dark: '#2c3226',
   rust: '#7b4a33',
   pale: '#8d9271',
-  ink: '#ded6bd',
+  ink: '#efe7cf',
 };
 
 /* the edges of the cloth, and the border line inset from them */
@@ -173,7 +173,7 @@ export function drawFelt(size = 2048, seed = 20261224) {
   g.shadowBlur = M(0.004);
   const wobble = () => (rand() - 0.5) * M(0.004);
   for (const line of PAINT) {
-    g.globalAlpha = line.a;
+    g.globalAlpha = Math.min(0.95, line.a * 1.45);
     g.lineWidth = M(line.w || 0.006);
     g.beginPath();
     line.pts.forEach(([x, z], i) => {

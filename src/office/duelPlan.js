@@ -37,8 +37,9 @@ const TABLE_TOP = 0.75;
 export const DUEL_TABLE = { x: DUEL_SPOT.x, z: DUEL_SPOT.z, w: 2.5, d: 1.25, h: TABLE_TOP };
 
 const SEAT_GAP = 1.55;   // from the table's centre to the middle of a chair
-const EYE = 1.24;        // eye height of a seated person, over the chair's back
-const HEAD = 1.15;       // where the other seat's face is, to look at
+const EYE = 1.31;        // eye height of a seated person, over the chair's back
+const HEAD = 0.92;       // the felt in front of the other seat: a seated player looks
+                         // down at the table, and the other face is still in frame above it
 
 export const DUEL_SEATS = [
   {
@@ -48,7 +49,7 @@ export const DUEL_SEATS = [
     /* the figure's rotation.y: it faces the other seat, which is north of it */
     facing: Math.PI,
     camera: { x: DUEL_SPOT.x, y: EYE, z: DUEL_SPOT.z + SEAT_GAP + 0.62 },
-    lookAt: { x: DUEL_SPOT.x, y: HEAD, z: DUEL_SPOT.z - SEAT_GAP },
+    lookAt: { x: DUEL_SPOT.x, y: HEAD, z: DUEL_SPOT.z - 1.2 },
   },
   {
     seat: 1,
@@ -56,7 +57,7 @@ export const DUEL_SEATS = [
     z: DUEL_SPOT.z - SEAT_GAP,
     facing: 0,
     camera: { x: DUEL_SPOT.x, y: EYE, z: DUEL_SPOT.z - SEAT_GAP - 0.62 },
-    lookAt: { x: DUEL_SPOT.x, y: HEAD, z: DUEL_SPOT.z + SEAT_GAP },
+    lookAt: { x: DUEL_SPOT.x, y: HEAD, z: DUEL_SPOT.z + 1.2 },
   },
 ];
 

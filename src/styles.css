@@ -1350,7 +1350,7 @@ main { height: 100%; }
    reads as its frame. Nothing here catches the pointer: the table is the game. */
 .duel-hud { position: absolute; inset: 0; z-index: 23; pointer-events: none; }
 .duel-card {
-  position: absolute; left: 50%; top: 43%; transform: translateX(-50%);
+  position: absolute; left: 50%; top: 36%; transform: translateX(-50%);
   width: min(560px, 84vw); text-align: center;
   font-family: 'Oswald', 'Barlow Condensed', 'Arial Narrow', 'Helvetica Neue', sans-serif;
 }
@@ -1364,8 +1364,8 @@ main { height: 100%; }
   text-shadow: 0 2px 12px rgba(0, 0, 0, .9), 0 1px 2px rgba(0, 0, 0, .9);
 }
 .duel-plate {
-  position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
-  min-width: 116px; padding: 9px 11px; border-radius: 10px;
+  position: absolute; left: 12px; top: 14px;
+  min-width: 112px; padding: 9px 11px; border-radius: 10px;
   background: rgba(10, 13, 18, .6); border: 1px solid rgba(126, 148, 176, .2);
   color: #e9eef6; font-family: 'Oswald', 'Barlow Condensed', 'Arial Narrow', sans-serif;
 }
