@@ -166,10 +166,13 @@ export function DuelRoom({
 export function DuelTable({ x = 0, z = 0 }) {
   const { w, d, h } = DUEL_TABLE;
   const felt = useMemo(() => {
-    const canvas = drawFelt(1024);
+    /* 2048, not 1024: the felt is about 1.7 by 0.9 m and the seated eye is
+     * close enough to see the paint, so the extra resolution is what stops the
+     * markings looking soft where it matters most. */
+    const canvas = drawFelt(2048);
     if (!canvas) return null;
     const tex = new THREE.CanvasTexture(canvas);
-    tex.anisotropy = 4;
+    tex.anisotropy = 8;
     tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
   }, []);
