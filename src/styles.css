@@ -1432,5 +1432,7 @@ main { height: 100%; }
   font-family: 'Segoe UI', 'Noto Naskh Arabic', 'Geeza Pro', Tahoma, sans-serif;
 }
 .greeter-row { display: flex; gap: 8px; margin-top: 12px; }
+/* the fork is a question, not one of his lines: it is the app asking */
+.greeter-ask { color: #f6e3bd; min-height: 0; margin-bottom: 4px; }
 .greeter-row .board-btn { min-width: 84px; }
 .greeter-row .board-btn[disabled] { opacity: .45; }

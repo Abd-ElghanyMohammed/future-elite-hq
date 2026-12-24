@@ -48,7 +48,7 @@ function arabicVoice(synth) {
   return arabic.find((v) => /^ar[-_]EG/i.test(v.lang)) || arabic.find((v) => /^ar[-_]SA/i.test(v.lang)) || arabic[0];
 }
 
-function speakNative(line, gender, onEnd) {
+function speakNative(line, gender, name, onEnd) {
   note('native', line, gender);
   const synth = typeof window !== 'undefined' ? window.speechSynthesis : null;
   if (!synth || typeof window.SpeechSynthesisUtterance === 'undefined') {
@@ -56,7 +56,7 @@ function speakNative(line, gender, onEnd) {
     return;
   }
   const voice = arabicVoice(synth);
-  const u = new window.SpeechSynthesisUtterance(textOf(line, gender));
+  const u = new window.SpeechSynthesisUtterance(textOf(line, gender, name));
   if (voice) u.voice = voice;
   u.lang = voice && voice.lang ? voice.lang : 'ar-EG';
   /* low and slow: the voice is an old man under a hood, not a phone menu */
@@ -99,7 +99,7 @@ export function stopVoice() {
 /* Say one line. Returns nothing: the card watches the sequence, not the sound.
  * A clip that is missing, refused or unplayable falls back to the device's own
  * voice in the same call, so a member never presses next and gets silence. */
-export function speakLine(line, gender = null, { onEnd = null } = {}) {
+export function speakLine(line, gender = null, name = '', { onEnd = null } = {}) {
   stopVoice();
   if (!line || !line.ar) {
     if (onEnd) onEnd();
@@ -107,14 +107,14 @@ export function speakLine(line, gender = null, { onEnd = null } = {}) {
   }
   const url = urlFor(line, gender);
   if (!url || typeof Audio === 'undefined') {
-    speakNative(line, gender, onEnd);
+    speakNative(line, gender, name, onEnd);
     return;
   }
   let el;
   try {
     el = new Audio(url);
   } catch {
-    speakNative(line, gender, onEnd);
+    speakNative(line, gender, name, onEnd);
     return;
   }
   audio = el;
@@ -129,7 +129,7 @@ export function speakLine(line, gender = null, { onEnd = null } = {}) {
   el.onerror = () => {
     if (audio !== el) return;
     audio = null;
-    speakNative(line, gender, onEnd);
+    speakNative(line, gender, name, onEnd);
   };
   try {
     const p = el.play();
@@ -137,11 +137,11 @@ export function speakLine(line, gender = null, { onEnd = null } = {}) {
       p.catch(() => {
         if (audio !== el) return;
         audio = null;
-        speakNative(line, gender, onEnd);
+        speakNative(line, gender, name, onEnd);
       });
     }
   } catch {
     audio = null;
-    speakNative(line, gender, onEnd);
+    speakNative(line, gender, name, onEnd);
   }
 }

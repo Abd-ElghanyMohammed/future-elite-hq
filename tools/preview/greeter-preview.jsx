@@ -20,6 +20,7 @@ import '../../src/styles.css';
 const params = new URLSearchParams(location.search);
 const state = params.get('state') || 'door';
 const gender = params.get('gender') || null;   // ?gender=girl to see her wording
+const who = params.get('name') || 'نور';       // ?name= to see a line with no name
 
 const FX = Math.sin(GREETER.facing);
 const FZ = Math.cos(GREETER.facing);
@@ -59,5 +60,5 @@ function Room({ shot }) {
 const shot = SHOTS[state] || SHOTS.door;
 
 createRoot(document.getElementById('root')).render(
-  state === 'brief' ? <DuelGreeterView onClose={() => {}} gender={gender} /> : <Room shot={shot} />,
+  state === 'brief' ? <DuelGreeterView onClose={() => {}} gender={gender} name={who} /> : <Room shot={shot} />,
 );

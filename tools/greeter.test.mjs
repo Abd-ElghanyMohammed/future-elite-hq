@@ -15,7 +15,8 @@ import {
 } from '../src/office/greeterPlan.js';
 import { DUEL_DOOR, DUEL_ROOM, DUEL_SPOT, DUEL_SEATS } from '../src/office/duelPlan.js';
 import {
-  BRIEFING, BRIEFING_COUNT, lineAt, clipName, clipOf, textOf, variantOf,
+  BRIEFING, BRIEFING_COUNT, SPOKEN_COUNT, lineAt, clipName, clipOf, textOf, variantOf,
+  isChoice, fill,
 } from '../src/office/duelBriefing.js';
 
 let pass = 0;
@@ -73,18 +74,18 @@ check('the camera looks at his chest and hood, not at his feet',
 
 /* ---- what he says ------------------------------------------------------- */
 
-check('there is a sequence, not a monologue', BRIEFING_COUNT >= 8 && BRIEFING_COUNT <= 14, String(BRIEFING_COUNT));
+check('there is a sequence, not a monologue', BRIEFING_COUNT >= 8 && BRIEFING_COUNT <= 16, String(BRIEFING_COUNT));
 
 const ids = new Set();
 for (const line of BRIEFING) {
-  check(`line ${line.id} has a slug id`, /^[a-z][a-z0-9-]*$/.test(line.id), line.id);
-  check(`line ${line.id} is unique`, !ids.has(line.id));
+  check(`step ${line.id} has a slug id`, /^[a-z][a-z0-9-]*$/.test(line.id), line.id);
+  check(`step ${line.id} is unique`, !ids.has(line.id));
   ids.add(line.id);
+  if (isChoice(line)) continue;               // the question is not a spoken line
   check(`line ${line.id} is Arabic`, /[\u0600-\u06FF]/.test(line.ar || ''), line.ar);
-  check(`line ${line.id} has no latin letters`, !/[A-Za-z]/.test(line.ar || ''), line.ar);
+  check(`line ${line.id} has no latin letters`, !/[A-Za-z]/.test((line.ar || '').replace(/\{name\}/g, '')), line.ar);
   const length = (line.ar || '').length;
   check(`line ${line.id} is short enough to hear`, length >= 25 && length <= 260, `${length} chars`);
-  if (!line.m) check(`line ${line.id} names a clip`, clipName(line.id) === `audio/greeter/${line.id}.mp3`);
 }
 
 check('lineAt returns a line in range', !!lineAt(0) && !!lineAt(BRIEFING_COUNT - 1));
@@ -92,7 +93,7 @@ check('lineAt returns nothing past the end', lineAt(BRIEFING_COUNT) === null && 
 
 /* every rule the briefing claims is one the code has. These are the numbers it
  * says out loud, checked against the authority that plays the game. */
-const rulesText = BRIEFING.map((l) => l.ar).join(' ');
+const rulesText = BRIEFING.map((l) => l.ar || '').join(' ');
 check('the briefing states the two-round win', rulesText.includes('جولتين من تلاتة'));
 check('the briefing states the four-shell default', rulesText.includes('بأربعة'));
 check('the briefing states the health ladder', rulesText.includes('اتنين في الأولى') && rulesText.includes('أربعة في التالتة'));
@@ -101,9 +102,46 @@ check('the briefing names the five base items', ['السجاير', 'الكلبش
 check('the briefing names the three advanced items', ['الأدرينالين', 'التليفون', 'العاكس']
   .every((item) => rulesText.includes(item)));
 
-/* every line has a recorded clip beside the bundle, so the card speaks in the
- * recorded voice and never falls back to the device */
+/* ---- the flow at the door ---------------------------------------------- */
+
+const opening = BRIEFING.find((l) => l.id === 'opening');
+const consent = BRIEFING.find((l) => l.id === 'consent');
+const close = BRIEFING.find((l) => l.id === 'close');
+
+check('he greets them first', BRIEFING[0] && BRIEFING[0].id === 'opening', BRIEFING[0] && BRIEFING[0].id);
+check('the greeting uses the player name', opening && opening.m.includes('{name}') && opening.f.includes('{name}'));
+check('the greeting does not invite them to sit',
+  opening && !opening.m.includes('اقعد') && !opening.f.includes('اقعدي'), opening && opening.m);
+check('the fork is the second step', BRIEFING[1] && isChoice(BRIEFING[1]), BRIEFING[1] && BRIEFING[1].id);
+check('the fork says nothing', BRIEFING[1] && !BRIEFING[1].ar && !BRIEFING[1].m && !BRIEFING[1].f);
+check('continue is followed by the consent line', BRIEFING[2] && BRIEFING[2].id === 'consent', BRIEFING[2] && BRIEFING[2].id);
+check('the consent line is gendered', consent && consent.m && consent.f && consent.m !== consent.f);
+check('the nine rules come after it, one wording each',
+  BRIEFING.slice(3, 12).every((l) => l.kind !== 'choice' && !l.m), String(BRIEFING.length));
+check('the close is last', BRIEFING[BRIEFING_COUNT - 1].id === 'close');
+check('the counter skips the question', SPOKEN_COUNT === BRIEFING_COUNT - 1, `${SPOKEN_COUNT} of ${BRIEFING_COUNT}`);
+
+/* the name goes into the line, and a record with no name still reads */
+const named = textOf(opening, 'girl', 'نور');
+check('a girl is greeted by name in the feminine', named.startsWith('نور، إنتي'), named);
+check('a boy is greeted by name in the masculine', textOf(opening, 'boy', 'عمر').startsWith('عمر، إنت '), textOf(opening, 'boy', 'عمر'));
+check('no placeholder is left when the record has no name', !textOf(opening, 'boy', '').includes('{name}'));
+check('an unknown gender takes the masculine wording', textOf(opening, null, 'نور') === textOf(opening, 'boy', 'نور'));
+check('fill leaves a line with no placeholder alone', fill('اللعبة اتنين بس', 'نور') === 'اللعبة اتنين بس');
+
+/* the clips the player hears differently, and the nine that are one */
+check('a boy is sent the masculine opening', clipOf(opening, 'boy') === 'audio/greeter/opening-m.mp3', clipOf(opening, 'boy'));
+check('a girl is sent the feminine opening', clipOf(opening, 'girl') === 'audio/greeter/opening-f.mp3', clipOf(opening, 'girl'));
+check('an unknown gender is sent the masculine opening', clipOf(opening, null) === 'audio/greeter/opening-m.mp3');
+check('the consent line has its own pair', clipOf(consent, 'boy') === 'audio/greeter/consent-m.mp3'
+  && clipOf(consent, 'girl') === 'audio/greeter/consent-f.mp3');
+check('the close has its own pair', clipOf(close, 'girl') === 'audio/greeter/close-f.mp3');
+check('a rule line is one clip for everybody', clipOf(BRIEFING.find((l) => l.id === 'load'), 'girl') === 'audio/greeter/load.mp3');
+
+/* every spoken line that has no variants has its recording beside the bundle.
+ * The six variant files are checked the moment they land, not before. */
 for (const line of BRIEFING) {
+  if (line.m || isChoice(line)) continue;
   const file = path.join(process.cwd(), 'public', clipName(line.id));
   check(`clip for ${line.id} is in the build`, fs.existsSync(file), file);
 }

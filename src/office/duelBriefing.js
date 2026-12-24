@@ -16,13 +16,25 @@
  * what has to change with it.
  */
 export const BRIEFING = [
-  /* the two lines that speak TO the player carry two wordings, because he
-   * addresses a boy and a girl differently; the rules in between do not */
+  /* He greets the player by name and talks down to them: a rich kid who has no
+   * business here. This is the one step with two wordings, because it speaks
+   * about the person in front of him. */
   {
-    id: 'intro',
-    ar: 'أنا بوّاب الأوضة دي. اقعد على الترابيزة… بس الأول اسمع الكلام.',
-    m: 'اسمع يا معلم… أنا بوّاب الأوضة دي. اقعد على الترابيزة، بس الأول اسمع الكلام.',
-    f: 'اسمعي يا بنتي… أنا بوّاب الأوضة دي. اقعدي على الترابيزة، بس الأول اسمعي الكلام.',
+    id: 'opening',
+    kind: 'say',
+    ar: '{name}، إنت جاي تلعب هنا؟ بجد؟ ناس بتدفع دمها على الترابيزة دي، وإنت لسه بتتعلم تمشي. ارجع من حيث جيت، أحسنلك.',
+    m: '{name}، إنت جاي تلعب هنا؟ بجد؟ ناس بتدفع دمها على الترابيزة دي، وإنت لسه بتتعلم تمشي. ارجع من حيث جيت، أحسنلك.',
+    f: '{name}، إنتي جاية تلعبي هنا؟ بجد؟ ناس بتدفع دمها على الترابيزة دي، وإنتي لسه بتتعلمي تمشي. ارجعي من حيث جيتي، أحسنلك.',
+  },
+  /* the fork: nothing is said here, the card asks */
+  { id: 'choice', kind: 'choice' },
+  /* they said continue, so it is on them now */
+  {
+    id: 'consent',
+    kind: 'say',
+    ar: 'خلاص، إنت اللي اخترت. اللي جاي عليك، متلومش حد غير نفسك.',
+    m: 'خلاص، إنت اللي اخترت. اللي جاي عليك، متلومش حد غير نفسك.',
+    f: 'خلاص، إنتي اللي اخترتي. اللي جاي عليكي، متلومي حد غير نفسك.',
   },
   {
     id: 'match',
@@ -70,6 +82,15 @@ export const BRIEFING = [
 
 export const BRIEFING_COUNT = BRIEFING.length;
 
+/* The steps that are spoken. The fork is not one of them: it is a question on
+ * the card, and counting it would make the counter say a line that is never
+ * said. */
+export const SPOKEN_COUNT = BRIEFING.filter((line) => line.kind !== 'choice').length;
+
+export function isChoice(line) {
+  return !!line && line.kind === 'choice';
+}
+
 /* The line at a step, or null past either end: the card asks for a line and
  * never has to know how many there are. */
 export function lineAt(index) {
@@ -90,9 +111,16 @@ export function variantOf(line, gender) {
 
 /* The words for this player: the variant when the line has one, the plain line
  * when it does not. */
-export function textOf(line, gender) {
+export function textOf(line, gender, name = '') {
   const variant = variantOf(line, gender);
-  return (variant && line[variant]) || line.ar;
+  return fill((variant && line[variant]) || line.ar, name);
+}
+
+/* The player's name, dropped into a line that greets them. With no name on the
+ * record the address is simply left out, so the line still reads. */
+export function fill(text, name = '') {
+  const who = typeof name === 'string' ? name.trim() : '';
+  return String(text).replace(/\{name\}\s*[،,]?\s*/g, who ? `${who}، ` : '');
 }
 
 /* Where this line's recorded voice lives: beside the bundle, the way the room's

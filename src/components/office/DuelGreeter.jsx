@@ -6,17 +6,20 @@
  * framed by its own camera. This one stands in front of him at a standing eye
  * height, close enough that the hood and the lantern fill the frame.
  *
- * The card under it is the same list the voice speaks, one line at a time, so a
- * member can read along or read instead. It is a sequence he steps through -
- * next, stop, replay - because eleven rules in one breath is a monologue, and a
- * monologue is not a briefing.
+ * The card is a flow, not a monologue. He greets the player by name and warns
+ * them off; the card then asks whether they want the rest, and only if they say
+ * yes does he take them through the rules. Every line is spoken as it appears
+ * and printed beside him, and the two that speak to the player take the wording
+ * their record asks for.
  */
 import { useEffect, useState } from 'react';
 import { Canvas, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import DuelRoom from './DuelRoom.jsx';
 import { GREETER } from '../../office/greeterPlan.js';
-import { BRIEFING_COUNT, lineAt, textOf } from '../../office/duelBriefing.js';
+import {
+  BRIEFING, BRIEFING_COUNT, SPOKEN_COUNT, isChoice, lineAt, textOf,
+} from '../../office/duelBriefing.js';
 import { speakLine, stopVoice } from '../../lib/greeterVoice.js';
 
 /* Point the canvas's own camera at his hood. */
@@ -30,25 +33,30 @@ function GreeterAim() {
   return null;
 }
 
-export function DuelGreeterView({ onClose = null, gender = null }) {
+export function DuelGreeterView({ onClose = null, gender = null, name = '' }) {
   const [index, setIndex] = useState(0);
   const [stopped, setStopped] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const line = lineAt(index);
+  const fork = isChoice(line);
+  /* where this step sits among the spoken ones, so the counter never counts the
+   * question as a line he said */
+  const step = BRIEFING.slice(0, index + 1).filter((l) => l.kind !== 'choice').length;
 
-  /* one line, one voice: the clip if there is one, the device if there is not */
+  /* one line, one voice: the clip for this player's wording if there is one,
+   * the device reading the same words if there is not */
   useEffect(() => {
-    if (stopped || !line) {
+    if (fork || stopped || !line) {
       setSpeaking(false);
       return undefined;
     }
     setSpeaking(true);
-    speakLine(line, gender, { onEnd: () => setSpeaking(false) });
+    speakLine(line, gender, name, { onEnd: () => setSpeaking(false) });
     return () => {
       stopVoice();
       setSpeaking(false);
     };
-  }, [index, stopped, line, gender]);
+  }, [index, stopped, line, gender, name, fork]);
 
   useEffect(() => () => stopVoice(), []);
 
@@ -69,6 +77,16 @@ export function DuelGreeterView({ onClose = null, gender = null }) {
     stopVoice();
     setStopped(false);
     setIndex(0);
+  };
+  /* the fork: continue takes them into the rules, leaving closes the briefing
+   * and puts them back where they were standing */
+  const carryOn = () => {
+    setStopped(false);
+    setIndex(Math.min(index + 1, BRIEFING_COUNT - 1));
+  };
+  const leave = () => {
+    stopVoice();
+    if (onClose) onClose();
   };
 
   return (
@@ -91,7 +109,7 @@ export function DuelGreeterView({ onClose = null, gender = null }) {
       <div className="greeter-card" dir="rtl" lang="ar">
         <div className="greeter-card-head">
           <span className="greeter-count">
-            البوّاب · <span dir="ltr">{index + 1} / {BRIEFING_COUNT}</span>
+            البوّاب · <span dir="ltr">{step} / {SPOKEN_COUNT}</span>
           </span>
           <span className={`greeter-voice${speaking ? ' on' : ''}`} aria-hidden="true">
             <i />
@@ -104,18 +122,35 @@ export function DuelGreeterView({ onClose = null, gender = null }) {
             </button>
           )}
         </div>
-        <p className="greeter-line">{line ? textOf(line, gender) : ''}</p>
-        <div className="greeter-row">
-          <button type="button" className="board-btn" onClick={next}>
-            {index >= BRIEFING_COUNT - 1 ? 'خلصنا' : 'التالي'}
-          </button>
-          <button type="button" className="board-btn ghost" onClick={stop} disabled={stopped}>
-            قف
-          </button>
-          <button type="button" className="board-btn ghost" onClick={replay}>
-            من الأول
-          </button>
-        </div>
+
+        {fork ? (
+          <>
+            <p className="greeter-line greeter-ask">هتكمل ولا تمشي؟</p>
+            <div className="greeter-row">
+              <button type="button" className="board-btn" onClick={carryOn}>
+                كمّل
+              </button>
+              <button type="button" className="board-btn ghost" onClick={leave}>
+                امشي
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="greeter-line">{line ? textOf(line, gender, name) : ''}</p>
+            <div className="greeter-row">
+              <button type="button" className="board-btn" onClick={next}>
+                {index >= BRIEFING_COUNT - 1 ? 'خلصنا' : 'التالي'}
+              </button>
+              <button type="button" className="board-btn ghost" onClick={stop} disabled={stopped}>
+                قف
+              </button>
+              <button type="button" className="board-btn ghost" onClick={replay}>
+                من الأول
+              </button>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

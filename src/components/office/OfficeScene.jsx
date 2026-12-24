@@ -407,6 +407,9 @@ export default function OfficeScene({
           /* the member's own gender, off their record: he addresses a boy and a
              girl differently, and an unknown gender takes the masculine words */
           gender={me && me.avatar && typeof me.avatar === 'object' ? me.avatar.gender : null}
+          /* the name he greets them by, off the same record the office draws
+             name tags from */
+          name={(me && (me.display_name || me.username)) || ''}
         />
       )}
       {!film && duelNear && duelSeat === null && !duelInside && (
