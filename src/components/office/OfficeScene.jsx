@@ -37,6 +37,7 @@ import {
 } from '../../office/plan.js';
 import { blocked, route as planRoute, setSeats as setCollisionSeats, step as collideStep } from '../../office/collide.js';
 import World, { WORLD, ZONES, WorldFoliage, WorldLabels } from '../../office/World.jsx';
+import { DuelFilmRig, filmMode } from './DuelFilm.jsx';
 import { meetingSeats, meetingRoomCentre, ROOMS } from '../../lib/meeting.js';
 import { uidForMember } from '../../lib/voice.js';
 
@@ -164,6 +165,10 @@ export default function OfficeScene({
                   over the board, so they step out while the member reads */}
               <WorldLabels.Provider value={!reading && !(size.w < 520 && view !== 'world')}>
                 <World meetOpen={!!meeting} />
+                {/* the film rig, only when the page was opened to film: it takes
+                    the camera for the clip and puts it back. Never on in a
+                    normal session - see DuelFilm.filmMode. */}
+                {filmMode() && <DuelFilmRig />}
               </WorldLabels.Provider>
             </WorldFoliage.Provider>
             <Floor />

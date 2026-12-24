@@ -351,7 +351,9 @@ warm lamp. `PROP_SPOTS` puts each one on the table so the match layer never has
 to decide where the gun goes.
 
 **Filming it.** `src/components/office/DuelFilm.jsx` is a presentation rig, not
-the game camera: `<DuelFilmRig />` inside the office canvas takes the camera for
+the game camera. It is mounted in `OfficeScene.jsx` beside `<World />` and it
+only runs when the page was opened with `?duel=film`, so a member in a normal
+session can never lose the camera to it. With that flag it takes the camera for
 twenty seconds and walks it in through the door, over the lamp, down over the
 props on the table, and into the near seat looking across at the empty chair. It
 puts the camera back where it found it, and `DUEL_FILM.shots` is the shot list in

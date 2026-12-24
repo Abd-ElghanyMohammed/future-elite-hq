@@ -18,6 +18,20 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { DUEL_SEATS, DUEL_SPOT } from '../../office/duelPlan.js';
 
+/* The flag. The rig may only take the camera when the page was opened to film,
+ * so a member who walks into the room during a match can never lose their view
+ * to it: `?duel=film` in the URL, and nothing else, turns it on. */
+export const DUEL_FILM_PARAM = 'duel';
+export const DUEL_FILM_VALUE = 'film';
+
+export function filmMode(search = typeof location !== 'undefined' ? location.search : '') {
+  try {
+    return new URLSearchParams(search).get(DUEL_FILM_PARAM) === DUEL_FILM_VALUE;
+  } catch {
+    return false;
+  }
+}
+
 const SOUTH = DUEL_SPOT.z + 4.3;   // the wall the door is in
 const TABLE = DUEL_TABLE_TOP();
 
