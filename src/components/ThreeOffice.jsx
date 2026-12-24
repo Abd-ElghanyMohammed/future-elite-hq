@@ -22,6 +22,7 @@ import { CameraRig, FirstPerson } from './office/Camera.jsx';
 import { TRACE } from '../office/trace.js';
 import { shortArc, insideRect, crosses, routeFor, walkable, TAG_EDGE, MEET_ROOMS } from '../office/walk.js';
 import { WOOD_A, WOOD_B, WALL, WALL_BAND, SKIRT, CEIL, SCALE_MAX, SCALE_MIN, POS_Y_MAX } from '../office/palette.js';
+import { boardNoteLayout } from '../office/notes.js';
 import { Character, spreadTags, NameTag, MicBadge } from './office/Character.jsx';
 import { Bookshelf, SideTable, FloorLamp, RoomRug, DepartmentLabel } from './office/Furniture.jsx';
 import { WALL_H } from '../office/plan.js';
@@ -443,29 +444,6 @@ const BOARD_CH = 524;
    apart. A phone shows the two newest and says how many more there are; a
    wide frame shows six. */
 const NOTE_PAPER = ['#fffdf4', '#f6fbf4', '#fff7ec', '#f7f9ff', '#fdf6f9', '#f5fbfb'];
-function boardNoteLayout(count, w, h, small) {
-  const max = small ? 1 : 6;
-  const n = Math.max(0, Math.min(count, max));
-  if (!n) return [];
-  const cols = small ? 1 : 3;
-  const rows = Math.max(1, Math.ceil(n / cols));
-  const pad = small ? 34 : 40;
-  const top = small ? 120 : 112;
-  // notes overlap: a board of pinned paper, not a table of rows
-  const gapX = small ? 0 : -16;
-  const gapY = small ? 0 : -14;
-  const cw = (w - pad * 2 - gapX * (cols - 1)) / cols;
-  const ch = (h - top - pad - gapY * (rows - 1)) / rows;
-  const TILT = [-0.045, 0.035, -0.028, 0.05, -0.038, 0.022];
-  const out = [];
-  for (let i = 0; i < n; i += 1) {
-    const c = i % cols;
-    const r = Math.floor(i / cols);
-    out.push({ i, x: pad + c * (cw + gapX), y: top + r * (ch + gapY), w: cw, h: ch, rot: TILT[i % TILT.length] });
-  }
-  return out;
-}
-
 function drawBoard(ctx, w, h, { unread, posts, reading, index, wide, small }) {
   ctx.clearRect(0, 0, w, h);
   // frame, then paper
