@@ -21,6 +21,7 @@
  */
 import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
+import DuelTableProps from './DuelProps.jsx';
 import {
   DUEL_ROOM,
   DUEL_SEATS,
@@ -47,7 +48,7 @@ function Slab({ p, s, c }) {
 /* The room itself: floor, four walls with one doorway, a lamp, the table and
  * the two chairs. The dark comes from the floor and wall colours and from the
  * fact that the only light in here hangs over the table. */
-export function DuelRoom({ children = null }) {
+export function DuelRoom({ children = null, items = ['beer', 'cigarettes', 'glass', 'saw'] }) {
   const t = DUEL_ROOM.wall;
   const h = DUEL_ROOM.h;
   return (
@@ -135,6 +136,10 @@ export function DuelRoom({ children = null }) {
       </mesh>
 
       <DuelTable />
+      {/* the tools laid out on the felt: the gun, the coin and the items. The
+          room without these is an empty table in a dark room, which is what the
+          first clip showed. */}
+      <DuelTableProps items={items} top={DUEL_TABLE.h} />
       {DUEL_SEATS.map((s) => (
         <DuelChair key={s.seat} x={s.x - DUEL_SPOT.x} z={s.z - DUEL_SPOT.z} facing={s.facing} />
       ))}

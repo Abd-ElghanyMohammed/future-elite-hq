@@ -52,7 +52,7 @@ export const DUEL_FILM = {
     /* inside, the lamp and the table in one frame */
     { at: 0.38, from: [DUEL_SPOT.x, 1.5, DUEL_SPOT.z + 3.1], look: [0, DUEL_TABLE_TOP() + 0.2, DUEL_SPOT.z] },
     /* low over the table: the props, the coin, the grain of the wood */
-    { at: 0.56, from: [DUEL_SPOT.x + 0.15, 1.22, DUEL_SPOT.z + 1.75], look: [0, DUEL_TABLE_TOP() + 0.04, DUEL_SPOT.z - 0.1] },
+    { at: 0.56, from: [DUEL_SPOT.x + 0.15, 1.34, DUEL_SPOT.z + 1.85], look: [0, DUEL_TABLE_TOP() + 0.06, DUEL_SPOT.z - 0.1] },
     /* into the near seat, and across at the chair opposite */
     { at: 0.78, from: DUEL_SEATS[0].camera, look: DUEL_SEATS[0].lookAt },
     /* hold: the other chair, the lamp above it, the dark around both */
@@ -159,6 +159,9 @@ export function DuelFilmRig({ active = true, onDone = null, loop = false } = {})
       }
     }
     const { from, look } = sample(fraction);
+    /* never let the eye go below the table top: under it the frame is a flat
+     * black however the room is lit */
+    from[1] = Math.max(1.05, from[1]);
     const cam = shot.current;
     cam.aspect = size.width / Math.max(1, size.height);
     cam.position.set(from[0], from[1], from[2]);

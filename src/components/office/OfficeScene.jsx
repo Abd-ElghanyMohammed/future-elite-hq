@@ -126,7 +126,7 @@ export default function OfficeScene({
             <color attach="background" args={['#0b1020']} />
             <fog attach="fog" args={['#0b1020', 120, 240]} />
             <SceneGuard />
-            <CameraRig view={view} focus={focus} meet={meetShot} resetToken={resetToken} controlsRef={controlsRef} span={span} crowdedRoom={crowded} editFocus={stage} posRef={posRef} fitToken={fitToken} />
+            {!film && <CameraRig view={view} focus={focus} meet={meetShot} resetToken={resetToken} controlsRef={controlsRef} span={span} crowdedRoom={crowded} editFocus={stage} posRef={posRef} fitToken={fitToken} />}
             <OrbitControls
               ref={controlsRef}
               makeDefault
