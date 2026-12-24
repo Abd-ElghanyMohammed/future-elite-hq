@@ -9,7 +9,7 @@ import math
 import uuid
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -40,6 +40,7 @@ from .api import (
 from .config import get_settings
 from .errors import AppError
 from .middleware import (
+    CachePolicyMiddleware,
     ForwardedSchemeMiddleware,
     HTTPSRedirectMiddleware,
     NormaliseOriginMiddleware,
@@ -52,6 +53,32 @@ log = logging.getLogger(__name__)
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 FRONTEND_DIR = STATIC_DIR / "frontend"
+
+# No build of this app registers a service worker, but /app/sw.js used to fall
+# through to the app shell like any unknown path. A browser that kept a worker
+# from an earlier build would go on answering navigations from that build's
+# cached shell, and no response header can reach inside it. This is the file such
+# a worker updates itself with: it drops every cache the origin has, unregisters
+# and reloads the tabs it controls, so the next load comes from the network.
+RETIRE_WORKER = """\
+self.addEventListener('install', () => self.skipWaiting());
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.map((key) => caches.delete(key)));
+    await self.registration.unregister();
+    const windows = await self.clients.matchAll({ type: 'window' });
+    for (const client of windows) {
+      try {
+        client.navigate(client.url);
+      } catch (error) {
+        // the tab went away first
+      }
+    }
+  })());
+});
+"""
 
 
 def _json_float(value: float) -> float | str:
@@ -125,6 +152,10 @@ def create_app() -> FastAPI:
         redoc_url="/redoc" if settings.enable_docs else None,
         openapi_url="/openapi.json" if settings.enable_docs else None,
     )
+
+    # The app the API serves at /app/ has to be revalidated, not reused from a
+    # browser cache: see CachePolicyMiddleware.
+    app.add_middleware(CachePolicyMiddleware)
 
     # Added before CORS so CORS wraps it: a 429 raised here still carries the
     # headers a browser on an allowed origin needs in order to read it.
@@ -216,6 +247,11 @@ def create_app() -> FastAPI:
     # A built single-page front end dropped at app/static/frontend/ takes over /app/
     # and serves its index.html for unknown paths so client-side routes work.
     # Until that folder exists, the scaffold in app/static/ is served unchanged.
+    # Defined before the mount so /app/sw.js is this script and not the shell.
+    @app.get("/app/sw.js", include_in_schema=False)
+    def retire_service_worker() -> Response:
+        return Response(RETIRE_WORKER, media_type="application/javascript")
+
     if (FRONTEND_DIR / "index.html").is_file():
         app.mount("/app", SPAStaticFiles(directory=FRONTEND_DIR, html=True), name="ui")
     else:
