@@ -47,6 +47,17 @@ export { DUEL_ROOM, DUEL_SEATS, DUEL_SPOT, DUEL_TABLE, DUEL_WALLS, seatAnchor };
 const HALF_W = DUEL_ROOM.w / 2;
 const HALF_D = DUEL_ROOM.d / 2;
 
+/* What one table is doing: open, or held by whoever is sitting there. */
+function tableState(index, slots) {
+  const found = (slots || []).find((s) => s.table === index);
+  return found || { table: index, open: true, holder: '', playing: false };
+}
+
+function plateFor(state) {
+  if (!state.open) return state.holder ? `${state.holder}` : 'TAKEN';
+  return state.holder ? `OPEN \u00b7 ${state.holder}` : 'OPEN';
+}
+
 function Slab({ p, s, c }) {
   return (
     <mesh position={p} receiveShadow>
@@ -62,6 +73,7 @@ function Slab({ p, s, c }) {
 export function DuelRoom({
   children = null,
   over = false,
+  slots = [],
   items = ['beer', 'cigarettes', 'glass', 'saw', 'pills', 'adrenaline'],
 }) {
   /* The props are files now. They are fetched a moment after the office has
@@ -117,32 +129,61 @@ export function DuelRoom({
         <meshLambertMaterial color="#e3e6ea" />
       </mesh>
 
-      {/* the lamp over the table: the only light in the room */}
-      <mesh position={[0, h - 0.5, 0]}>
-        <cylinderGeometry args={[0.06, 0.06, 0.5, 8]} />
-        <meshLambertMaterial color="#2b2d33" />
-      </mesh>
-      <mesh position={[0, h - 0.78, 0]}>
-        <coneGeometry args={[0.42, 0.34, 12, 1, true]} />
-        <meshLambertMaterial color="#3b3f47" side={2} />
-      </mesh>
-      <mesh position={[0, h - 0.86, 0]}>
-        <sphereGeometry args={[0.1, 10, 8]} />
-        <meshBasicMaterial color="#ffe4b0" />
-      </mesh>
+      {/* a lamp over every table, the same lamp: three tables under one light
+          read as a room with one table and two dark ones */}
+      {DUEL_TABLES.map((table) => (
+        <group key={`lamp${table.index}`} position={[table.x - DUEL_SPOT.x, 0, table.z - DUEL_SPOT.z]}>
+          <mesh position={[0, h - 0.5, 0]}>
+            <cylinderGeometry args={[0.06, 0.06, 0.5, 8]} />
+            <meshLambertMaterial color="#2b2d33" />
+          </mesh>
+          <mesh position={[0, h - 0.78, 0]}>
+            <coneGeometry args={[0.42, 0.34, 12, 1, true]} />
+            <meshLambertMaterial color="#3b3f47" side={2} />
+          </mesh>
+          <mesh position={[0, h - 0.86, 0]}>
+            <sphereGeometry args={[0.1, 10, 8]} />
+            <meshBasicMaterial color="#ffe4b0" />
+          </mesh>
+          <spotLight
+            position={[0, h - 0.9, 0]}
+            angle={0.7}
+            penumbra={0.5}
+            intensity={22}
+            distance={8}
+            decay={2}
+            color="#ffd9a8"
+            target-position={[0, 0, 0]}
+          />
+          <pointLight position={[0, h - 0.9, 0]} intensity={2.2} distance={7} decay={2} color="#ffcf94" />
+          <pointLight
+            position={[0, DUEL_TABLE.h + 0.5, 0]}
+            intensity={3.2}
+            distance={2.4}
+            decay={2}
+            color="#ffe6c2"
+          />
+          {/* the plate: open, or taken and by whom */}
+          <Html position={[0, 1.62, 0]} center zIndexRange={[12, 0]} style={{ pointerEvents: 'none' }}>
+            <div
+              style={{
+                color: tableState(table.index, slots).open ? '#cfe6c6' : '#f3d9a6',
+                fontSize: 11,
+                letterSpacing: 2.4,
+                fontWeight: 700,
+                whiteSpace: 'nowrap',
+                fontFamily: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif',
+                textShadow: '0 1px 6px rgba(0,0,0,0.9)',
+              }}
+            >
+              {plateFor(tableState(table.index, slots))}
+            </div>
+          </Html>
+        </group>
+      ))}
       {/* the pool of light the room is built around: a narrow spot on the
           table, so the walls fall away and the props are the only lit thing */}
-      <spotLight
-        position={[0, h - 0.9, 0]}
-        angle={0.7}
-        penumbra={0.5}
-        intensity={22}
-        distance={8}
-        decay={2}
-        color="#ffd9a8"
-        target-position={[0, 0, 0]}
-      />
-      <pointLight position={[0, h - 0.9, 0]} intensity={2.2} distance={7} decay={2} color="#ffcf94" />
+
       {/* a close fill over the table: the props are small and dark, and the
           lamp alone leaves them as shapes. This is what makes the gun, the
           coin and the items read at the distance the clip is shot from. */}

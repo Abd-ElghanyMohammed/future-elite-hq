@@ -36,6 +36,7 @@ function SeatAim({ anchor }) {
 export function DuelSeatView({
   seat = 0,
   table = 0,
+  slots = [],
   over = false,
   onStand = null,
   panel = null,
@@ -55,7 +56,7 @@ export function DuelSeatView({
         <SeatAim anchor={anchor} />
         <color attach="background" args={['#0b0d10']} />
         <ambientLight intensity={0.32} />
-        <DuelRoom items={items} over={over} />
+        <DuelRoom items={items} over={over} slots={slots} />
       </Canvas>
       {panel}
       {onStand && (

@@ -73,7 +73,7 @@ function TopView() {
         <Aim from={from} at={at} />
         <color attach="background" args={['#0b0d10']} />
         <ambientLight intensity={0.32} />
-        <DuelRoom />
+        <DuelRoom slots={[{ table: 0, open: true, holder: '' }, { table: 1, open: false, holder: 'A & B', playing: true }, { table: 2, open: true, holder: '' }]} />
       </Canvas>
     </div>
   );

@@ -119,6 +119,8 @@ export default function OfficeScene({
   /* the match as the panel last saw it: the room draws its end-of-match prop
      from this, and the panel is the only thing holding a socket */
   const [duelMatch, setDuelMatch] = useState(null);
+  /* every table in the room and who is at it: open, or taken and by whom */
+  const [duelSlots, setDuelSlots] = useState([]);
   /* near is "the seat is offered", inside is "you are in the room": the room
    * cannot be seen from the office camera, so being inside it opens its own
    * view rather than leaving the member looking at a wall. */
@@ -403,12 +405,14 @@ export default function OfficeScene({
         <DuelSeatView
           seat={duelSeat}
           table={duelMatch && duelMatch.table !== undefined && duelMatch.table !== null ? duelMatch.table : 0}
+          slots={duelSlots}
           over={!!duelMatch && duelMatch.phase === 'over'}
           panel={
             <DuelPanel
               active
               me={me}
               onMatch={setDuelMatch}
+              onTables={setDuelSlots}
               onExit={() => {
                 setDuelSeat(null);
                 goTo({ x: DUEL_DOOR.mark.x, z: DUEL_DOOR.mark.z + 1.4 });

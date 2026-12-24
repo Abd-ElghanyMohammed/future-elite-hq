@@ -14,7 +14,7 @@ import { EMPTY, close, panelMode, reduce } from '../../lib/duelClient.js';
 import DuelInvite from './DuelInvite.jsx';
 import DuelHud from './DuelHud.jsx';
 
-export default function DuelPanel({ active = false, me = null, onMatch = null, onExit = null }) {
+export default function DuelPanel({ active = false, me = null, onMatch = null, onExit = null, onTables = null }) {
   const [state, setState] = useState(EMPTY);
   /* Who this member has asked to the table. The server tells the invitee; the
    * host is told nothing until the invite is taken, so the name is kept here for
@@ -56,6 +56,12 @@ export default function DuelPanel({ active = false, me = null, onMatch = null, o
   useEffect(() => {
     if (state.match) setWaitingFor('');
   }, [state.match]);
+
+  /* The room draws the tables, and the room is a different canvas, so what each
+   * table is doing goes up to whoever mounts both. */
+  useEffect(() => {
+    if (onTables) onTables(state.slots || []);
+  }, [state.slots, onTables]);
 
   /* A match that ended because somebody walked out: the other seat is told, and
    * goes back to the office rather than being left at an empty table. */
