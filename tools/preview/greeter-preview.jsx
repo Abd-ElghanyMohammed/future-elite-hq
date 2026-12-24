@@ -1,0 +1,53 @@
+/*
+ * A preview page for the man at the duel room's door, for looking at him and at
+ * the briefing without walking to the room. Not part of the build: vite only
+ * bundles index.html, and nothing in the app imports this file.
+ *
+ *   ?state=door    the room from his own camera, him at the door
+ *   ?state=wide    the room from the doorway, him and the table in one frame
+ *   ?state=brief   the briefing as a member sees it: him, and the Arabic card
+ */
+import React, { useEffect } from 'react';
+import { createRoot } from 'react-dom/client';
+import { Canvas, useThree } from '@react-three/fiber';
+import * as THREE from 'three';
+import DuelRoom from '../../src/components/office/DuelRoom.jsx';
+import DuelGreeterView from '../../src/components/office/DuelGreeter.jsx';
+import { GREETER } from '../../src/office/greeterPlan.js';
+import { DUEL_DOOR } from '../../src/office/duelPlan.js';
+import '../../src/styles.css';
+
+const state = new URLSearchParams(location.search).get('state') || 'door';
+
+const SHOTS = {
+  door: { pos: [GREETER.camera.x, GREETER.camera.y, GREETER.camera.z], look: [GREETER.lookAt.x, GREETER.lookAt.y, GREETER.lookAt.z], fov: 48 },
+  wide: { pos: [DUEL_DOOR.x + 2.1, 1.75, DUEL_DOOR.z - 2.9], look: [DUEL_DOOR.x - 1.5, 1.15, DUEL_DOOR.z - 0.9], fov: 60 },
+};
+
+function Aim({ shot }) {
+  const { camera } = useThree();
+  useEffect(() => {
+    camera.position.set(...shot.pos);
+    camera.lookAt(new THREE.Vector3(...shot.look));
+    camera.updateProjectionMatrix();
+  }, [camera, shot]);
+  return null;
+}
+
+function Room({ shot }) {
+  return (
+    <Canvas dpr={[1, 2]} shadows camera={{ position: shot.pos, fov: shot.fov, near: 0.05, far: 200 }} gl={{ antialias: true }}>
+      <Aim shot={shot} />
+      <color attach="background" args={['#0b0d10']} />
+      <ambientLight intensity={0.34} />
+      <pointLight position={[GREETER.x + 1.1, 2.5, GREETER.z + 1.7]} intensity={2.4} distance={6} decay={2} color="#b9c6dc" />
+      <DuelRoom />
+    </Canvas>
+  );
+}
+
+const shot = SHOTS[state] || SHOTS.door;
+
+createRoot(document.getElementById('root')).render(
+  state === 'brief' ? <DuelGreeterView onClose={() => {}} /> : <Room shot={shot} />,
+);

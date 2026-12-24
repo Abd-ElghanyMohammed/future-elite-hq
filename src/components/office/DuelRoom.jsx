@@ -26,6 +26,7 @@ import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import { musicEnter, musicLeave } from '../../lib/sound.js';
 import DuelTableProps from './DuelProps.jsx';
+import { Greeter } from './Greeter.jsx';
 import { CashCase } from './DuelCodeProps.jsx';
 import { DuelTable, DuelChair } from './DuelTable.jsx';
 import { preloadModels } from '../../office/duelModels.js';
@@ -58,6 +59,7 @@ function Slab({ p, s, c }) {
  * fact that the only light in here hangs over the table. */
 export function DuelRoom({
   children = null,
+  onGreet = null,
   over = false,
   items = ['beer', 'cigarettes', 'glass', 'saw', 'pills', 'adrenaline'],
 }) {
@@ -203,6 +205,10 @@ export function DuelRoom({
       {DUEL_SEATS.map((s) => (
         <DuelChair key={s.seat} x={s.x - DUEL_SPOT.x} z={s.z - DUEL_SPOT.z} facing={s.facing} />
       ))}
+
+      {/* the man at the door. Not a member and not a prop of the match: he is
+          part of the room, so he is drawn with it in every view of it. */}
+      <Greeter onOpen={onGreet} />
 
       {/* anything a match wants inside the room: figures, props, a shell on the
           table. Local coordinates, with the room's centre at the origin. */}

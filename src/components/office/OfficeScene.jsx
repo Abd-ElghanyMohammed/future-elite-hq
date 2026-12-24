@@ -41,6 +41,8 @@ import { DuelFilmRig, filmMode } from './DuelFilm.jsx';
 import { DUEL_DOOR } from '../../office/duelPlan.js';
 import { DuelEntrance, DuelMusic, DuelNear, seatAnchor } from './DuelRoom.jsx';
 import DuelPanel from './DuelPanel.jsx';
+import DuelGreeterView from './DuelGreeter.jsx';
+import { GreeterNear } from './Greeter.jsx';
 import { DuelSeatView, DuelStandingView } from './DuelSeat.jsx';
 import { meetingSeats, meetingRoomCentre, ROOMS } from '../../lib/meeting.js';
 import { uidForMember } from '../../lib/voice.js';
@@ -119,6 +121,15 @@ export default function OfficeScene({
   /* the match as the panel last saw it: the room draws its end-of-match prop
      from this, and the panel is the only thing holding a socket */
   const [duelMatch, setDuelMatch] = useState(null);
+  /* the man at the door: near is "he is offering himself", open is "the
+   * briefing is on screen". Both belong to the room, not to a match. */
+  const [greeterNear, setGreeterNear] = useState(false);
+  const [briefing, setBriefing] = useState(false);
+  /* a member who walks back out of the room does not leave the briefing open
+     behind them */
+  useEffect(() => {
+    if (!duelInside) setBriefing(false);
+  }, [duelInside]);
   /* near is "the seat is offered", inside is "you are in the room": the room
    * cannot be seen from the office camera, so being inside it opens its own
    * view rather than leaving the member looking at a wall. */
@@ -362,6 +373,7 @@ export default function OfficeScene({
             )}
             <TtNear me={me} posRef={posRef} onNear={setNearTable} />
             <DuelNear me={me} posRef={posRef} onNear={onDuelNear} />
+            <GreeterNear me={me} posRef={posRef} onNear={setGreeterNear} />
             {/* the way in, marked on the floor of the office's north door,
                 because the room itself is behind that wall from this camera */}
             {!film && <DuelEntrance onEnter={() => goTo(DUEL_DOOR.inside)} />}
@@ -383,8 +395,13 @@ export default function OfficeScene({
             setDuelSeat(0);
           }}
           onLeave={() => goTo({ x: DUEL_DOOR.mark.x, z: DUEL_DOOR.mark.z + 1.4 })}
+          greeterNear={greeterNear}
+          onBrief={() => setBriefing(true)}
         />
       )}
+      {/* the briefing takes the screen, the way the seat does: it is the room
+          seen from in front of him, not a dialog over the office */}
+      {!film && briefing && <DuelGreeterView onClose={() => setBriefing(false)} />}
       {!film && duelNear && duelSeat === null && !duelInside && (
         <div className="board-prompt duel-prompt">
           <button

@@ -74,7 +74,14 @@ export function DuelSeatView({
  * would be looking at the office with nothing of the room in it. This is the
  * room from just inside its own door: the table in front, the lamp above it,
  * and the two things a member can do from here. */
-export function DuelStandingView({ onSit = null, onLeave = null, panel = null, items = ['beer', 'cigarettes', 'glass', 'saw'] }) {
+export function DuelStandingView({
+  onSit = null,
+  onLeave = null,
+  panel = null,
+  items = ['beer', 'cigarettes', 'glass', 'saw'],
+  greeterNear = false,
+  onBrief = null,
+}) {
   const anchor = useMemo(
     () => ({ camera: [DUEL_DOOR.eye.x, DUEL_DOOR.eye.y, DUEL_DOOR.eye.z], lookAt: [DUEL_DOOR.lookAt.x, DUEL_DOOR.lookAt.y, DUEL_DOOR.lookAt.z] }),
     [],
@@ -90,10 +97,17 @@ export function DuelStandingView({ onSit = null, onLeave = null, panel = null, i
         <SeatAim anchor={anchor} />
         <color attach="background" args={['#0b0d10']} />
         <ambientLight intensity={0.3} />
-        <DuelRoom items={items} />
+        <DuelRoom items={items} onGreet={onBrief} />
       </Canvas>
       {panel}
       <div className="duel-seat-actions">
+        {/* the man by the door offers himself only to somebody standing in
+            front of him, the way the desk and the board offer themselves */}
+        {greeterNear && onBrief && (
+          <button type="button" className="board-btn greeter-open" onClick={onBrief} dir="rtl">
+            اسمع شرح اللعبة من البوّاب
+          </button>
+        )}
         {onSit && (
           <button type="button" className="board-btn" onClick={onSit}>
             Sit at the table
