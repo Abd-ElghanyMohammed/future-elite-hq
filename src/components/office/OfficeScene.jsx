@@ -102,6 +102,7 @@ export default function OfficeScene({
   view,
   walkTo,
 }) {
+  const film = filmMode();
   return (
           <Canvas
             shadows
@@ -163,12 +164,15 @@ export default function OfficeScene({
             <WorldFoliage.Provider value={!stage}>
               {/* reading up close: the floor captions are DOM and would print
                   over the board, so they step out while the member reads */}
-              <WorldLabels.Provider value={!reading && !(size.w < 520 && view !== 'world')}>
+              {/* film mode draws no floor captions: the words for the padel
+                  court and the pool are DOM inside the canvas and would print
+                  straight over the clip */}
+              <WorldLabels.Provider value={!film && !reading && !(size.w < 520 && view !== 'world')}>
                 <World meetOpen={!!meeting} />
                 {/* the film rig, only when the page was opened to film: it takes
                     the camera for the clip and puts it back. Never on in a
                     normal session - see DuelFilm.filmMode. */}
-                {filmMode() && <DuelFilmRig />}
+                {film && <DuelFilmRig />}
               </WorldLabels.Provider>
             </WorldFoliage.Provider>
             <Floor />

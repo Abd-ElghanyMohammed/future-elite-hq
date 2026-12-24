@@ -95,18 +95,28 @@ export function DuelRoom({ children = null }) {
           table, so the walls fall away and the props are the only lit thing */}
       <spotLight
         position={[0, h - 0.9, 0]}
-        angle={0.72}
-        penumbra={0.65}
-        intensity={7}
+        angle={0.82}
+        penumbra={0.6}
+        intensity={14}
         distance={8}
         decay={2}
         color="#ffd9a8"
         target-position={[0, 0, 0]}
       />
-      <pointLight position={[0, h - 0.9, 0]} intensity={0.8} distance={7} decay={2} color="#ffcf94" />
+      <pointLight position={[0, h - 0.9, 0]} intensity={2.2} distance={7} decay={2} color="#ffcf94" />
+      {/* a close fill over the table: the props are small and dark, and the
+          lamp alone leaves them as shapes. This is what makes the gun, the
+          coin and the items read at the distance the clip is shot from. */}
+      <pointLight
+        position={[0, DUEL_TABLE.h + 0.5, 0]}
+        intensity={3.2}
+        distance={2.4}
+        decay={2}
+        color="#ffe4bd"
+      />
       {/* a cold rim from behind the far chair, so the opponent is a silhouette
           with an edge rather than a shape lost in the dark */}
-      <pointLight position={[0, 1.5, -HALF_D + 0.5]} intensity={1.1} distance={4.5} decay={2} color="#7f9bc4" />
+      <pointLight position={[0, 1.5, -HALF_D + 0.5]} intensity={2.0} distance={4.5} decay={2} color="#8fa9d0" />
       {/* the cable the lamp hangs from, and the door frame the walk comes
           through: both are what make it read as a room and not a box */}
       <mesh position={[0, h - 0.18, 0]}>

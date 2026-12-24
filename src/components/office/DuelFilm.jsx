@@ -114,19 +114,29 @@ export function DuelFilmRig({ active = true, onDone = null, loop = false } = {})
    * to be guessed and nothing stays hidden if film mode ends. */
   useEffect(() => {
     const canvasEl = gl.domElement;
-    const hidden = [];
-    let node = canvasEl;
-    while (node && node.parentElement && node !== document.body) {
-      const parent = node.parentElement;
-      for (const child of Array.from(parent.children)) {
-        if (child === node || child.contains(canvasEl)) continue;
-        hidden.push([child, child.style.display]);
-        child.style.display = 'none';
+    const hidden = new Map();
+    const hideSiblings = () => {
+      let node = canvasEl;
+      while (node && node.parentElement && node !== document.body) {
+        const parent = node.parentElement;
+        for (const child of Array.from(parent.children)) {
+          if (child === node || child.contains(canvasEl) || hidden.has(child)) continue;
+          hidden.set(child, child.style.display);
+          child.style.display = 'none';
+        }
+        node = parent;
       }
-      node = parent;
-    }
+    };
+    hideSiblings();
+    /* The shell keeps drawing after the clip starts - a prompt appears when the
+     * member walks near a desk, a panel opens - so the hiding is kept up rather
+     * than done once. Anything new that is not the canvas is hidden too. */
+    const watch = new MutationObserver(hideSiblings);
+    watch.observe(document.body, { childList: true, subtree: true });
     return () => {
+      watch.disconnect();
       for (const [el, was] of hidden) el.style.display = was;
+      hidden.clear();
     };
   }, [gl]);
 
