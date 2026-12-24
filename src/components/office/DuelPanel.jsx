@@ -44,6 +44,13 @@ export default function DuelPanel({ active = false, me = null, onMatch = null, o
          * bad socket costs one click and not a reload */
         setWaiting(null);
         setState((prev) => reduce(prev, { type: 'duel.error', code, detail }));
+        /* An invite can be gone without anybody withdrawing it: a socket that
+         * drops makes the server forget every invite it was holding, and the
+         * press then answers invite_expired. Leaving the card up put a live
+         * looking Accept over an invite that no longer existed. */
+        if (code === 'invite_expired') {
+          setState((prev) => (prev.invite ? { ...prev, invite: null } : prev));
+        }
       },
       onClose: () => setState((prev) => ({ ...prev, connected: false })),
     });

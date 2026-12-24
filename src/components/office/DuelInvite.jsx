@@ -81,7 +81,11 @@ export default function DuelInvite({
 
   return (
     <div className="duel-invite" role="region" aria-label="Duel table">
-      {error && <Row><span className="duel-invite-error">{error.detail || error.code}</span></Row>}
+      {/* once the match is over there is nothing the member can do about a
+          late action's error, so the end screen stays an end screen */}
+      {error && !(match && match.phase === 'over') && (
+        <Row><span className="duel-invite-error">{error.detail || error.code}</span></Row>
+      )}
 
       {/* the socket says who it is signed in as: if that is not the account this
           screen belongs to, say so instead of letting every action fail quietly */}
