@@ -1399,3 +1399,65 @@ main { height: 100%; }
   80% { transform: translate(-2px, 1px); }
   100% { transform: translate(0, 0); }
 }
+
+
+/* ---- the man at the door ------------------------------------------------
+   His briefing takes the screen the way the seat does, and the card under it
+   is Arabic on its own: RTL and an Arabic stack, while the rest of the app
+   stays LTR in its own font. */
+.greeter-brief { z-index: 46; }
+.greeter-open, .greeter-skip { direction: rtl; }
+/* the line a member gets when the other one walks out of the briefing */
+.greeter-notice { z-index: 48; direction: rtl; }
+.greeter-card {
+  position: fixed; left: 50%; transform: translateX(-50%);
+  bottom: calc(22px + env(safe-area-inset-bottom, 0px));
+  z-index: 47; width: min(640px, calc(100vw - 26px));
+  padding: 13px 18px 15px; border-radius: 14px;
+  background: rgba(11, 13, 17, .84);
+  border: 1px solid rgba(126, 148, 176, .22);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, .55);
+  color: #f2ece1; direction: rtl;
+}
+.greeter-card-head { display: flex; align-items: center; gap: 10px; font-size: 11px; letter-spacing: .14em; color: #9fb0c6; }
+.greeter-count { flex: 1; }
+.greeter-x { background: none; border: 0; color: #9fb0c6; font-size: 15px; line-height: 1; cursor: pointer; padding: 2px 4px; }
+.greeter-voice { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; }
+.greeter-voice i { display: block; width: 2px; height: 3px; background: #7d8ea6; border-radius: 1px; }
+.greeter-voice.on i { background: #ffcf94; animation: greeter-wave .9s ease-in-out infinite; }
+.greeter-voice.on i:nth-child(2) { animation-delay: .15s; }
+.greeter-voice.on i:nth-child(3) { animation-delay: .3s; }
+@keyframes greeter-wave { 0%, 100% { height: 3px; } 50% { height: 11px; } }
+.greeter-line {
+  margin: 10px 0 0; font-size: clamp(15px, 3.4vw, 19px); line-height: 1.8;
+  min-height: 3.6em; text-align: right;
+  font-family: 'Segoe UI', 'Noto Naskh Arabic', 'Geeza Pro', Tahoma, sans-serif;
+}
+.greeter-row { display: flex; gap: 8px; margin-top: 12px; }
+/* the fork is a question, not one of his lines: it is the app asking */
+.greeter-ask { color: #f6e3bd; min-height: 0; margin-bottom: 4px; }
+/* the greeting, said before the recorded line starts */
+/* the answer to "explain it again", above the buttons */
+.greeter-explain {
+  margin: 10px 0 0; padding: 9px 11px; border-radius: 10px;
+  background: rgba(255, 207, 148, .08);
+  border: 1px solid rgba(255, 207, 148, .18);
+  font-size: clamp(14px, 3.2vw, 17px); line-height: 1.7; text-align: right;
+  font-family: 'Segoe UI', 'Noto Naskh Arabic', 'Geeza Pro', Tahoma, sans-serif;
+}
+.greeter-ask-row { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
+.greeter-input {
+  flex: 1; min-width: 0; padding: 9px 11px; border-radius: 10px;
+  background: rgba(9, 11, 15, .7); color: #f1ece2;
+  border: 1px solid rgba(126, 148, 176, .28);
+  font-family: 'Segoe UI', 'Noto Naskh Arabic', 'Geeza Pro', Tahoma, sans-serif;
+  font-size: 14px;
+}
+.greeter-input::placeholder { color: #8496ac; }
+.greeter-hello {
+  margin: 8px 0 0; font-size: clamp(13px, 2.8vw, 15px); letter-spacing: .02em;
+  color: #ffcf94; text-align: right;
+  font-family: 'Segoe UI', 'Noto Naskh Arabic', 'Geeza Pro', Tahoma, sans-serif;
+}
+.greeter-row .board-btn { min-width: 84px; }
+.greeter-row .board-btn[disabled] { opacity: .45; }

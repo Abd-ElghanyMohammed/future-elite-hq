@@ -41,6 +41,9 @@ import { DuelFilmRig, filmMode } from './DuelFilm.jsx';
 import { DUEL_DOOR } from '../../office/duelPlan.js';
 import { DuelEntrance, DuelMusic, DuelNear, seatAnchor } from './DuelRoom.jsx';
 import DuelPanel from './DuelPanel.jsx';
+import DuelGreeterView from './DuelGreeter.jsx';
+import { announceChoice, onPeerLeft } from '../../lib/duelBriefingLink.js';
+import { GreeterNear } from './Greeter.jsx';
 import { DuelSeatView, DuelStandingView } from './DuelSeat.jsx';
 import { meetingSeats, meetingRoomCentre, ROOMS } from '../../lib/meeting.js';
 import { uidForMember } from '../../lib/voice.js';
@@ -119,6 +122,34 @@ export default function OfficeScene({
   /* the match as the panel last saw it: the room draws its end-of-match prop
      from this, and the panel is the only thing holding a socket */
   const [duelMatch, setDuelMatch] = useState(null);
+  /* the man at the door: near is "he is offering himself", open is "the
+   * briefing is on screen". Both belong to the room, not to a match. */
+  const [greeterNear, setGreeterNear] = useState(false);
+  const [briefing, setBriefing] = useState(false);
+  /* the other player walked out of the briefing, and this one is being sent back
+     with a line saying so */
+  const [briefingNotice, setBriefingNotice] = useState(null);
+  /* a member who walks back out of the room does not leave the briefing open
+     behind them */
+  useEffect(() => {
+    if (!duelInside) setBriefing(false);
+  }, [duelInside]);
+
+  /* The fork binds both players: when the other one leaves, this one is told and
+     sent back out of the room rather than left standing at a table alone. */
+  useEffect(() => onPeerLeft((detail) => {
+    setBriefing(false);
+    setDuelSeat(null);
+    const who = detail && detail.name ? detail.name : '';
+    setBriefingNotice(who ? `${who} مشي. مفيش ماتش.` : 'اللي معاك مشي. مفيش ماتش.');
+    goTo({ x: DUEL_DOOR.mark.x, z: DUEL_DOOR.mark.z + 1.4 });
+  }), [goTo]);
+
+  useEffect(() => {
+    if (!briefingNotice) return undefined;
+    const timer = setTimeout(() => setBriefingNotice(null), 6000);
+    return () => clearTimeout(timer);
+  }, [briefingNotice]);
   /* near is "the seat is offered", inside is "you are in the room": the room
    * cannot be seen from the office camera, so being inside it opens its own
    * view rather than leaving the member looking at a wall. */
@@ -362,6 +393,7 @@ export default function OfficeScene({
             )}
             <TtNear me={me} posRef={posRef} onNear={setNearTable} />
             <DuelNear me={me} posRef={posRef} onNear={onDuelNear} />
+            <GreeterNear me={me} posRef={posRef} onNear={setGreeterNear} />
             {/* the way in, marked on the floor of the office's north door,
                 because the room itself is behind that wall from this camera */}
             {!film && <DuelEntrance onEnter={() => goTo(DUEL_DOOR.inside)} />}
@@ -383,6 +415,32 @@ export default function OfficeScene({
             setDuelSeat(0);
           }}
           onLeave={() => goTo({ x: DUEL_DOOR.mark.x, z: DUEL_DOOR.mark.z + 1.4 })}
+          greeterNear={greeterNear}
+          onBrief={() => setBriefing(true)}
+          /* skip hands the member straight to the table and tells the match so */
+          onSkip={() => {
+            announceChoice('skip');
+            const anchor = seatAnchor(0);
+            goTo({ x: anchor.position[0], z: anchor.position[2] });
+            setDuelSeat(0);
+          }}
+        />
+      )}
+      {/* the briefing takes the screen, the way the seat does: it is the room
+          seen from in front of him, not a dialog over the office */}
+      {!film && briefing && (
+        <DuelGreeterView
+          onClose={() => setBriefing(false)}
+          onChoice={(choice) => {
+            announceChoice(choice);
+            if (choice === 'leave') goTo({ x: DUEL_DOOR.mark.x, z: DUEL_DOOR.mark.z + 1.4 });
+          }}
+          /* the member's own gender, off their record: he addresses a boy and a
+             girl differently, and an unknown gender takes the masculine words */
+          gender={me && me.avatar && typeof me.avatar === 'object' ? me.avatar.gender : null}
+          /* the name he greets them by, off the same record the office draws
+             name tags from */
+          name={(me && (me.display_name || me.username)) || ''}
         />
       )}
       {!film && duelNear && duelSeat === null && !duelInside && (
@@ -398,6 +456,9 @@ export default function OfficeScene({
             Sit at the table
           </button>
         </div>
+      )}
+      {!film && briefingNotice && (
+        <div className="board-prompt greeter-notice" dir="rtl">{briefingNotice}</div>
       )}
       {!film && duelSeat !== null && (
         <DuelSeatView
