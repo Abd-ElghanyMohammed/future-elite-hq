@@ -218,13 +218,15 @@ function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false }) {
  *
  * Until the file lands, and if it fails to load, the two code hands draw. */
 /* The hold, in the seat's own frame: +z is across the table, +y up, and the
- * player's right is -x. The eye sits at (0, 1.31, -0.62) in this frame, so a
- * butt at (-0.17, 1.06, -0.30) is 0.44 m from it, 0.25 m below and 0.17 m to
- * the right - the lower right of the frame. The barrel is laid on the line
- * from that butt to the other player's head at (0, 1.29, 3.10), which is a
- * yaw of 0.05 and a pitch of -0.067: the muzzle lands at the middle of the
- * frame, and the gun reads as pointed rather than parked. */
-export const HOLD = { position: [-0.30, 1.02, -0.46], rotation: [-0.067, 0.05, 0] };
+ * player's right is -x. The barrel is laid on the line from the eye to the
+ * other player's head at (0, 1.29, 3.10) - a yaw of 0.05 and 3.8 degrees up -
+ * and the assembly is pushed out along that line until the butt is about a
+ * metre from the eye. The stock then leaves the bottom of the frame as a
+ * diagonal instead of filling it: what sits in the lower right is the
+ * receiver and the fore-end, a hand on each, the trigger hand at the edge of
+ * the frame and the fore-end hand in toward the middle, and the muzzle still
+ * converging on the other player. */
+export const HOLD = { position: [-0.276, 1.052, 0.018], rotation: [-0.067, 0.05, 0] };
 
 export const GRIP_R = { position: [0.165, -0.091, 0.701], rotation: [-Math.PI / 2, 0, Math.PI / 2] };
 export const GRIP_L = { position: [0.198, -0.07, 0.972], rotation: [0, -Math.PI / 2, 0] };
