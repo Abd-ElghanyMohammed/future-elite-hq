@@ -19,10 +19,11 @@
  *   DuelNear                 "is this member standing at the table", sampled
  *                            the way the table tennis prompt is
  */
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { drawFelt, FELT_COLOURS } from '../../office/duelFelt.js';
 import { useFrame } from '@react-three/fiber';
+import { musicEnter, musicLeave } from '../../lib/sound.js';
 import DuelTableProps from './DuelProps.jsx';
 import {
   DUEL_ROOM,
@@ -279,6 +280,34 @@ export function DuelChair({ x, z, facing = 0 }) {
       </mesh>
     </group>
   );
+}
+
+/* The duel room's theme: it plays while a member is inside the room and not
+ * anywhere else, so the office keeps its own ambience. Inside is the room's own
+ * footprint less a margin, not a radius, because a circle either cuts the
+ * corners off or leaks out into the corridor.
+ *
+ * Entering starts it from the beginning; leaving stops it. Nothing is shown and
+ * nothing is decided here - the sound library owns the audio, and the header's
+ * Sound button owns whether there is any at all. */
+export function DuelMusic({ me, posRef }) {
+  const inside = useRef(false);
+  const tick = useRef(0);
+  useEffect(() => () => musicLeave(), []);
+  useFrame(() => {
+    tick.current = (tick.current + 1) % 6;
+    if (tick.current) return;
+    const p = me && posRef && posRef.current ? posRef.current[me.id] : null;
+    const inRoom = !!p
+      && Math.abs(p.x - DUEL_SPOT.x) < DUEL_ROOM.w / 2 - 0.4
+      && Math.abs(p.z - DUEL_SPOT.z) < DUEL_ROOM.d / 2 - 0.4;
+    if (inRoom !== inside.current) {
+      inside.current = inRoom;
+      if (inRoom) musicEnter();
+      else musicLeave();
+    }
+  });
+  return null;
 }
 
 /* Is this member standing at the table? Sampled every few frames, the same way

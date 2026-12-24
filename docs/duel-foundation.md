@@ -340,3 +340,36 @@ npm run build         # one index.html, as the deploy flow wants
 ```
 
 The rules piece adds `npm run test:rules`; the two-page test adds its own.
+
+
+## The room's music
+
+The theme is one file, served as a file, and it is the only audio asset in the
+build. `public/audio/duel-theme.mp3` (710 KB, 29.54 s, 192 kbps stereo, rendered
+seamless so the last sample joins the first) is copied by vite to
+`app/static/frontend/audio/duel-theme.mp3` and served at
+`/app/audio/duel-theme.mp3`. It is loaded as an `Audio` element whose `src` is
+resolved against the bundle (`BASE_URL`), never inlined as a data URL, and it is
+routed through `createMediaElementSource` into the sound library's music bus, so
+the header's Sound button and the app's own levels apply to it.
+
+- **Where it plays.** `DuelMusic` in `DuelRoom.jsx`, mounted by `OfficeScene`
+  beside `DuelNear`. In the room means inside the room's own footprint less a
+  0.4 m margin, not a radius: a circle either cuts the corners off or leaks into
+  the corridor. It is not mounted in film mode, so the clip is shot silent.
+- **Loop and entry.** `loop = true`; every entry rewinds to 0 before playing, so
+  it never starts mid-phrase. Leaving stops it and rewinds.
+- **Level.** The music bus is 0.08, against 0.9 for the effects and 0.8 on the
+  master: about 11 dB under the effects, which is atmosphere you can talk over.
+  The effects are on their own bus and are neither ducked nor changed.
+- **The switch.** There is one, the header's Sound button, persisted per browser
+  as `fe.sound.v1` and applied to the master gain. The theme sits under it, so a
+  second switch would only be able to disagree with the first. Muting pauses the
+  theme; unmuting inside the room picks the phrase up rather than restarting it.
+- **Autoplay.** The theme starts on the same gesture that calls `unlock()`. If a
+  member is in the room before touching anything, `musicEnter` records the wish
+  and `unlock` starts it. A refused `play()` is caught and retried on the next
+  gesture: no throw, no unhandled rejection, no dead control.
+
+`tools/duel-music.test.mjs` checks all of that at the source, since a browser is
+the one thing this repository's checks do not have.

@@ -38,7 +38,7 @@ import {
 import { blocked, route as planRoute, setSeats as setCollisionSeats, step as collideStep } from '../../office/collide.js';
 import World, { WORLD, ZONES, WorldFoliage, WorldLabels } from '../../office/World.jsx';
 import { DuelFilmRig, filmMode } from './DuelFilm.jsx';
-import { DuelNear, seatAnchor } from './DuelRoom.jsx';
+import { DuelMusic, DuelNear, seatAnchor } from './DuelRoom.jsx';
 import { DuelSeatView } from './DuelSeat.jsx';
 import { meetingSeats, meetingRoomCentre, ROOMS } from '../../lib/meeting.js';
 import { uidForMember } from '../../lib/voice.js';
@@ -337,6 +337,9 @@ export default function OfficeScene({
             )}
             <TtNear me={me} posRef={posRef} onNear={setNearTable} />
             <DuelNear me={me} posRef={posRef} onNear={setDuelNear} />
+            {/* the room's theme: in the room and nowhere else, and never in film
+                mode, because the clip is shot without music */}
+            {!film && <DuelMusic me={me} posRef={posRef} />}
 
             <WalkSurface enabled={!!me && !editing && (!fp || deskSit)} onPick={goTo} />
             {!editing && <WalkMarker target={walkTo} />}
