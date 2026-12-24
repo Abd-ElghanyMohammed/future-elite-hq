@@ -6,7 +6,8 @@
  * ?state=play      the seated view with a card up and the plate at the side
  * ?state=stats     the end-of-match totals over the cash case
  * ?state=top       the table from above, to read the felt and the prop layout
- * ?state=shack     the building on the map, from the office camera's angle
+ * ?state=shack     the building, from the office camera's own azimuth and elevation
+ * ?state=porch     the building at eye level, from the porch
  * ?state=standing  just inside the door, which is what walking in gives you
  */
 import React, { useEffect, useMemo } from 'react';
@@ -18,7 +19,8 @@ import DuelRoom from '../../src/components/office/DuelRoom.jsx';
 import DuelHud from '../../src/components/office/DuelHud.jsx';
 import DuelShack from '../../src/components/office/DuelShack.jsx';
 import { preloadModels } from '../../src/office/duelModels.js';
-import { DUEL_SPOT } from '../../src/office/duelPlan.js';
+import { DUEL_DOOR, DUEL_SPOT } from '../../src/office/duelPlan.js';
+import { AZIMUTH, ELEVATION, cameraOffset } from '../../src/office/layout.js';
 import '../../src/styles.css';
 
 const params = new URLSearchParams(location.search);
@@ -43,7 +45,6 @@ const match = {
   ],
 };
 
-/* a camera the caller places */
 function Aim({ from, at }) {
   const { camera } = useThree();
   useEffect(() => {
@@ -54,9 +55,16 @@ function Aim({ from, at }) {
   return null;
 }
 
+function Ground() {
+  return (
+    <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+      <planeGeometry args={[160, 160]} />
+      <meshLambertMaterial color="#4a5a3a" />
+    </mesh>
+  );
+}
+
 function TopView() {
-  /* the room is drawn at its own place in the world, so the plan view looks at
-     that place and not at the origin */
   const from = useMemo(() => [0, 3.1, DUEL_SPOT.z + 1.9], []);
   const at = useMemo(() => [0, 0.75, DUEL_SPOT.z - 0.1], []);
   return (
@@ -71,23 +79,48 @@ function TopView() {
   );
 }
 
-/* the building on the map, from the angle the office camera looks at the room */
+/* the building at the office camera's own azimuth and elevation, framed on it */
 function ShackView() {
-  const from = useMemo(() => [0, 15, 9], []);
-  const at = useMemo(() => [0, 1.0, DUEL_SPOT.z + 1.5], []);
+  const from = useMemo(() => {
+    const o = cameraOffset(70, AZIMUTH, ELEVATION);
+    return [DUEL_DOOR.x + o[0], o[1], DUEL_DOOR.z + o[2]];
+  }, []);
+  const at = useMemo(() => [DUEL_DOOR.x, 1.7, DUEL_DOOR.z - 0.6], []);
   return (
     <div className="duel-seat-view">
-      <Canvas dpr={[1, 2]} shadows camera={{ position: from, fov: 34, near: 0.1, far: 400 }} gl={{ antialias: true }}>
+      <Canvas
+        dpr={[1, 2]}
+        shadows
+        orthographic
+        camera={{ position: from, zoom: 92, near: -400, far: 600 }}
+        gl={{ antialias: true }}
+      >
         <Aim from={from} at={at} />
         <color attach="background" args={['#0b1020']} />
-        <fog attach="fog" args={['#0b1020', 60, 180]} />
-        <ambientLight intensity={0.55} />
+        <fog attach="fog" args={['#0b1020', 90, 240]} />
+        <ambientLight intensity={0.5} />
         <hemisphereLight args={['#dcebff', '#5f7a48', 0.6]} />
-        <directionalLight position={[-12, 22, 14]} intensity={1.7} color="#fff2dd" castShadow />
-        <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-          <planeGeometry args={[160, 160]} />
-          <meshLambertMaterial color="#4a5a3a" />
-        </mesh>
+        <directionalLight position={[-12, 22, 14]} intensity={1.95} color="#fff2dd" castShadow />
+        <Ground />
+        <DuelShack />
+      </Canvas>
+    </div>
+  );
+}
+
+/* standing on the porch, eye height, looking at the door */
+function PorchView() {
+  const from = useMemo(() => [0.9, 1.62, DUEL_DOOR.z + 6.2], []);
+  const at = useMemo(() => [0, 1.9, DUEL_DOOR.z - 0.4], []);
+  return (
+    <div className="duel-seat-view">
+      <Canvas dpr={[1, 2]} shadows camera={{ position: from, fov: 55, near: 0.05, far: 300 }} gl={{ antialias: true }}>
+        <Aim from={from} at={at} />
+        <color attach="background" args={['#0b1020']} />
+        <ambientLight intensity={0.4} />
+        <hemisphereLight args={['#dcebff', '#5f7a48', 0.5]} />
+        <directionalLight position={[-12, 22, 14]} intensity={1.2} color="#fff2dd" />
+        <Ground />
         <DuelShack />
       </Canvas>
     </div>
@@ -96,6 +129,7 @@ function ShackView() {
 
 function Page() {
   if (state === 'shack') return <ShackView />;
+  if (state === 'porch') return <PorchView />;
   if (state === 'standing') return <DuelStandingView panel={null} />;
   if (state === 'top') return <TopView />;
   return (

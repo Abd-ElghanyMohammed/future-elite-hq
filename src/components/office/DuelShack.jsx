@@ -1,15 +1,15 @@
 /*
- * DuelShack.jsx — the building the duel room is in, seen from outside.
+ * DuelShack.jsx — the house the duel room is in, seen from outside.
  *
- * The room has always been a dark box with a doorway in it, and from the office
- * the doorway was a sign floating over the floor with nothing behind it. This is
- * the house: an abandoned timber shack built round the room's own shell, so the
- * thing on the map is a building with a porch, a sagging roof, a lamp over the
- * door and its name on a board.
+ * Not the room's whole shell: a narrow timber shack standing over the room's
+ * doorway, with the room's own dark walls behind it out of the way. What the map
+ * shows is a house at a door, which is what it is meant to be.
  *
- * Everything is boxes and flat shading, like the rest of the map: no textures,
- * no imported model. The weathering is uneven boards, a roof that has given up
- * in the middle, and posts that lean.
+ * Everything is boxes and flat shading, like the rest of the map. The weathering
+ * is wide boards in four tones, a roof that has sagged, posts that lean, and a
+ * window boarded over. The porch lamp is the only light on it, and it is aimed
+ * at the boards and the step so the front has a lit face rather than reading as
+ * a black wedge from the office.
  *
  * The door is the room's door. `SHACK_OUTSIDE` is the point in front of it,
  * derived from DUEL_DOOR rather than chosen here, because somebody else stands
@@ -18,30 +18,26 @@
 import { Html } from '@react-three/drei';
 import { DUEL_DOOR, DUEL_ROOM, DUEL_SPOT } from '../../office/duelPlan.js';
 
-const HALF_W = DUEL_ROOM.w / 2;
-const HALF_D = DUEL_ROOM.d / 2;
-const FRONT = DUEL_SPOT.z + HALF_D + 0.6;   // the shack's south wall
-const BACK = DUEL_SPOT.z - HALF_D - 0.6;
-const SIDE = HALF_W + 0.6;
-const WALL_H = 2.8;
-const RIDGE_H = 3.9;
-const DOOR_W = DUEL_ROOM.door + 0.2;
+/* the front of the house: a few metres wide, not the room's thirteen */
+const WIDE = 2.9;
+const FRONT = DUEL_SPOT.z + DUEL_ROOM.d / 2 + 0.1;   // the room's own door plane
+const BACK = FRONT - 4.0;
+const EAVE = 2.25;
+const RIDGE = 3.25;
+const DOOR_W = DUEL_ROOM.door + 0.1;
 
 /* The point in front of the door, on the porch: where a figure waiting outside
- * stands, and where a click on the sign leaves you. */
+ * stands, and where the sign and the doorway leave you. */
 export const SHACK_OUTSIDE = {
   x: DUEL_DOOR.x,
   z: DUEL_DOOR.z + 0.9,
   y: 0,
 };
 
-const TIMBER = ['#3a2a1c', '#453020', '#2f2318', '#4a3423', '#33251a'];
-const ROOF = ['#241a13', '#2b1f16', '#1e1610'];
-const TRIM = '#5a4130';
-/* the pitch runs from the eaves at the wall top to the ridge, and the slab has to
- * be as long as that slope, or the roof floats above the building */
-const ROOF_RUN = Math.hypot((FRONT - BACK) / 2, RIDGE_H - WALL_H) * 1.02;
-const ROOF_PITCH = Math.atan2(RIDGE_H - WALL_H, (FRONT - BACK) / 2);
+/* four tones of old timber, wide enough to read at the office camera's distance */
+const TIMBER = ['#6a4c2c', '#5a4126', '#4a3520', '#73532f', '#3f2d1b'];
+const ROOF = ['#33251a', '#3b2b1e', '#2a1e15'];
+const TRIM = '#7a5836';
 
 function Board({ p, s, c, r }) {
   return (
@@ -52,31 +48,43 @@ function Board({ p, s, c, r }) {
   );
 }
 
-/* One wall, in boards: the planks vary in width, shade and height, which is what
- * reads as old timber at the distance the office camera sits at. */
-function Wall({ from, to, height = WALL_H, seed = 1, axis = 'x', y = 0 }) {
-  const boards = [];
+/* A run of wide boards, each a little taller, a little darker, and a little out
+ * of true than its neighbour. */
+function Boards({ from, to, height, seed = 1, axis = 'x', z = 0 }) {
+  const out = [];
   const length = Math.abs(to - from);
-  const count = Math.max(6, Math.round(length / 0.42));
+  const count = Math.max(3, Math.round(length / 0.62));
+  const step = length / count;
   let at = Math.min(from, to);
   for (let i = 0; i < count; i += 1) {
-    const width = (length / count) * 1.02;
-    const lean = (((seed * 3 + i * 5) % 7) - 3) * 0.006;
-    const top = height * (0.94 + (((seed + i) % 5) - 2) / 60);
-    const mid = at + width / 2;
+    const top = height * (0.93 + (((seed * 3 + i) % 4) - 1) / 40);
+    const mid = at + step / 2;
     const colour = TIMBER[(seed + i) % TIMBER.length];
-    boards.push(
+    out.push(
       <Board
-        key={`b${i}`}
-        p={axis === 'x' ? [mid, y + top / 2, 0] : [0, y + top / 2, mid]}
-        s={axis === 'x' ? [width * 0.94, top, 0.16] : [0.16, top, width * 0.94]}
+        key={`${seed}-${i}`}
+        p={axis === 'x' ? [mid, top / 2, z] : [z, top / 2, mid]}
+        s={axis === 'x' ? [step * 1.02, top, 0.14] : [0.14, top, step * 1.02]}
         c={colour}
-        r={axis === 'x' ? [0, 0, lean] : [lean, 0, 0]}
+        r={axis === 'x' ? [0, 0, (((seed + i) % 5) - 2) * 0.004] : [0, 0, 0]}
       />,
     );
-    at += width * 0.97;
+    at += step;
   }
-  return <group>{boards}</group>;
+  return <group>{out}</group>;
+}
+
+/* The gable over the door, in courses that narrow as the roof closes. */
+function Gable() {
+  const rows = [];
+  for (let i = 0; i < 4; i += 1) {
+    const y = EAVE + 0.14 + i * 0.24;
+    const half = WIDE * (1 - (y - EAVE) / (RIDGE - EAVE)) * 0.96;
+    rows.push(
+      <Board key={`g${i}`} p={[0, y, 0]} s={[half * 2, 0.24, 0.13]} c={TIMBER[(i + 2) % TIMBER.length]} />,
+    );
+  }
+  return <group>{rows}</group>;
 }
 
 export default function DuelShack({ onEnter = null, label = 'DUEL ROOM' }) {
@@ -85,99 +93,121 @@ export default function DuelShack({ onEnter = null, label = 'DUEL ROOM' }) {
     if (e && e.stopPropagation) e.stopPropagation();
     if (onEnter) onEnter();
   };
+  const roofRun = Math.hypot((FRONT - BACK) / 2, RIDGE - EAVE) * 1.04;
+  const pitch = Math.atan2(RIDGE - EAVE, (FRONT - BACK) / 2);
 
   return (
     <group>
-      {/* the front: two runs of boards with the doorway between them */}
+      {/* the front wall: boards either side of the door, and the gable above */}
       <group position={[0, 0, FRONT]}>
-        <Wall from={-SIDE} to={-DOOR_W / 2} height={WALL_H} seed={2} />
-        <Wall from={DOOR_W / 2} to={SIDE} height={WALL_H} seed={5} />
-        {/* the boards over the door, up to the eaves */}
-        <Board p={[0, WALL_H - 0.35, 0]} s={[DOOR_W + 0.5, 0.7, 0.17]} c={TIMBER[1]} />
-        {/* the door frame: two posts and a lintel, dark and heavier than the wall */}
+        <Boards from={-WIDE} to={-DOOR_W / 2} height={EAVE} seed={2} />
+        <Boards from={DOOR_W / 2} to={WIDE} height={EAVE} seed={4} />
+        <Gable />
+        {/* the doorframe: heavier than the wall, and lit, so the way in reads */}
         {[-1, 1].map((sx) => (
-          <Board key={sx} p={[sx * (DOOR_W / 2), 1.05, 0.06]} s={[0.14, 2.1, 0.22]} c={TRIM} />
+          <Board key={sx} p={[sx * (DOOR_W / 2 + 0.05), 1.02, 0.08]} s={[0.16, 2.04, 0.2]} c={TRIM} />
         ))}
-        <Board p={[0, 2.14, 0.06]} s={[DOOR_W + 0.3, 0.16, 0.24]} c={TRIM} />
-        {/* the dark inside, so the doorway is a hole and not a wall */}
-        <mesh position={[0, 1.0, -0.35]}>
-          <boxGeometry args={[DOOR_W - 0.05, 2.0, 0.1]} />
-          <meshBasicMaterial color="#07080a" />
+        <Board p={[0, 2.06, 0.08]} s={[DOOR_W + 0.36, 0.18, 0.22]} c={TRIM} />
+        {/* a door standing open, and the dark room behind it */}
+        <Board p={[-DOOR_W / 2 + 0.16, 0.98, 0.22]} s={[0.1, 1.9, 0.86]} c="#4e3820" r={[0, -0.5, 0]} />
+        <mesh position={[0, 1.0, -0.3]}>
+          <boxGeometry args={[DOOR_W - 0.02, 2.0, 0.1]} />
+          <meshBasicMaterial color="#08090b" />
         </mesh>
       </group>
 
-      {/* the sides and the back */}
-      <group position={[-SIDE, 0, midZ]}>
-        <Wall from={-HALF_D - 0.6} to={HALF_D + 0.6} height={WALL_H} seed={7} axis="z" />
+      {/* the window, boarded over: a dark pane, a frame, and three boards nailed
+          across it at different angles */}
+      <group position={[1.62, 1.42, FRONT + 0.09]}>
+        <mesh>
+          <boxGeometry args={[1.0, 0.82, 0.06]} />
+          <meshBasicMaterial color="#0a0b0d" />
+        </mesh>
+        <Board p={[0, 0.42, 0.02]} s={[1.14, 0.09, 0.1]} c={TRIM} />
+        <Board p={[0, -0.42, 0.02]} s={[1.14, 0.09, 0.1]} c={TRIM} />
+        <Board p={[-0.53, 0, 0.02]} s={[0.09, 0.86, 0.1]} c={TRIM} />
+        <Board p={[0.53, 0, 0.02]} s={[0.09, 0.86, 0.1]} c={TRIM} />
+        <Board p={[0, 0.16, 0.08]} s={[1.24, 0.16, 0.05]} c={TIMBER[1]} r={[0, 0, 0.12]} />
+        <Board p={[0, -0.08, 0.1]} s={[1.24, 0.15, 0.05]} c={TIMBER[4]} r={[0, 0, -0.2]} />
+        <Board p={[0.1, 0.34, 0.12]} s={[1.1, 0.13, 0.05]} c={TIMBER[0]} r={[0, 0, 0.32]} />
       </group>
-      <group position={[SIDE, 0, midZ]}>
-        <Wall from={-HALF_D - 0.6} to={HALF_D + 0.6} height={WALL_H} seed={9} axis="z" />
+
+      {/* the sides and the back, kept short so the house reads as one gable */}
+      <group position={[-WIDE, 0, midZ]}>
+        <Boards from={-2.0} to={2.0} height={EAVE} seed={7} axis="z" z={0} />
+      </group>
+      <group position={[WIDE, 0, midZ]}>
+        <Boards from={-2.0} to={2.0} height={EAVE} seed={9} axis="z" z={0} />
       </group>
       <group position={[0, 0, BACK]}>
-        <Wall from={-SIDE} to={SIDE} height={WALL_H} seed={11} />
+        <Boards from={-WIDE} to={WIDE} height={EAVE} seed={11} />
       </group>
 
-      {/* the roof: two slabs meeting at a ridge that has sagged, with the eaves
-          hanging out past the walls */}
-      <mesh position={[0, (WALL_H + RIDGE_H) / 2, (FRONT + midZ) / 2]} rotation={[ROOF_PITCH, 0, 0]} castShadow>
-        <boxGeometry args={[SIDE * 2 + 0.9, 0.14, ROOF_RUN]} />
+      {/* the roof: two slabs from the eaves to the ridge, with the sag showing
+          as a ridge board that is not quite straight and a patch of tin */}
+      <mesh position={[0, (EAVE + RIDGE) / 2, (FRONT + midZ) / 2]} rotation={[pitch, 0, 0]} castShadow>
+        <boxGeometry args={[WIDE * 2 + 0.7, 0.12, roofRun]} />
         <meshLambertMaterial color={ROOF[1]} />
       </mesh>
-      <mesh position={[0, (WALL_H + RIDGE_H) / 2, (BACK + midZ) / 2]} rotation={[-ROOF_PITCH, 0, 0]} castShadow>
-        <boxGeometry args={[SIDE * 2 + 0.9, 0.14, ROOF_RUN]} />
+      <mesh position={[0, (EAVE + RIDGE) / 2, (BACK + midZ) / 2]} rotation={[-pitch, 0, 0]} castShadow>
+        <boxGeometry args={[WIDE * 2 + 0.7, 0.12, roofRun]} />
         <meshLambertMaterial color={ROOF[0]} />
       </mesh>
-      {/* the ridge board, and two patches of tin over the sag */}
-      <Board p={[0, RIDGE_H - 0.02, midZ]} s={[SIDE * 2 + 1.0, 0.12, 0.24]} c={ROOF[2]} />
-      <Board p={[SIDE * 0.42, RIDGE_H - 0.1, midZ + 0.5]} s={[1.5, 0.06, 1.2]} c="#4a4a46" r={[-0.22, 0.1, 0]} />
+      <Board p={[0, RIDGE - 0.01, midZ]} s={[WIDE * 2 + 0.8, 0.11, 0.2]} c={ROOF[2]} r={[0, 0, 0.01]} />
+      <Board p={[-0.9, RIDGE - 0.07, midZ + 0.6]} s={[1.1, 0.05, 0.9]} c="#54544e" r={[-0.3, 0.06, 0]} />
 
-      {/* the porch: a roof that has given up on one side, two posts leaning, a step */}
-      <group position={[0, 0, FRONT + 0.62]}>
-        <mesh position={[0, 2.52, 0]} rotation={[0.13, 0, 0.03]} castShadow>
-          <boxGeometry args={[7.4, 0.1, 1.5]} />
+      {/* the porch: a roof held up on two leaning posts, above the doorway so the
+          boards and the frame stay visible from above */}
+      <group position={[0, 0, FRONT + 0.75]}>
+        <mesh position={[0, 2.86, -0.25]} rotation={[0.1, 0, 0.02]} castShadow>
+          <boxGeometry args={[WIDE * 2 + 0.5, 0.09, 1.15]} />
           <meshLambertMaterial color={ROOF[2]} />
         </mesh>
         {[-1, 1].map((sx) => (
           <Board
             key={`post${sx}`}
-            p={[sx * 3.1, 1.2, 0.5]}
-            s={[0.13, 2.46, 0.13]}
+            p={[sx * (WIDE - 0.25), 1.33, 0.6]}
+            s={[0.13, 2.66, 0.13]}
             c={TRIM}
-            r={[0, 0, sx * 0.035]}
+            r={[0, 0, sx * 0.03]}
           />
         ))}
-        <Board p={[0, 0.06, 0.1]} s={[4.2, 0.12, 1.3]} c="#3a2c20" />
+        <Board p={[0, 0.05, 0.15]} s={[3.4, 0.1, 1.4]} c="#43301f" />
       </group>
 
-      {/* the lamp over the door: a shade, a bulb, and the light it throws */}
-      <group position={[0, 2.62, FRONT + 0.2]}>
-        <Board p={[0, 0.3, 0]} s={[0.05, 0.6, 0.05]} c="#1b1b1b" />
-        <mesh position={[0, 0, 0]}>
-          <coneGeometry args={[0.24, 0.2, 10]} />
-          <meshLambertMaterial color="#2a241d" />
+      {/* the lamp: a shade under the porch roof, and the light it throws on the
+          boards, the frame and the step */}
+      <group position={[0, 2.5, FRONT + 0.42]}>
+        <Board p={[0, 0.24, 0]} s={[0.04, 0.48, 0.04]} c="#1b1b1b" />
+        <mesh>
+          <coneGeometry args={[0.2, 0.18, 10]} />
+          <meshLambertMaterial color="#33291f" />
         </mesh>
-        <mesh position={[0, -0.1, 0]}>
-          <sphereGeometry args={[0.07, 10, 8]} />
-          <meshBasicMaterial color="#ffd79a" />
+        <mesh position={[0, -0.09, 0]}>
+          <sphereGeometry args={[0.06, 10, 8]} />
+          <meshBasicMaterial color="#ffe0a8" />
         </mesh>
-        <pointLight position={[0, -0.2, 0.2]} intensity={1.5} distance={5} decay={2} color="#ffc07a" />
       </group>
+      <pointLight position={[0, 2.05, FRONT + 0.5]} intensity={9} distance={6.5} decay={2} color="#ffbe74" />
+      {/* a second, weaker one out in front, so the boards and the step have a
+          face rather than a silhouette */}
+      <pointLight position={[0, 1.5, FRONT + 2.4]} intensity={2.6} distance={6} decay={2} color="#ffd7a0" />
 
-      {/* the sign: a board on the building, and the click that walks you in */}
-      <group position={[0, 3.16, FRONT + 0.12]}>
+      {/* the sign on the gable, and the click that walks you in */}
+      <group position={[0, 2.98, FRONT + 0.12]}>
         <mesh onPointerUp={click} castShadow>
-          <boxGeometry args={[3.0, 0.62, 0.1]} />
-          <meshLambertMaterial color="#20170f" />
+          <boxGeometry args={[2.5, 0.5, 0.09]} />
+          <meshLambertMaterial color="#241a11" />
         </mesh>
-        <mesh position={[0, 0, 0.06]}>
-          <planeGeometry args={[2.8, 0.46]} />
-          <meshBasicMaterial color="#f0d5a2" transparent opacity={0.16} />
+        <mesh position={[0, 0, 0.055]}>
+          <planeGeometry args={[2.34, 0.38]} />
+          <meshBasicMaterial color="#f4d9a8" transparent opacity={0.2} />
         </mesh>
-        <Html position={[0, 0, 0.09]} center zIndexRange={[12, 0]} style={{ pointerEvents: 'none' }}>
+        <Html position={[0, 0, 0.08]} center zIndexRange={[12, 0]} style={{ pointerEvents: 'none' }}>
           <div
             style={{
-              color: '#f3ddb6',
-              fontSize: 13,
+              color: '#f7e4c2',
+              fontSize: 12,
               letterSpacing: 3,
               fontWeight: 700,
               whiteSpace: 'nowrap',
@@ -188,17 +218,13 @@ export default function DuelShack({ onEnter = null, label = 'DUEL ROOM' }) {
             {label}
           </div>
         </Html>
-        {/* the two brackets that hold it off the wall */}
-        {[-1, 1].map((sx) => (
-          <Board key={`br${sx}`} p={[sx * 1.1, -0.34, -0.06]} s={[0.06, 0.3, 0.08]} c={TRIM} />
-        ))}
       </group>
 
-      {/* the step up to the door, and the worn ground in front of it */}
-      <Board p={[0, 0.04, FRONT + 1.32]} s={[2.4, 0.08, 0.5]} c="#2e241a" />
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.021, FRONT + 1.1]}>
-        <planeGeometry args={[5.2, 2.2]} />
-        <meshBasicMaterial color="#6a5230" transparent opacity={0.22} />
+      {/* the step, and the worn ground in front of the porch */}
+      <Board p={[0, 0.05, FRONT + 1.62]} s={[2.2, 0.1, 0.55]} c="#3a2a1b" />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.021, FRONT + 1.5]}>
+        <planeGeometry args={[5.0, 2.6]} />
+        <meshBasicMaterial color="#7a5c34" transparent opacity={0.24} />
       </mesh>
     </group>
   );
