@@ -12,6 +12,7 @@ import { attachTtSender, dispatchTt } from './lib/ttLink.js';
 import { useBoard } from './app/useBoard.js';
 import { useVoice } from './app/useVoice.js';
 import { useLookEditor } from './app/useLookEditor.js';
+import AppChrome from './components/AppChrome.jsx';
 import FirstLogin from './components/FirstLogin.jsx';
 import Icon from './components/Icon.jsx';
 import ProfileModal from './components/ProfileModal.jsx';
@@ -1285,88 +1286,7 @@ export default function App() {
           own when the host answers again */}
       <ConnBanner state={netDown ? 'reconnecting' : conn} />
       {roomNotice ? <div className="room-notice" role="status">{roomNotice}</div> : null}
-      <header className={'glass-bar' + (menuOpen ? ' is-open' : '')} ref={watchBar}>
-        <span className="bar-sheen" aria-hidden="true" />
-        <div className="bar-row bar-head">
-          <button
-            className="menu-toggle"
-            onClick={() => setMenuOpen((v) => !v)}
-            aria-label={menuOpen ? 'Close the menu' : 'Open the menu'}
-            aria-expanded={menuOpen}
-            title={menuOpen ? 'Close the menu' : 'Open the menu'}
-          >
-            <Icon name={menuOpen ? 'close' : 'menu'} size={20} />
-            {!menuOpen && board.unread > 0 ? <span className="menu-dot" aria-hidden="true" /> : null}
-          </button>
-          <h1>Future Elite HQ</h1>
-          <span className="badge">{store && store.kind === 'local' ? 'offline brain' : 'live'}</span>
-          <span className="badge role-badge">
-            <span className="role-key">you are</span>
-            <b>{nameLabel || 'signed in'}</b>
-          </span>
-        </div>
-        <div className="bar-drawer">
-          <div className="bar-drawer-inner">
-            <div className="bar-row bar-stats">
-              <div className="stat">
-                <span className="stat-label">Team</span>
-                <span className="stat-value">{members.length}</span>
-              </div>
-              <div className="stat">
-                <span className="stat-label">Unread</span>
-                <span className="stat-value">{board.unread}</span>
-              </div>
-              <div className="stat stat-wide">
-                <span className="stat-label">Department</span>
-                <span className="stat-value">{department || '—'}</span>
-              </div>
-            </div>
-            <div className="bar-row bar-actions">
-              {me.is_admin && (
-                <button className="header-btn" onClick={() => { play.open(); setAdminOpen(true); }} aria-label="Admin" title="Admin">
-                  <Icon name="admin" />
-                  <span className="btn-label">Admin</span>
-                </button>
-              )}
-              <button
-                className="header-btn"
-                onClick={() => setSoundOn((v) => !v)}
-                aria-label={soundOn ? 'Turn the office sound off' : 'Turn the office sound on'}
-                title={soundOn ? 'Turn the office sound off' : 'Turn the office sound on'}
-                aria-pressed={soundOn}
-              >
-                <Icon name={soundOn ? 'sound' : 'mute'} />
-                <span className="btn-label">{soundOn ? 'Sound' : 'Muted'}</span>
-              </button>
-              <button
-                className="header-btn"
-                onClick={() => setPanelHidden((v) => !v)}
-                aria-label={panelHidden ? 'Show the side panel' : 'Hide the side panel'}
-                title={panelHidden ? 'Show the side panel' : 'Hide the side panel'}
-              >
-                <Icon name="panel" />
-                <span className="btn-label">Panel</span>
-              </button>
-              <button className="header-btn" onClick={openBoard} aria-label="Team board" title="Team board">
-                <Icon name="board" />
-                <span className="btn-label">Board</span>
-              </button>
-              <button className="header-btn" onClick={look.startLookEdit} aria-label="My look" title="My look">
-                <Icon name="look" />
-                <span className="btn-label">Look</span>
-              </button>
-              <button className="header-btn" onClick={() => { play.open(); setProfileOpen(true); }} aria-label="Profile" title="Profile">
-                <Icon name="profile" />
-                <span className="btn-label">Profile</span>
-              </button>
-              <button className="header-btn" onClick={logout} aria-label="Sign out" title="Sign out">
-                <Icon name="signout" />
-                <span className="btn-label">Sign out</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      </header>
+      <AppChrome {...{ board, department, logout, look, me, members, menuOpen, nameLabel, openBoard, panelHidden, setAdminOpen, setMenuOpen, setPanelHidden, setProfileOpen, setSoundOn, soundOn, store, watchBar }} />
 
       <main>
         <section className="stage">
