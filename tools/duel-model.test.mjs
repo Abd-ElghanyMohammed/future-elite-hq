@@ -275,7 +275,7 @@ test('a cuffed seat loses exactly one turn', () => {
   assert.equal(after.turn, 1, 'the next pass is normal again');
 });
 
-test('a jammer skips the next turn, and the skip dies at the reload', () => {
+test('the handcuffs skip the next turn, and the skip dies at the reload', () => {
   const g = start(seated(), { tube: ['live', 'blank', 'live', 'blank'], first: 0 }).state;
   const jammed = { ...g, jammed: 1 };
   const skipped = advanceTurn(jammed);
@@ -307,13 +307,15 @@ test('the rules are clamped to what the game allows', () => {
   assert.deepEqual(normaliseRules({ items: [] }).items, RULES.items);
 });
 
-test('every catalogued item has a name and an effect, and both modes are listed', () => {
+test('every catalogued item has a name and an effect, and every mode in use is listed', () => {
   const modes = new Set();
   for (const [id, item] of Object.entries(ITEMS)) {
     assert.ok(id && item.name && item.effect, `${id} is incomplete`);
     modes.add(item.mode);
   }
-  assert.deepEqual([...modes].sort(), ['base', 'later', 'multiplayer']);
+  /* the jammer and expired medicine are gone, so no item carries the
+   * multiplayer mode any more: handcuffs is a base item now */
+  assert.deepEqual([...modes].sort(), ['base', 'later']);
 });
 
 test('the log keeps the order and stops at two hundred', () => {

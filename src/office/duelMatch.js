@@ -60,12 +60,12 @@ export const HP_BY_ROUND = [2, 3, 4];
 export const BASE_ITEMS = ['cigarettes', 'cuffs', 'glass', 'beer', 'saw'];
 export const LATER_ITEMS = ['adrenaline', 'medicine', 'phone', 'inverter'];
 export const MULTIPLAYER_DROPS = ['cuffs', 'medicine'];
-export const MULTIPLAYER_EXTRA = ['jammer', 'remote'];
+export const MULTIPLAYER_EXTRA = ['cuffs'];
 
 /* What a two-human match actually draws from: the original multiplayer pool,
  * which drops handcuffs and expired medicine and adds a jammer. The remote is
  * out because it provably does nothing with two players. */
-export const MULTIPLAYER_POOL = ['cigarettes', 'glass', 'beer', 'saw', 'jammer'];
+export const MULTIPLAYER_POOL = ['cigarettes', 'glass', 'beer', 'saw', 'cuffs'];
 export const MULTIPLAYER_LATER = ['adrenaline', 'phone', 'inverter'];
 
 /* ---- ours, not the original's ------------------------------------------- */

@@ -81,9 +81,8 @@ test('no items in round one, two in round two, four in round three', () => {
   assert.equal(roundRules({ ...m, round: 3 }).itemsPerLoad, 4);
   assert.ok(!roundRules({ ...m, round: 2 }).items.includes('adrenaline'));
   assert.ok(roundRules({ ...m, round: 3 }).items.includes('adrenaline'));
-  assert.ok(!roundRules({ ...m, round: 2 }).items.includes('cuffs'), 'the multiplayer pool drops handcuffs');
-  assert.ok(!roundRules({ ...m, round: 3 }).items.includes('medicine'), 'and expired medicine');
-  assert.ok(roundRules({ ...m, round: 2 }).items.includes('jammer'), 'and adds the jammer');
+  assert.ok(!roundRules({ ...m, round: 3 }).items.includes('medicine'), 'and expired medicine is dropped entirely');
+  assert.ok(roundRules({ ...m, round: 2 }).items.includes('cuffs'), 'and adds the handcuffs');
   assert.equal(roundRules({ ...m, round: 3 }).itemSlots, 4, 'four in hand, the spec hand cap');
 });
 
@@ -93,7 +92,7 @@ test('the numbers are named constants, and the research is what is in them', () 
   assert.deepEqual(MATCH.hpByRound, HP_BY_ROUND);
   assert.deepEqual(HP_BY_ROUND, [2, 3, 4], 'the ladder the spec settles: 2, 3, 4');
   assert.deepEqual(MULTIPLAYER_DROPS, ['cuffs', 'medicine']);
-  assert.deepEqual(MULTIPLAYER_EXTRA, ['jammer', 'remote'], 'and the remote is out with two players');
+  assert.deepEqual(MULTIPLAYER_EXTRA, ['cuffs'], 'and the remote is out with two players');
 });
 
 test('the coin decides the first load and every load after it alternates', () => {

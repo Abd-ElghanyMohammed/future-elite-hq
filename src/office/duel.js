@@ -45,15 +45,13 @@ export const LIMITS = {
  * so an item id is never spelled two different ways in two files. */
 export const ITEMS = {
   cigarettes: { name: 'Cigarettes', mode: 'base', effect: 'restore one health, never past the maximum' },
-  cuffs: { name: 'Handcuffs', mode: 'base', effect: 'the other seat loses their next turn' },
+  cuffs: { name: 'Handcuffs', mode: 'base', effect: 'the other seat loses their next turn; it cannot be used on the same opponent twice in a row, and the skip dies when the tube is reloaded' },
   glass: { name: 'Magnifying glass', mode: 'base', effect: 'reveal the chambered shell to the seat that used it' },
   beer: { name: 'Beer', mode: 'base', effect: 'eject the chambered shell and show it to both seats' },
   saw: { name: 'Handsaw', mode: 'base', effect: 'the next live shell does two points of damage' },
   adrenaline: { name: 'Adrenaline', mode: 'later', effect: 'take one of the other seat items and use it at once' },
-  medicine: { name: 'Expired medicine', mode: 'later', effect: 'restore two health, or cost one; the odds are the rules piece' },
   phone: { name: 'Burner phone', mode: 'later', effect: 'name a random shell after the chambered one, counted from the current shell; it may name the seventh or eighth - the original refusing to is a bug, not a rule' },
   inverter: { name: 'Inverter', mode: 'later', effect: 'flip the chambered shell from live to blank, or back' },
-  jammer: { name: 'Jammer', mode: 'multiplayer', effect: "skip the chosen seat's next turn; the skip dies when the tube is reloaded" },
 };
 
 export const ITEM_IDS = Object.keys(ITEMS);
@@ -275,7 +273,6 @@ export function itemBlocked(state, seat, itemId) {
    * rules document says so in as many words, so it is allowed and spent rather
    * than refused. */
   if (itemId === 'cuffs' && state.cuffed === 1 - seat) return 'they are already cuffed';
-  if (itemId === 'jammer' && state.jammed === 1 - seat) return 'they are already jammed';
   if (itemId === 'beer' && !state.tube.length) return 'there is nothing to eject';
   if (itemId === 'glass' && state.revealedTo === seat) return 'you have already looked';
   if (itemId === 'adrenaline' && !state.seats[1 - seat].items.length) return 'they have nothing to take';
