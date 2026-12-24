@@ -21,6 +21,7 @@ import { WalkSurface, WalkMarker, BoardNear, TtNear, DeskNear } from './office/N
 import { CameraRig, FirstPerson } from './office/Camera.jsx';
 import { TRACE } from '../office/trace.js';
 import { shortArc, insideRect, crosses, routeFor, walkable, TAG_EDGE, MEET_ROOMS } from '../office/walk.js';
+import { WOOD_A, WOOD_B, WALL, WALL_BAND, SKIRT, CEIL, SCALE_MAX, SCALE_MIN, POS_Y_MAX } from '../office/palette.js';
 import { Character, spreadTags, NameTag, MicBadge } from './office/Character.jsx';
 import { Bookshelf, SideTable, FloorLamp, RoomRug, DepartmentLabel } from './office/Furniture.jsx';
 import { WALL_H } from '../office/plan.js';
@@ -44,13 +45,6 @@ const CAM_R = 34;
 // plan-view blobs.
 
 // the shortest way round from one heading to another
-const WOOD_A = '#e0c9a6';
-const WOOD_B = '#d6bd97';
-const WALL = '#f1ece2';
-const WALL_BAND = '#e2dbcd';
-const SKIRT = '#4a4640';
-const CEIL = '#efeae0';
-
 // Where a member steps out to when their look is being edited: forward of
 // their desk into open floor, far enough from every other seat that no desk
 // or colleague stands between the camera and the whole figure.
@@ -242,10 +236,6 @@ function Window({ x }) {
  */
 // every prop in this scene is authored at a scale between 0.05 and 1.25, so
 // anything outside this band is a bad value, not a design
-const SCALE_MAX = 2;
-const SCALE_MIN = 0.05;
-const POS_Y_MAX = 20;
-
 function SceneGuard() {
   const { scene } = useThree();
   const last = useRef(-1);
