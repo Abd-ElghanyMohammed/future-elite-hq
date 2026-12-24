@@ -247,7 +247,15 @@ function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false }) {
  * receiver and the fore-end, a hand on each, the trigger hand at the edge of
  * the frame and the fore-end hand in toward the middle, and the muzzle still
  * converging on the other player. */
-export const HOLD = { position: [-0.473, 0.984, 0.066], rotation: [-0.13, 0.22, 0] };
+/* The hold, framed so the seat camera sees the weapon in profile rather than
+ * end-on: the butt is down and to the player's right, further from the eye than
+ * the barrel, and the gun lies on a diagonal across the lower frame, so the
+ * eye reads barrel, fore-end, receiver and stock along their length. The axis
+ * still passes through the other player's head - (0, 1.275, 2.16) in this
+ * frame - so the weapon reads as held toward the dealer, not laid on the
+ * table. Earlier numbers aimed the axis near the eye itself, which put the
+ * butt's end cap in the middle of the frame as the largest shape in it. */
+export const HOLD = { position: [-0.72, 0.78, 0.22], rotation: [-0.235, 0.355, 0] };
 
 export const GRIP_R = { position: [0.09, 0.075, 0.63], rotation: [Math.PI / 2, 0, 0] };
 

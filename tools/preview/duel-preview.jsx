@@ -18,7 +18,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Canvas, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import DuelSeatView, { DuelStandingView } from '../../src/components/office/DuelSeat.jsx';
+import DuelSeatView, { DuelStandingView, HOLD } from '../../src/components/office/DuelSeat.jsx';
 import DuelRoom from '../../src/components/office/DuelRoom.jsx';
 import DuelHud from '../../src/components/office/DuelHud.jsx';
 import DuelShack from '../../src/components/office/DuelShack.jsx';
@@ -29,6 +29,17 @@ import '../../src/styles.css';
 
 const params = new URLSearchParams(location.search);
 const state = params.get('state') || 'play';
+
+/* ?hold=x,y,z,rx,ry - move the raised weapon from the query while judging the
+ * seat camera, so a pose can be tried without editing HOLD and rebuilding. */
+const holdParam = params.get('hold');
+if (holdParam) {
+  const v = holdParam.split(',').map(Number);
+  if (v.length >= 5 && v.every((n) => Number.isFinite(n))) {
+    HOLD.position = [v[0], v[1], v[2]];
+    HOLD.rotation = [v[3], v[4], 0];
+  }
+}
 
 const match = {
   id: 'preview',
