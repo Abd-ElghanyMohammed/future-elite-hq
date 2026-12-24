@@ -32,17 +32,15 @@ LATER_ITEMS = ["adrenaline", "phone", "inverter"]
 # The pool is the one he published: cigarettes, glass, beer, saw, burner phone,
 # inverter, adrenaline, jammer. Handcuffs are out, and the jammer is the item
 # that takes the other seat's turn.
-MULTIPLAYER_POOL = [
-    "cigarettes",
-    "glass",
-    "beer",
-    "saw",
-    "phone",
-    "inverter",
-    "adrenaline",
-    "jammer",
-]
-MULTIPLAYER_LATER = []
+#
+# It arrives in two parts, which is the original's shape and what the greeter
+# says out loud ("من الجولة التالتة بينزل الأدرينالين"): round two deals from the
+# four that need no explaining, and the third round - the only round he gives a
+# count for, four a load - deals from all eight.
+BASE_POOL = ["cigarettes", "glass", "beer", "saw"]
+LATER_POOL = ["phone", "inverter", "adrenaline", "jammer"]
+MULTIPLAYER_POOL = [*BASE_POOL, *LATER_POOL]
+MULTIPLAYER_LATER = list(LATER_POOL)
 # Faded charges, by round. They are his, and they are the third round's alone: the
 # health a round gives is the round's number plus the faded charges on top, and a
 # faded charge never heals back. Once only the faded are left, a cigarette does
@@ -102,7 +100,7 @@ def round_rules(match: dict) -> dict:
         "hpMax": hp + faded,
         "faded": faded,
         "itemsPerLoad": per_load,
-        "items": [*MULTIPLAYER_POOL, *MULTIPLAYER_LATER] if advanced else list(MULTIPLAYER_POOL),
+        "items": [*MULTIPLAYER_POOL] if advanced else list(BASE_POOL),
         "itemSlots": MATCH["itemSlots"],
         "damage": {"live": 1, "sawed": 2},
     }

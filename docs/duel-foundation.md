@@ -522,8 +522,11 @@ judgement.
 - **The pool** **[V]**: cigarettes, magnifying glass, beer, handsaw, burner
   phone, inverter, adrenaline, jammer. Handcuffs, expired medicine and the remote
   are dropped entirely, and the jammer is the item that skips the other seat's
-  next turn. **[J]** The pool is one list, dealt from round two with no items
-  held back for later rounds: his list does not divide them, so this is ours.
+  next turn. **[J]** The pool arrives in two parts, which is the original's
+  shape and what the greeter says out loud ("من الجولة التالتة بينزل
+  الأدرينالين"): round two deals from cigarettes, glass, beer and saw, and the
+  third round deals four from all eight. His list does not divide them; the
+  division is ours, and it is the one the room already tells players.
 - **Jammer** **[V]** for the effect, **[J]** for the multiplayer balance:
   it cannot be used on two of the seat's own turns in a row, and the skip dies
   when the tube is reloaded.

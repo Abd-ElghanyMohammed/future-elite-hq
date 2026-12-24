@@ -384,13 +384,30 @@ def test_the_view_fixture_the_client_attacks_is_what_the_server_sends():
     on_disk = json.loads((root / "tools" / "fixtures" / "duel-views.json").read_text())
     assert on_disk == json.loads(json.dumps(make_duel_views.views()))
 
-def test_the_pool_is_the_eight_he_published():
-    """His list, over the code and over the doc: handcuffs out, jammer in."""
-    pool = round_rules(started(round_no=2))["items"]
-    assert sorted(pool) == sorted(
-        ["cigarettes", "glass", "beer", "saw", "phone", "inverter", "adrenaline", "jammer"]
-    )
+def test_the_pool_is_the_eight_he_published_and_arrives_in_two_parts():
+    """His list, over the code and over the doc: handcuffs out, jammer in. Round
+    two deals the four that need no explaining; the third round deals all eight,
+    which is what the greeter tells the room."""
+    base = ["cigarettes", "glass", "beer", "saw"]
+    later = ["phone", "inverter", "adrenaline", "jammer"]
+    assert sorted(round_rules(started(round_no=1))["items"]) == sorted(base)
+    assert sorted(round_rules(started(round_no=2))["items"]) == sorted(base)
+    assert sorted(round_rules(started(round_no=3))["items"]) == sorted(base + later)
     assert "cuffs" not in facts.ITEMS
+
+
+def test_round_two_never_deals_an_advanced_item_and_round_three_can():
+    advanced = {"phone", "inverter", "adrenaline", "jammer"}
+    two = started(round_no=2)
+    for step in range(60):
+        dealt = rules.deal_items(match=two, seat=0, rng=lambda step=step: step / 60)
+        assert not (set(dealt) & advanced), f"round two dealt {dealt}"
+
+    three = started(round_no=3)
+    seen = set()
+    for step in range(60):
+        seen.update(rules.deal_items(match=three, seat=0, rng=lambda step=step: step / 60))
+    assert seen & advanced, "round three never deals an advanced item"
 
 
 def test_handcuffs_are_in_no_pool_and_no_deal():
