@@ -14,6 +14,8 @@ from types import SimpleNamespace
 
 from starlette.websockets import WebSocketState
 
+from app.game.match import away
+
 from app.api import duel_table as duel_ws
 
 
@@ -273,6 +275,86 @@ def test_a_member_cannot_take_back_an_invite_that_is_not_theirs():
         assert b.last("duel.withdrawn") is None
 
     run(scenario())
+
+async def _match_in_progress(a, b):
+    """Two seats at one table, the way accept leaves them."""
+    await duel_ws._invite(member("a", "A"), {"to": "b"})
+    challenge = b.last("duel.invited")["challenge"]["id"]
+    await duel_ws._accept(member("b", "B"), {"challenge": challenge})
+    match_id = duel_ws.table.by_member["a"]
+    assert duel_ws.table.by_member.get("b") == match_id
+    return match_id
+
+
+def test_both_seats_leaving_releases_them_for_the_next_match():
+    """What the live host did: both players drop, the match is cancelled, and
+    neither can invite anybody again. Both seats have to be released."""
+
+    async def scenario():
+        a, b = two_seats()
+        match_id = await _match_in_progress(a, b)
+
+        for seat, who in ((0, "a"), (1, "b")):
+            match = away(duel_ws.table.matches[match_id], seat, duel_ws._now_ms())
+            duel_ws.table.keep(match)
+
+        assert duel_ws.table.matches == {}, "a cancelled match is still a table"
+        assert "a" not in duel_ws.table.by_member
+        assert "b" not in duel_ws.table.by_member
+
+        fresh = await _match_in_progress(a, b)
+        assert fresh
+        assert duel_ws.table.by_member.get("a") == fresh
+
+    run(scenario())
+
+
+def test_a_forfeit_when_the_hold_runs_out_releases_both_seats():
+    async def scenario():
+        a, b = two_seats()
+        match_id = await _match_in_progress(a, b)
+
+        gone = away(duel_ws.table.matches[match_id], 0, duel_ws._now_ms() - 120000)
+        duel_ws.table.keep(gone)
+        await duel_ws.hold(match_id, 0)
+
+        assert duel_ws.table.matches == {}, "a forfeited match is still a table"
+        assert "a" not in duel_ws.table.by_member
+        assert "b" not in duel_ws.table.by_member
+
+    run(scenario())
+
+
+def test_a_member_who_arrives_bound_to_a_dead_match_is_released():
+    """The players a previous deploy stranded: their stored match is cancelled,
+    so every invite they send is refused with "already at a table"."""
+
+    async def scenario():
+        a, b = two_seats()
+        match_id = await _match_in_progress(a, b)
+        duel_ws.table.matches[match_id] = {**duel_ws.table.matches[match_id], "phase": "cancelled"}
+
+        assert duel_ws.table.release_if_finished("a") is True
+        assert "a" not in duel_ws.table.by_member
+
+        await duel_ws._invite(member("a", "A"), {"to": "b"})
+        assert b.last("duel.invited") is not None
+        assert a.last("duel.error") is None
+
+    run(scenario())
+
+
+def test_no_path_stores_a_match_behind_keep():
+    """One place ends a match, and that place releases its seats. A raw store is
+    how the cancelled table stranded both players in the first place."""
+    import pathlib
+    import re
+
+    root = pathlib.Path(__file__).resolve().parents[1]
+    for name in ("app/api/duel_table.py", "app/api/duel_ws.py"):
+        text = (root / name).read_text()
+        assert not re.search(r"table\.matches\[[^\]]+\]\s*=", text), f"{name} stores a match without keep()"
+
 
 def main() -> None:
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]

@@ -95,8 +95,12 @@ async def duel_socket(websocket: WebSocket, token: str | None = Query(default=No
         held = table.by_member.get(me)
         if held and table.matches.get(held):
             match = back(table.matches[held], seat_of_member(table.matches[held], me), _now_ms())
-            table.matches[held] = match
+            table.keep(match)
     await table.online()
+    # a finished match is not a table to sit at: release this member rather than
+    # handing them a dead one and refusing every invite they send
+    async with table.lock:
+        table.release_if_finished(me)
     match = _match_of(member)
     if match is not None:
         await table.send_state(match)
@@ -141,7 +145,8 @@ async def duel_socket(websocket: WebSocket, token: str | None = Query(default=No
             if held and table.matches.get(held):
                 seat = seat_of_member(table.matches[held], me)
                 match = away(table.matches[held], seat, _now_ms())
-                table.matches[held] = match
+                # the second seat leaving cancels the match: keep() releases both
+                table.keep(match)
                 deadline = (
                     match["away"][seat]["deadline"]
                     if seat is not None and match["away"][seat]
