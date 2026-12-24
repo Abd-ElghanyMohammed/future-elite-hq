@@ -13,6 +13,7 @@ import random
 from .duel import (
     ITEMS,
     close_steal,
+    give_item,
     mark_seated,
     new_game,
     pause,
@@ -148,6 +149,27 @@ def seat_of_member(match: dict, member_id: str) -> int | None:
     return None
 
 
+def deal_hand(match: dict, seat: int, rng=None) -> list[str]:
+    """The items one seat is dealt when a round begins.
+
+    Nothing in round one, two from the base four in round two, four from all
+    eight in round three - the round's own rules say which pool and how many, and
+    nothing is dealt past what a seat can hold. The hand is dealt once per round:
+    a reload inside the round leaves it alone.
+    """
+    rng = rng or random.random
+    if not match or seat not in (0, 1):
+        return []
+    rules = round_rules(match)
+    pool = rules["items"]
+    if not pool or not rules["itemsPerLoad"]:
+        return []
+    game = match.get("game")
+    held = len(game["seats"][seat]["items"]) if game and game.get("seats") else 0
+    count = min(rules["itemsPerLoad"], max(0, rules["itemSlots"] - held))
+    return [pool[min(len(pool) - 1, max(0, int(rng() * len(pool))))] for _ in range(count)]
+
+
 def begin_round(
     match: dict, *, tube: list, now: int | None = None, rng=None
 ) -> tuple[dict, str | None]:
@@ -170,6 +192,10 @@ def begin_round(
     state, problem = start(game, tube=tube, first=holder_for_load(base), now=stamp)
     if problem:
         return match, problem
+    # the round's hands: nobody called this, so no item ever entered play
+    for seat in (0, 1):
+        for item in deal_hand({**base, "game": state}, seat, rng):
+            state = give_item(state, seat, item)
     loaded = load_started({**base, "game": state}, stamp)
     return statbook.bump(loaded, holder_for_load(base), "loaded", len(tube)), None
 

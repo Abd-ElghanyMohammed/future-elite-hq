@@ -21,6 +21,13 @@ from app.game.match import begin_round, match_view, new_match, round_rules, take
 TUBE = ["live", "blank", "live", "blank"]
 
 
+def room_for(game, seat=0):
+    """The round deals its own hand now, so a test that hands out a particular
+    item has to start from an empty hand or it hits the four-item cap."""
+    game["seats"][seat]["items"] = []
+    return game
+
+
 def fixed(value):
     return lambda: value
 
@@ -97,6 +104,7 @@ def test_the_deal_never_passes_the_four_a_seat_can_hold_and_draws_from_the_round
 
     round_match = started(round_no=3)
     game = round_match["game"]
+    game["seats"][0]["items"] = []  # start empty: the round itself dealt a hand
     for item in ("beer", "saw", "glass"):
         game = give_item(game, 0, item)
     assert len(rules.deal_items(match={**round_match, "game": game}, seat=0, rng=fixed(0.0))) == 1
@@ -133,7 +141,7 @@ def test_a_live_at_yourself_costs_the_health_and_the_turn():
 def test_the_saw_doubles_the_next_live_shell_and_dies_with_the_turn():
     match = started(["live", "blank", "live", "blank"], round_no=3)
     _m, sawed, _e, problem = rules.use_item(
-        match=match, game=give_item(match["game"], 0, "saw"), by=0, item="saw"
+        match=match, game=give_item(room_for(match["game"], 0), 0, "saw"), by=0, item="saw"
     )
     assert problem is None
     assert sawed["sawed"] is True
@@ -171,7 +179,7 @@ def test_a_round_ends_on_a_live_shell_that_takes_the_last_health_and_the_match_b
     # faded band at all)
     match["game"]["seats"][1]["hp"] = 1
     _m, sawed, _e, _p = rules.use_item(
-        match=match, game=give_item(match["game"], 0, "saw"), by=0, item="saw"
+        match=match, game=give_item(room_for(match["game"], 0), 0, "saw"), by=0, item="saw"
     )
     next_match, game, events, _p2 = rules.resolve_shot(match=match, game=sawed, by=0, at="other")
     assert game["phase"] == "over"
@@ -186,7 +194,7 @@ def test_the_second_round_win_ends_the_match_not_the_round():
     match = {**match, "roundWins": [1, 0]}
     match["game"]["seats"][1]["hp"] = 1
     _m, sawed, _e, _p = rules.use_item(
-        match=match, game=give_item(match["game"], 0, "saw"), by=0, item="saw"
+        match=match, game=give_item(room_for(match["game"], 0), 0, "saw"), by=0, item="saw"
     )
     next_match, _g, events, _p2 = rules.resolve_shot(match=match, game=sawed, by=0, at="other")
     assert next_match["phase"] == "over"
@@ -199,16 +207,18 @@ def test_the_second_round_win_ends_the_match_not_the_round():
 
 def test_a_cigarette_heals_one_and_clamps_at_the_maximum():
     match = started(round_no=3)
+    # a round three hand is full, so make room for the cigarette this is about
+    match["game"]["seats"][0]["items"] = []
     hurt = copy.deepcopy(match)
     # one point above the faded band, which is the lowest a cigarette still works
     hurt["game"]["seats"][0]["hp"] = hurt["game"]["seats"][0]["faded"] + 1
     _m, healed, _e, problem = rules.use_item(
-        match=hurt, game=give_item(hurt["game"], 0, "cigarettes"), by=0, item="cigarettes"
+        match=hurt, game=give_item(room_for(hurt["game"], 0), 0, "cigarettes"), by=0, item="cigarettes"
     )
     assert problem is None
     assert healed["seats"][0]["hp"] == hurt["game"]["seats"][0]["faded"] + 2
     _m2, full, _e2, _p2 = rules.use_item(
-        match=match, game=give_item(match["game"], 0, "cigarettes"), by=0, item="cigarettes"
+        match=match, game=give_item(room_for(match["game"], 0), 0, "cigarettes"), by=0, item="cigarettes"
     )
     assert full["seats"][0]["hp"] == full["seats"][0]["hpMax"]
     assert "cigarettes" not in full["seats"][0]["items"]
@@ -217,7 +227,7 @@ def test_a_cigarette_heals_one_and_clamps_at_the_maximum():
 def test_the_jammer_skips_the_other_seat_and_sets_the_no_repeat_mark():
     match = started(round_no=2)
     _m, game, _e, problem = rules.use_item(
-        match=match, game=give_item(match["game"], 0, "jammer"), by=0, item="jammer"
+        match=match, game=give_item(room_for(match["game"], 0), 0, "jammer"), by=0, item="jammer"
     )
     assert problem is None
     assert game["cuffed"] == 1
@@ -228,7 +238,7 @@ def test_the_jammer_skips_the_other_seat_and_sets_the_no_repeat_mark():
 def test_the_glass_shows_the_chambered_shell_to_the_seat_that_used_it_only():
     match = started(["live", "blank", "live", "blank"], round_no=2)
     _m, game, _e, _p = rules.use_item(
-        match=match, game=give_item(match["game"], 0, "glass"), by=0, item="glass"
+        match=match, game=give_item(room_for(match["game"], 0), 0, "glass"), by=0, item="glass"
     )
     assert public_view(game, 0)["chamber"] == "live"
     assert public_view(game, 1)["chamber"] is None
@@ -237,7 +247,7 @@ def test_the_glass_shows_the_chambered_shell_to_the_seat_that_used_it_only():
 def test_a_beer_ejects_the_chambered_shell_and_shows_it_to_both():
     match = started(["live", "blank", "live", "blank"], round_no=2)
     _m, game, _e, _p = rules.use_item(
-        match=match, game=give_item(match["game"], 0, "beer"), by=0, item="beer"
+        match=match, game=give_item(room_for(match["game"], 0), 0, "beer"), by=0, item="beer"
     )
     assert len(game["tube"]) == 3
     assert game["ejected"] == "live"
@@ -248,7 +258,7 @@ def test_a_beer_ejects_the_chambered_shell_and_shows_it_to_both():
 def test_a_beer_over_the_last_shell_ends_the_turn_and_reloads():
     match = started(["blank", "live"], round_no=2)
     m1, first, _e1, _p1 = rules.resolve_shot(match=match, game=match["game"], by=0, at="self")
-    _m, game, _e, _p = rules.use_item(match=m1, game=give_item(first, 0, "beer"), by=0, item="beer")
+    _m, game, _e, _p = rules.use_item(match=m1, game=give_item(room_for(first, 0), 0, "beer"), by=0, item="beer")
     assert len(game["tube"]) == rules.DEFAULT_LOAD
     assert game["turn"] == 1
 
@@ -256,11 +266,11 @@ def test_a_beer_over_the_last_shell_ends_the_turn_and_reloads():
 def test_the_inverter_flips_the_chambered_shell():
     match = started(["live", "blank", "live", "blank"], round_no=2)
     _m, game, _e, _p = rules.use_item(
-        match=match, game=give_item(match["game"], 0, "inverter"), by=0, item="inverter"
+        match=match, game=give_item(room_for(match["game"], 0), 0, "inverter"), by=0, item="inverter"
     )
     assert game["tube"][0] == "blank"
     _m2, back, _e2, _p2 = rules.use_item(
-        match=match, game=give_item(game, 0, "inverter"), by=0, item="inverter"
+        match=match, game=give_item(room_for(game, 0), 0, "inverter"), by=0, item="inverter"
     )
     assert back["tube"][0] == "live"
 
@@ -268,7 +278,7 @@ def test_the_inverter_flips_the_chambered_shell():
 def test_the_phone_names_a_shell_after_the_chambered_one_and_only_that_seat_hears_it():
     match = started(["live", "blank", "live", "blank"], round_no=3)
     _m, game, _e, problem = rules.use_item(
-        match=match, game=give_item(match["game"], 0, "phone"), by=0, item="phone"
+        match=match, game=give_item(room_for(match["game"], 0), 0, "phone"), by=0, item="phone"
     )
     assert problem is None
     called = public_view(game, 0)["called"]
@@ -282,7 +292,7 @@ def test_the_phone_call_walks_toward_the_chamber_and_arrives():
     tube = ["blank", "blank", "blank", "blank", "live", "live", "live", "live"]
     match = started(tube, round_no=3)
     m1, game, _e, _p = rules.use_item(
-        match=match, game=give_item(match["game"], 0, "phone"), by=0, item="phone", rng=fixed(0.2)
+        match=match, game=give_item(room_for(match["game"], 0), 0, "phone"), by=0, item="phone", rng=fixed(0.2)
     )
     assert public_view(game, 0)["called"]["index"] == 2
     m2, shot, _e2, _p2 = rules.resolve_shot(match=m1, game=game, by=0, at="self")
@@ -295,7 +305,9 @@ def test_the_phone_call_walks_toward_the_chamber_and_arrives():
 
 def test_adrenaline_takes_one_of_the_other_seat_items_and_uses_it_at_once():
     match = started(round_no=3)
-    game = give_item(give_item(match["game"], 0, "adrenaline"), 1, "beer")
+    match["game"]["seats"][0]["items"] = []
+    match["game"]["seats"][1]["items"] = []
+    game = give_item(give_item(room_for(match["game"], 0), 0, "adrenaline"), 1, "beer")
     _m, out, events, problem = rules.use_item(
         match=match, game=game, by=0, item="adrenaline", steal="beer"
     )
@@ -307,7 +319,10 @@ def test_adrenaline_takes_one_of_the_other_seat_items_and_uses_it_at_once():
 
 def test_a_stolen_adrenaline_goes_into_the_hand_instead_of_chaining():
     match = started(round_no=3)
-    game = give_item(give_item(match["game"], 0, "adrenaline"), 1, "adrenaline")
+    # the hand is dealt now, so make room for the two this test hands out
+    match["game"]["seats"][0]["items"] = []
+    match["game"]["seats"][1]["items"] = []
+    game = give_item(give_item(room_for(match["game"], 0), 0, "adrenaline"), 1, "adrenaline")
     _m, out, _e, _p = rules.use_item(match=match, game=game, by=0, item="adrenaline")
     assert "adrenaline" in out["seats"][0]["items"]
     assert "adrenaline" not in out["seats"][1]["items"]
@@ -315,6 +330,8 @@ def test_a_stolen_adrenaline_goes_into_the_hand_instead_of_chaining():
 
 def test_an_item_the_seat_does_not_hold_is_refused_by_the_model_not_resolved():
     match = started(round_no=2)
+    # an empty hand, so the item is certainly not held
+    match["game"]["seats"][0]["items"] = []
     _m, game, events, problem = rules.use_item(match=match, game=match["game"], by=0, item="beer")
     assert problem == "you do not have it"
     assert events == []
@@ -400,12 +417,14 @@ def test_round_two_never_deals_an_advanced_item_and_round_three_can():
     advanced = {"phone", "inverter", "adrenaline", "jammer"}
     two = started(round_no=2)
     for step in range(60):
+        two["game"]["seats"][0]["items"] = []  # a hand with room, so the draw happens
         dealt = rules.deal_items(match=two, seat=0, rng=lambda step=step: step / 60)
         assert not (set(dealt) & advanced), f"round two dealt {dealt}"
 
     three = started(round_no=3)
     seen = set()
     for step in range(60):
+        three["game"]["seats"][0]["items"] = []
         seen.update(rules.deal_items(match=three, seat=0, rng=lambda step=step: step / 60))
     assert seen & advanced, "round three never deals an advanced item"
 
@@ -421,6 +440,7 @@ def test_handcuffs_are_in_no_pool_and_no_deal():
 
 def test_round_three_deals_four_items_a_load():
     match = started(round_no=3)
+    match["game"]["seats"][0]["items"] = []  # an empty hand has room for the four
     dealt = rules.deal_items(match=match, seat=0, rng=fixed(0.5))
     assert len(dealt) == 4
 
@@ -443,7 +463,7 @@ def test_a_cigarette_heals_and_clamps_in_rounds_one_and_two():
         hurt = copy.deepcopy(match["game"])
         hurt["seats"][0]["hp"] = seat["hpMax"] - 1
         _m, healed, _e, problem = rules.use_item(
-            match=match, game=give_item(hurt, 0, "cigarettes"), by=0, item="cigarettes"
+            match=match, game=give_item(room_for(hurt, 0), 0, "cigarettes"), by=0, item="cigarettes"
         )
         assert problem is None
         assert healed["seats"][0]["hp"] == seat["hpMax"]
@@ -451,6 +471,7 @@ def test_a_cigarette_heals_and_clamps_in_rounds_one_and_two():
 
 def test_at_the_faded_band_a_cigarette_heals_nothing_and_damage_ends_the_round():
     match = started(round_no=3)
+    match["game"]["seats"][0]["items"] = []  # room for the cigarette
     seat = match["game"]["seats"][0]
     assert seat["faded"] == 2
 
@@ -458,7 +479,7 @@ def test_at_the_faded_band_a_cigarette_heals_nothing_and_damage_ends_the_round()
     game = copy.deepcopy(match["game"])
     game["seats"][0]["hp"] = seat["hpMax"] - 1
     _m, healed, _e, _p = rules.use_item(
-        match=match, game=give_item(game, 0, "cigarettes"), by=0, item="cigarettes"
+        match=match, game=give_item(room_for(game, 0), 0, "cigarettes"), by=0, item="cigarettes"
     )
     assert healed["seats"][0]["hp"] == seat["hpMax"]
 
@@ -466,7 +487,7 @@ def test_at_the_faded_band_a_cigarette_heals_nothing_and_damage_ends_the_round()
     game2 = copy.deepcopy(match["game"])
     game2["seats"][0]["hp"] = 2
     _m, same, _e, _p = rules.use_item(
-        match=match, game=give_item(game2, 0, "cigarettes"), by=0, item="cigarettes"
+        match=match, game=give_item(room_for(game2, 0), 0, "cigarettes"), by=0, item="cigarettes"
     )
     assert same["seats"][0]["hp"] == 2
 
@@ -474,6 +495,44 @@ def test_at_the_faded_band_a_cigarette_heals_nothing_and_damage_ends_the_round()
     shot = damage(game2, 0, 1)
     assert shot["phase"] == "over"
     assert shot["seats"][0]["hp"] == 0
+
+
+def test_a_round_deals_a_hand_and_round_one_deals_nothing():
+    """The bug this covers was not the draw: it was that nobody called it, so no
+    item ever entered play. So this starts real rounds and looks at the hands."""
+    one = started(round_no=1)
+    assert [s["items"] for s in one["game"]["seats"]] == [[], []]
+
+    two = started(round_no=2)
+    hands = [s["items"] for s in two["game"]["seats"]]
+    assert [len(h) for h in hands] == [2, 2]
+    base = {"cigarettes", "glass", "beer", "saw"}
+    assert all(set(h) <= base for h in hands), hands
+
+    three = started(round_no=3)
+    hands = [s["items"] for s in three["game"]["seats"]]
+    assert [len(h) for h in hands] == [4, 4]
+    everything = {"cigarettes", "glass", "beer", "saw", "phone", "inverter", "adrenaline", "jammer"}
+    assert all(set(h) <= everything for h in hands)
+
+
+def test_a_reload_inside_the_round_leaves_the_hand_alone():
+    match = started(round_no=2)
+    before = [list(s["items"]) for s in match["game"]["seats"]]
+    assert all(before), "round two deals a hand to test this with"
+    _m, game, events = rules._reload_round(match, match["game"], count=4, rng=fixed(0.5))
+    assert any(e["kind"] == "reload" for e in events)
+    assert [list(s["items"]) for s in game["seats"]] == before
+
+
+def test_a_new_round_clears_the_old_hand_instead_of_stacking():
+    match = started(round_no=2)
+    assert all(len(s["items"]) == 2 for s in match["game"]["seats"])
+    between = {**match, "phase": "between"}
+    nxt, problem = begin_round(between, tube=["live", "blank", "live", "blank"], now=0, rng=fixed(0.5))
+    assert problem is None
+    assert nxt["round"] == 3
+    assert [len(s["items"]) for s in nxt["game"]["seats"]] == [4, 4]
 
 
 def main() -> None:
