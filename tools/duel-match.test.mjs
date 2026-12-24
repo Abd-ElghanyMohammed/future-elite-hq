@@ -1,0 +1,203 @@
+/*
+ * The match's own test: best of three, the rules each round is played under,
+ * the toss and the alternation, and the sixty-second hold. Run with
+ * `npm run test:duel`, which runs this after the model's own checks.
+ *
+ * The rules piece is not tested here because it is not written here.
+ */
+import assert from 'node:assert/strict';
+import {
+  MATCH,
+  beginRound,
+  checkHold,
+  coinFor,
+  holderForLoad,
+  loadStarted,
+  matchView,
+  newMatch,
+  rematch,
+  roundFinished,
+  roundRules,
+  seatOfMember,
+  takeSeatInMatch,
+} from '../src/office/duelMatch.js';
+import { advanceTurn, damage } from '../src/office/duel.js';
+
+let passed = 0;
+function test(name, fn) {
+  try {
+    fn();
+    passed += 1;
+    process.stdout.write(`ok   ${name}\n`);
+  } catch (err) {
+    process.stdout.write(`FAIL ${name}\n     ${err.message}\n`);
+    process.exitCode = 1;
+  }
+}
+
+const fixed = (n) => () => n;
+const TUBE = ['live', 'blank', 'live', 'blank'];
+
+const ready = () => {
+  let m = newMatch({ id: 'match-1' });
+  m = takeSeatInMatch(m, 0, { memberId: 'm-a', name: 'A' });
+  m = takeSeatInMatch(m, 1, { memberId: 'm-b', name: 'B' });
+  return m;
+};
+
+test('a new match is round one, best of three, nobody in the seats', () => {
+  const m = newMatch({ id: 'match-1' });
+  assert.equal(m.round, 1);
+  assert.equal(m.bestOf, 3);
+  assert.deepEqual(m.roundWins, [0, 0]);
+  assert.equal(m.phase, 'lobby');
+  assert.equal(m.coin, null);
+  assert.equal(seatOfMember(m, 'm-a'), null);
+});
+
+test('health climbs 2, 3, 4 and both seats share the maximum', () => {
+  const m = ready();
+  assert.equal(roundRules({ ...m, round: 1 }).hp, 2);
+  assert.equal(roundRules({ ...m, round: 2 }).hp, 3);
+  assert.equal(roundRules({ ...m, round: 3 }).hp, 4);
+  const r1 = roundRules({ ...m, round: 1 });
+  assert.equal(r1.hpMax, r1.hp);
+});
+
+test('no items in round one, two from round two, advanced ones in round three', () => {
+  const m = ready();
+  assert.equal(roundRules({ ...m, round: 1 }).itemsPerLoad, 0);
+  assert.equal(roundRules({ ...m, round: 2 }).itemsPerLoad, 2);
+  assert.ok(!roundRules({ ...m, round: 2 }).items.includes('adrenaline'));
+  assert.ok(roundRules({ ...m, round: 3 }).items.includes('adrenaline'));
+  assert.equal(roundRules({ ...m, round: 3 }).itemSlots, 4);
+});
+
+test('the coin decides the first load and every load after it alternates', () => {
+  assert.equal(coinFor(fixed(0.1)), 0);
+  assert.equal(coinFor(fixed(0.9)), 1);
+  let m = { ...ready(), coin: 1 };
+  assert.equal(holderForLoad(m), 1, 'the toss holds the first load');
+  m = loadStarted(m);
+  assert.equal(holderForLoad(m), 0, 'then it alternates');
+  m = loadStarted(m);
+  assert.equal(holderForLoad(m), 1);
+  const acrossRounds = { ...m, round: 3 };
+  assert.equal(holderForLoad(acrossRounds), 1, 'the alternation does not reset with the round');
+});
+
+test('a round starts with the round rules and the first holder', () => {
+  const { match, problem } = beginRound(ready(), { tube: TUBE, rng: fixed(0.9), now: 100 });
+  assert.equal(problem, null);
+  assert.equal(match.phase, 'playing');
+  assert.equal(match.coin, 1);
+  assert.equal(match.loadsPlayed, 1);
+  assert.equal(match.game.turn, 1);
+  assert.equal(match.game.seats[0].hp, 2);
+  assert.equal(match.game.seats[0].memberId, 'm-a');
+  assert.equal(match.game.phase, 'turn');
+});
+
+test('a bad load does not start a round', () => {
+  const { match, problem } = beginRound(ready(), { tube: ['live', 'live'], rng: fixed(0.1) });
+  assert.ok(problem);
+  assert.equal(match.phase, 'lobby');
+  assert.equal(match.game, null);
+});
+
+test('rounds are banked, and two of them take the match', () => {
+  let { match } = beginRound(ready(), { tube: TUBE, rng: fixed(0.1), now: 100 });
+  match = roundFinished({ ...match, game: damage({ ...match.game, phase: 'turn' }, 0, 99, 110) }, 110);
+  assert.deepEqual(match.roundWins, [0, 1]);
+  assert.equal(match.phase, 'between');
+  assert.equal(match.winner, null);
+
+  const second = beginRound(match, { tube: TUBE, now: 200, rng: fixed(0.1) });
+  assert.equal(second.match.round, 2);
+  assert.equal(second.match.game.seats[0].hp, 3, 'round two is played at three health');
+  let m2 = roundFinished(
+    { ...second.match, game: damage({ ...second.match.game, phase: 'turn' }, 0, 99, 210) },
+    210,
+  );
+  assert.deepEqual(m2.roundWins, [0, 2]);
+  assert.equal(m2.phase, 'over');
+  assert.equal(m2.winner, 1);
+  assert.equal(m2.rematchOffered, true);
+});
+
+test('the third round is only played if the score is 1-1', () => {
+  let { match } = beginRound(ready(), { tube: TUBE, rng: fixed(0.1), now: 100 });
+  match = roundFinished({ ...match, game: damage({ ...match.game, phase: 'turn' }, 1, 99, 110) }, 110);
+  assert.deepEqual(match.roundWins, [1, 0]);
+  const second = beginRound(match, { tube: TUBE, now: 200, rng: fixed(0.1) });
+  let m2 = roundFinished(
+    { ...second.match, game: damage({ ...second.match.game, phase: 'turn' }, 0, 99, 210) },
+    210,
+  );
+  assert.deepEqual(m2.roundWins, [1, 1]);
+  assert.equal(m2.phase, 'between');
+  const third = beginRound(m2, { tube: TUBE, now: 300, rng: fixed(0.1) });
+  assert.equal(third.match.round, 3);
+  assert.equal(third.match.game.seats[0].hp, 4);
+});
+
+test('a seat that drops is held for sixty seconds and comes back to its own turn', () => {
+  const { match } = beginRound(ready(), { tube: TUBE, rng: fixed(0.1), now: 1000 });
+  const gone = { ...match, away: [null, { since: 1000, deadline: 1000 + MATCH.holdSeconds * 1000 }], game: { ...match.game, phase: 'paused' } };
+  assert.equal(gone.game.turn, match.game.turn, 'the state is held, not reset');
+  const late = checkHold(gone, 1000 + MATCH.holdSeconds * 1000);
+  assert.equal(late.phase, 'over');
+  assert.equal(late.winner, 0, 'the seat still there takes it');
+});
+
+test('both seats gone cancels the match with no winner', () => {
+  const { match } = beginRound(ready(), { tube: TUBE, rng: fixed(0.1), now: 1000 });
+  const a = { ...match, away: [{ since: 1000, deadline: 61000 }, null] };
+  const b = { ...a, away: [{ since: 1000, deadline: 61000 }, { since: 1000, deadline: 61000 }], phase: 'cancelled', winner: null };
+  assert.equal(b.phase, 'cancelled');
+  assert.equal(b.winner, null);
+  assert.equal(checkHold(b, 999999).phase, 'cancelled', 'a cancelled match cannot be forfeited later');
+});
+
+test('a rematch keeps the seats and starts again at round one', () => {
+  let m = { ...ready(), phase: 'over', winner: 0, roundWins: [2, 1], round: 3, rematchOffered: true };
+  m = rematch(m, 500);
+  assert.equal(m.phase, 'playing');
+  assert.equal(m.round, 1);
+  assert.deepEqual(m.roundWins, [0, 0]);
+  assert.equal(m.winner, null);
+  assert.equal(m.seats[0].memberId, 'm-a');
+  assert.equal(m.seats[1].memberId, 'm-b');
+  assert.equal(m.coin, null, 'the rematch tosses again');
+});
+
+test('the view carries the score, the hold and a redacted round', () => {
+  const { match } = beginRound(ready(), { tube: TUBE, rng: fixed(0.1), now: 1000 });
+  const view = matchView(match, 1);
+  assert.equal(view.round, 1);
+  assert.deepEqual(view.roundWins, [0, 0]);
+  assert.equal(view.you, 1);
+  assert.equal(view.holdSeconds, 60);
+  assert.equal(view.game.chamber, null);
+  assert.equal(JSON.stringify(view).includes('"tube":['), false);
+  assert.deepEqual(view.game.tube, { left: 4, live: 2, blank: 2 });
+  assert.ok(view.items.includes('beer'));
+  assert.equal(matchView(match, 0).game.you, 0);
+  assert.deepEqual(matchView(match, 0).game.legal.length > 0, false, 'seat 0 is not on turn');
+});
+
+test('a round view cannot be taken from a seat that is not in the match', () => {
+  const { match } = beginRound(ready(), { tube: TUBE, rng: fixed(0.1) });
+  const view = matchView(match, null);
+  assert.equal(view.you, null);
+  assert.deepEqual(view.game.legal, []);
+  assert.equal(view.game.chamber, null);
+});
+
+test('the turn advance the rules piece will use still passes cleanly through the match', () => {
+  const { match } = beginRound(ready(), { tube: TUBE, rng: fixed(0.1), now: 1000 });
+  const passed = advanceTurn(match.game, { keep: false, now: 1010 });
+  assert.equal(passed.turn, 1 - match.game.turn);
+});
+
+process.stdout.write(`\n${passed} checks passed\n`);

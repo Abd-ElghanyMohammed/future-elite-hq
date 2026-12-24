@@ -1,0 +1,246 @@
+# The duel room: what is built, and what plugs in where
+
+The foundation for the two-player duel he asked for, and the interfaces the rest
+of the pieces attach to. Written so that somebody can take one piece below and
+work without touching another.
+
+- Branch: `feature/buckshot-room` in `future-elite-hq-frontend`
+- Branched from: `rebuild/four-rooms` at `4d3e084` ("Table tennis: the table in
+  the plaza, the lobby and the match")
+- Not merged, not deployed, and nothing on `rebuild/four-rooms` touched: another
+  agent is splitting `App.jsx` there.
+
+## The flow, in one list (to be corrected before the rest is built)
+
+1. **The room.** A dark room north of the office, out of its north door. One
+   table, two chairs facing each other, one lamp over the table, and a coin
+   lying on it.
+2. **The invite.** Standing at the table offers to open the invite panel. The
+   panel lists only members who are online with the dashboard open - an open
+   socket, not a last-seen time - and never yourself.
+3. **The seating.** The invitee accepts. Their character walks to the far chair
+   and sits; the challenger sits in the near one. Two humans, never a bot.
+4. **The toss.** The coin on the table is tossed. The server decided it; the
+   toss only presents the result, so both players see the same side.
+5. **The camera.** Once both are seated, each screen goes first person across
+   the table: you see the other player's masked face, your own hands and the
+   gun. Nothing else in the room is in shot.
+6. **The shells.** The load is shown to both as counts (how many live, how many
+   blank), never as an order. On your turn you shoot yourself or the opponent.
+   Blank at yourself keeps the turn; everything else passes it. The order stays
+   on the server for the whole load.
+7. **The match.** Best of three. Health is 2, then 3, then 4. No items in round
+   one, two per load from round two, the advanced items in round three, four in
+   hand. A seat at zero loses the round; two rounds take the match; a rematch is
+   offered at the end.
+8. **A seat that drops.** Held for sixty seconds, then it forfeits. Both gone
+   cancels the match with no winner.
+
+If any line above is not what he meant - especially the seating and the camera -
+it is cheap to change now and expensive after four people have built against it.
+
+## What this branch contains
+
+| File | What it is | Lines |
+| --- | --- | --- |
+| `src/office/duel.js` | one round: seats, turn, tube, items, the win, `publicView` | ~430 |
+| `src/office/duelMatch.js` | the match: best of three, round rules, the toss, the alternation, the hold | ~300 |
+| `src/office/duelPlan.js` | where the room, table, seats, coin and walls are, in numbers | ~130 |
+| `src/office/duelRules.js` | the rules piece's interface. **Not written: this is the piece to take** | ~140 |
+| `src/lib/duelProtocol.js` | the message list, the client's builders and parser | ~160 |
+| `src/lib/duelSocket.js` | the duel's socket, built the way the room socket is | ~150 |
+| `src/components/DuelRoom.jsx` | the room drawn: floor, walls, doorway, lamp, table, two chairs | ~200 |
+| `tools/duel-model.test.mjs` | 21 checks on the round (`npm run test:duel`) | ~250 |
+| `tools/duel-match.test.mjs` | 13 checks on the match (`npm run test:duel`) | ~200 |
+
+Wired in: `src/office/World.jsx` renders `<DuelRoom />`, and
+`src/office/collide.js` treats `DUEL_WALLS` as solid, so the room can be walked
+into through its door and not through its walls.
+
+## What is deliberately not built
+
+The five pieces below. Each one has its own files, its own exports to consume,
+and one thing it must not touch.
+
+### 1. The invite panel and the online-only list
+
+- Owns: a new `src/components/DuelInvite.jsx`, its CSS, and the wiring in
+  `ThreeOffice.jsx` (one `useState`, one `<DuelNear>` line, one overlay line).
+- Consumes: `DuelNear`, `DUEL_SPOT`, `seatAnchor` from `DuelRoom.jsx`;
+  `build.invite/accept/decline` from `duelProtocol.js`; the `onOnline` and
+  `onInvited` callbacks of `openDuelSocket`.
+- Must not touch: `duel.js`, `duelMatch.js`, `duelRules.js`, `duelPlan.js`.
+- "Online with the dashboard open" is the server's `duel.online` list, which is
+  every member with an open duel socket - not `last_seen_at`, which stays true
+  for five minutes after somebody closes the tab.
+
+### 2. The atmosphere, the coin, the masked faces and the first-person view
+
+- Owns: a new `src/components/DuelMatch.jsx`, whatever face, mask and coin
+  models it needs, its CSS, and the `<DuelRoom>{children}</DuelRoom>` slot.
+- Consumes: `DUEL_SEATS[i].camera` and `.lookAt` (the eye and the point it looks
+  at, in world coordinates), `seatAnchor(seat).position` and `.facing` for the
+  figures, `DUEL_TABLE` and `DUEL_COIN` for the gun and the coin on the table,
+  and `duel.event` frames for the things that make noise.
+- The coin: our own model, our own sound, and it lands on `match.coin` from the
+  server. It never flips locally and it never decides anything - the animation
+  presents a result that already exists. Same rule as the shells.
+- Must not touch: `DuelRoom.jsx` (it may pass `children`, never edit it),
+  `duel.js`, `duelMatch.js`.
+- Our own audio and our own models: nothing copied from the original game.
+
+### 3. The rules engine
+
+- Owns: `src/office/duelRules.js`, and nothing else. One module, as he asked.
+- Implements: `loadTube`, `dealItems`, `resolveShot`, `useItem`. Every
+  signature, the resolution order and the event vocabulary are already written
+  in that file; the bodies throw with a message naming the file.
+- Consumes from `duel.js`: `fire`, `damage`, `heal`, `advanceTurn`, `spendItem`,
+  `giveItem`, `endGame`, `appendLog`, `checkTube`, `chambered`, `LIMITS`,
+  `ITEMS`. From `duelMatch.js`: `roundRules`, `holderForLoad`, `loadStarted`,
+  `roundFinished`.
+- Must not touch: `duel.js` or `duelMatch.js` (if a model is wrong, say so - do
+  not edit around it), the transport, the scene.
+- Tests belong in `tools/duel-rules.test.mjs` with `npm run test:rules`, in the
+  same shape as the two that exist: a fixed `rng`, a whole load played out, no
+  browser.
+
+### 4. The server that owns the game
+
+- Owns: a new `app/game/` package and `app/api/duel_ws.py` in
+  `Abd-ElghanyMohammed/future-elite-hq` (the API repo), plus the two lines that
+  register the router in `app/main.py`.
+- Mounts `GET /ws/duel?token=...` with the handshake `/ws/rooms/{room_id}`
+  already uses (`app/api/ws.py`): same `_token`, same `_origin_allowed`, same
+  `ready_member_from_token`, same `ratelimit.ws_handshake_*`. Copy it; do not
+  invent a second auth path.
+- Imports `duel.js`, `duelMatch.js` and `duelRules.js` as the single source of
+  the rules. A second copy of the rules on the server will drift, and then a
+  client can disagree with the server about what is legal.
+- Holds per member: one socket, one match, one seat. Sends `matchView(match,
+  seat)` and never the state itself. Calls `coinFor` once per match, and
+  `checkHold` on a timer.
+- Must not: send the tube order, accept an action from a seat whose turn it is
+  not, or let a client name its own damage or its own toss.
+
+### 5. The two-page test
+
+- Owns: `docs/duel-uat.md` and whatever script drives it.
+- Needs two browsers with separate profiles (two cloud-browser configs, or one
+  normal and one private window) because the session token is in `localStorage`
+  per origin: two tabs of one browser are one member.
+- Pass/fail per step: invite list shows only the online member; accept; both
+  seated; both screens first person with the other's masked face; the coin lands
+  on the same side on both screens; a blank at self keeps the turn; a live at
+  self costs one health; a live at the opponent costs them one; the tube reloads
+  when empty and the first holder alternates; a seat at zero ends the round; two
+  rounds end the match and offer a rematch; a closed tab is held for sixty
+  seconds and then forfeits.
+
+## The socket, message by message
+
+`/ws/duel?token=<bearer>` — one connection per member, opened when the dashboard
+is signed in, closed on sign out. The token may also arrive as the second
+subprotocol value (`["bearer", token]`), the way the room socket allows.
+
+Client to server (builders in `duelProtocol.js`):
+
+| Message | Body | Notes |
+| --- | --- | --- |
+| `duel.invite` | `{ to }` | member id; refused unless that member has an open socket |
+| `duel.accept` | `{ challenge }` | the invitee only |
+| `duel.decline` | `{ challenge }` | the invitee only |
+| `duel.ready` | `{ match }` | my character is at the table and my screen is in first person |
+| `duel.action` | `{ match, action }` | `{kind:'shoot',at:'self'\|'other'}` or `{kind:'item',item:'beer'}` |
+| `duel.rematch` | `{ match }` | yes to the rematch on offer |
+| `duel.leave` | `{ match }` | forfeits or voids, per the hold rules |
+| `duel.ping` | — | every two seconds, so a proxy releases what it holds |
+
+Server to client:
+
+| Message | Body | Notes |
+| --- | --- | --- |
+| `duel.online` | `{ members: [{id,name}] }` | who may be invited; on connect and on every change |
+| `duel.invited` | `{ challenge: {id, from:{id,name}, expiresAt} }` | to the invitee's socket only |
+| `duel.state` | `{ match: matchView }` | redacted for that recipient, after every change |
+| `duel.event` | `{ match, event }` | one thing that happened, for sound and motion |
+| `duel.ended` | `{ match, winner }` | the match is over |
+| `duel.error` | `{ code, detail }` | codes are listed in `duelProtocol.js` |
+
+Rules the server keeps:
+
+- Every state frame is `matchView(match, seat)`, which carries
+  `publicView(match.game, seat)`. `state.tube` is an order and must never be
+  serialised; `publicView` sends `{ left, live, blank }`.
+- The chambered shell reaches a client only for the seat a magnifying glass was
+  used by (`state.revealedTo`); the shell a beer ejected is public.
+- The toss is `coinFor` on the server, once, in `match.coin`. No client computes
+  it.
+- An action is checked against `legalActions(state, seat)` before it is applied.
+  A refused action comes back as `duel.error` and changes nothing.
+- One match per member. A second invite while in a match is `already_in_game`.
+
+## The state, field by field
+
+A match, from `duelMatch.js`:
+
+```
+id, bestOf, phase('lobby'|'playing'|'between'|'over'|'cancelled'),
+round, roundWins[2], rounds[{round,winner}], seats[2]{index,memberId,name},
+coin (the toss: 0|1), loadsPlayed, game (the current round | null),
+away[2] ({since,deadline}|null), winner, rematchOffered, updatedAt
+```
+
+A round, from `duel.js`:
+
+```
+id, rules, phase('lobby'|'seated'|'turn'|'paused'|'over'),
+seats[2]{index,memberId,name,hp,hpMax,items[],seated},
+turn, load, tube[] (server-only), revealedTo, ejected, sawed, cuffed,
+paused{seat,reason,at}|null, log[], winner, startedAt, updatedAt
+```
+
+`matchView(match, seat)` is the only shape a screen sees: the score, the round,
+the hold timers, the round's rules, and the round itself through `publicView`.
+
+Model invariants a client may rely on:
+
+- `checkTube` refuses any load that is not 2..8 shells with at least one of
+  each, even loads split evenly and odd loads one apart.
+- `damage` is the only way health changes, it stops at zero, and it settles the
+  round's winner in the same call.
+- `advanceTurn({keep:true})` keeps the turn (a blank fired at yourself) and
+  clears the private reveal; a cuffed seat loses exactly one turn.
+- A seat may act only on its own turn, and only through `legalActions`.
+- The first holder is `holderForLoad(match)`: the toss for load one, then strict
+  alternation, across rounds as well as within them.
+
+## The decisions, and where each one lives
+
+All six are settled. Change a value, never a code path.
+
+1. **Who holds the gun.** The toss (`match.coin`, set by `coinFor` on the
+   server) decides the first load; `holderForLoad` alternates every load after
+   it. `duelMatch.js`.
+2. **Health.** 2, then 3, then 4, equal for both seats: `MATCH.hpByRound` in
+   `duelMatch.js`, applied per round by `roundRules`.
+3. **One round or a series.** Best of three, two rounds takes it, rematch
+   offered: `MATCH.bestOf`, `roundFinished`, `rematch`.
+4. **Items.** None in round one, two per load from round two, the advanced items
+   from round three, four in hand: `MATCH.itemsPerLoadByRound`,
+   `MATCH.advancedFromRound`, `MATCH.itemSlots`.
+5. **A disconnect.** Hold sixty seconds, resume the exact state, forfeit on
+   timeout, cancel if both are gone: `MATCH.holdSeconds`, `away`, `back`,
+   `checkHold`.
+6. **The coin.** A real object on the table (`DUEL_COIN`), our own model and
+   sound, presenting the server's result: `duelMatch.coinFor` and the `toss`
+   event in `duelRules.js`.
+
+## Commands
+
+```
+npm run test:duel     # the round and the match, 34 checks, no browser
+npm run build         # one index.html, as the deploy flow wants
+```
+
+The rules piece adds `npm run test:rules`; the two-page test adds its own.

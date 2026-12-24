@@ -15,6 +15,7 @@ import {
   deskBox,
   roomAt,
 } from './plan.js';
+import { DUEL_WALLS } from './duelPlan.js';
 
 // A body has to fit between the front edge of a desk and the chair it sits on,
 // which is 0.40 apart: any wider and a member is stuck in their own chair the
@@ -22,10 +23,11 @@ import {
 // a wall, so they are not solid at all.
 export const BODY_R = 0.34;
 
-/* Walls never move; desks and chairs are registered once the roster is known,
- * because a desk only exists where somebody sits. */
+/* Walls never move - the building's and the duel room's are both fixed - while
+ * desks are registered once the roster is known, because a desk only exists
+ * where somebody sits. */
 let furniture = [];
-let solids = WALLS;
+let solids = WALLS.concat(DUEL_WALLS);
 
 export function setSeats(seats) {
   furniture = [];
@@ -34,7 +36,7 @@ export function setSeats(seats) {
     if (!seat) continue;
     furniture.push(deskBox(seat));
   }
-  solids = furniture.length ? WALLS.concat(furniture) : WALLS;
+  solids = WALLS.concat(DUEL_WALLS, furniture);
 }
 
 export function insideBuilding(x, z) {

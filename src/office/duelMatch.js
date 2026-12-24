@@ -1,0 +1,264 @@
+/*
+ * duelMatch.js — the match around a round: best of three, the rules each round
+ * is played under, who holds the gun on each load, and what a seat that goes
+ * away costs.
+ *
+ * duel.js is one round and knows nothing about rounds two and three. This is
+ * the layer that counts them, because the five decisions are the match's and
+ * not the round's:
+ *
+ *   - the first load of a match is decided by a coin, and every load after it
+ *     alternates, so nobody holds a host advantage
+ *   - health is 2, then 3, then 4, the same for both seats
+ *   - best of three: two rounds takes the match, and a rematch is offered
+ *   - no items in round one, two per load from round two, the advanced items
+ *     join in round three, and four in hand at most
+ *   - a seat that drops is held for sixty seconds and comes back to exactly the
+ *     state it left; after that it forfeits. Both seats gone cancels the match
+ *     with no winner.
+ *
+ * Pure functions of the match object, like duel.js: no clock, no randomness, no
+ * DOM. The caller passes `now` and `rng`, so a test can play a whole match in a
+ * millisecond and the server can drive it from real time.
+ */
+import {
+  ITEMS,
+  markSeated,
+  newGame,
+  pause,
+  publicView,
+  resume,
+  start,
+  takeSeat,
+} from './duel.js';
+
+export const MATCH = {
+  bestOf: 3,
+  hpByRound: [2, 3, 4],
+  itemsPerLoadByRound: [0, 2, 2],
+  advancedFromRound: 3,
+  itemSlots: 4,
+  holdSeconds: 60,
+};
+
+/* The five the original starts with, and the four that join in round three. */
+export const BASE_ITEMS = ['cigarettes', 'cuffs', 'glass', 'beer', 'saw'];
+export const LATER_ITEMS = ['adrenaline', 'medicine', 'phone', 'inverter'];
+
+export const PHASES = ['lobby', 'playing', 'between', 'over', 'cancelled'];
+
+export function newMatch({ id = null, now = 0 } = {}) {
+  return {
+    id,
+    bestOf: MATCH.bestOf,
+    phase: 'lobby',
+    round: 1,
+    roundWins: [0, 0],
+    rounds: [],              // one { round, winner } per round that finished
+    seats: [
+      { index: 0, memberId: null, name: '' },
+      { index: 1, memberId: null, name: '' },
+    ],
+    coin: null,              // who won the toss: decides the first load
+    loadsPlayed: 0,          // how many loads this match has started
+    game: null,              // the current round, a duel.js state
+    away: [null, null],      // per seat: { since, deadline } while it is held
+    winner: null,
+    rematchOffered: false,
+    updatedAt: now,
+  };
+}
+
+/* The rules this round is played under. Round one has no items and two health;
+ * every round after it is harder to survive and busier with items. */
+export function roundRules(match) {
+  const round = Math.max(1, Math.min(MATCH.bestOf, match.round));
+  const hp = MATCH.hpByRound[Math.min(round, MATCH.hpByRound.length) - 1];
+  const itemsPerLoad = MATCH.itemsPerLoadByRound[Math.min(round, MATCH.itemsPerLoadByRound.length) - 1];
+  const items = round >= MATCH.advancedFromRound ? BASE_ITEMS.concat(LATER_ITEMS) : BASE_ITEMS.slice();
+  return {
+    hp,
+    hpMax: hp,
+    itemsPerLoad,
+    items,
+    itemSlots: MATCH.itemSlots,
+    damage: { live: 1, sawed: 2 },
+  };
+}
+
+/* Who holds the gun for the next load: the coin for the first, then strictly
+ * alternating, whichever round it is. */
+export function holderForLoad(match) {
+  const coin = match.coin === null ? 0 : match.coin;
+  return (coin + match.loadsPlayed) % 2;
+}
+
+export function loadStarted(match, now = match.updatedAt) {
+  return { ...match, loadsPlayed: match.loadsPlayed + 1, updatedAt: now };
+}
+
+/* The toss. Only the server calls this, once, and the result is carried in
+ * `match.coin` for everybody: the coin on the table is a real object with its
+ * own model and its own sound, but it is an animation of this number, not a
+ * second source of it. A client that flipped its own coin could land on heads
+ * while the other landed on tails, and the match would start in disagreement. */
+export function coinFor(rng = Math.random) {
+  return rng() < 0.5 ? 0 : 1;
+}
+
+/* ---- the seats ---------------------------------------------------------- */
+
+export function takeSeatInMatch(match, seat, { memberId, name = '' } = {}) {
+  if (seat !== 0 && seat !== 1) return match;
+  if (match.phase !== 'lobby') return match;
+  if (!memberId) return match;
+  if (match.seats.some((s) => s.memberId === memberId && s.index !== seat)) return match;
+  const seats = match.seats.map((s) => (s.index === seat ? { ...s, memberId, name } : s));
+  return { ...match, seats };
+}
+
+export function seatsFull(match) {
+  return match.seats.every((s) => !!s.memberId);
+}
+
+export function seatOfMember(match, memberId) {
+  const found = match.seats.find((s) => s.memberId === memberId);
+  return found ? found.index : null;
+}
+
+/* ---- starting a round, and the one after it ----------------------------- */
+
+/* Put a load in and begin the round. The first call starts round one; a call
+ * while the match is between rounds starts the next one. The caller supplies
+ * the tube (the rules piece makes it) and the toss, so a test can fix both. */
+export function beginRound(match, { tube, now = match.updatedAt, rng = Math.random } = {}) {
+  if (match.phase !== 'lobby' && match.phase !== 'between') return { match, problem: 'not between rounds' };
+  if (!seatsFull(match)) return { match, problem: 'both seats are not taken' };
+  const round = match.phase === 'between' ? match.round + 1 : 1;
+  const coin = match.coin === null ? coinFor(rng) : match.coin;
+  const base = { ...match, round, coin, phase: 'playing', winner: null, rematchOffered: false };
+
+  let game = newGame({ id: `${match.id || 'match'}:r${round}`, rules: roundRules(base), now });
+  game = takeSeat(game, 0, match.seats[0]);
+  game = takeSeat(game, 1, match.seats[1]);
+  game = markSeated(game, 0, now);
+  game = markSeated(game, 1, now);
+  const first = holderForLoad(base);
+  const { state, problem } = start(game, { tube, first, now });
+  if (problem) return { match, problem };
+  const next = loadStarted({ ...base, game: state }, now);
+  return { match: next, problem: null };
+}
+
+/* The round has ended: bank it, and say whether that was the match. */
+export function roundFinished(match, now = match.updatedAt) {
+  if (!match.game || match.game.phase !== 'over') return match;
+  const w = match.game.winner;
+  if (w !== 0 && w !== 1) return match;
+  const roundWins = match.roundWins.slice();
+  roundWins[w] += 1;
+  const rounds = match.rounds.concat({ round: match.round, winner: w });
+  const need = Math.ceil(match.bestOf / 2);
+  const done = roundWins[w] >= need;
+  return {
+    ...match,
+    roundWins,
+    rounds,
+    phase: done ? 'over' : 'between',
+    winner: done ? w : null,
+    rematchOffered: done,
+    updatedAt: now,
+  };
+}
+
+export function matchWinner(match) {
+  return match.winner;
+}
+
+/* A rematch keeps the two seats and the table, and starts again at round one
+ * with a fresh toss. Offered, never automatic: somebody has to say yes. */
+export function rematch(match, now = match.updatedAt) {
+  if (match.phase !== 'over') return match;
+  return {
+    ...newMatch({ id: match.id, now }),
+    seats: match.seats.map((s) => ({ ...s })),
+    phase: 'playing',
+    updatedAt: now,
+  };
+}
+
+/* ---- a seat that goes away --------------------------------------------- */
+
+/* Hold the seat for sixty seconds and pause the round where it is. The state is
+ * not touched beyond the pause, which is what lets the returning socket resume
+ * exactly what it left. */
+export function away(match, seat, now) {
+  if (seat !== 0 && seat !== 1) return match;
+  if (match.phase === 'over' || match.phase === 'cancelled') return match;
+  if (match.away[seat]) return match;
+  const list = match.away.slice();
+  list[seat] = { since: now, deadline: now + MATCH.holdSeconds * 1000 };
+  const both = list[0] && list[1];
+  let game = match.game;
+  if (game && game.phase === 'turn') game = pause(game, seat, 'away', now);
+  return {
+    ...match,
+    away: list,
+    game,
+    phase: both ? 'cancelled' : match.phase,
+    winner: both ? null : match.winner,
+    updatedAt: now,
+  };
+}
+
+export function back(match, seat, now = match.updatedAt) {
+  if (seat !== 0 && seat !== 1 || !match.away[seat]) return match;
+  const list = match.away.slice();
+  list[seat] = null;
+  let game = match.game;
+  if (game && game.phase === 'paused' && (!match.paused || match.paused.seat === seat)) {
+    game = resume(game, now);
+  }
+  return { ...match, away: list, game, updatedAt: now };
+}
+
+/* Called on a timer: a held seat whose sixty seconds are up forfeits, and the
+ * other seat takes the match. */
+export function checkHold(match, now) {
+  if (match.phase === 'over' || match.phase === 'cancelled') return match;
+  const late = match.away.findIndex((a) => a && now >= a.deadline);
+  if (late < 0) return match;
+  return {
+    ...match,
+    phase: 'over',
+    winner: 1 - late,
+    rematchOffered: true,
+    updatedAt: now,
+  };
+}
+
+/* ---- what a seat may see ----------------------------------------------- */
+
+/* The whole match as one screen sees it: the score, the round, who is being
+ * held and until when, and the round itself already redacted for this seat. */
+export function matchView(match, seat = null) {
+  const you = seat === 0 || seat === 1 ? seat : null;
+  return {
+    id: match.id,
+    phase: match.phase,
+    bestOf: match.bestOf,
+    round: match.round,
+    roundWins: match.roundWins.slice(),
+    rounds: match.rounds.map((r) => ({ ...r })),
+    winner: match.winner,
+    rematchOffered: match.rematchOffered,
+    you,
+    seats: match.seats.map((s) => ({ ...s })),
+    holdSeconds: MATCH.holdSeconds,
+    away: match.away.map((a, i) => (a ? { seat: i, until: a.deadline } : null)),
+    rules: roundRules(match),
+    items: roundRules(match).items.filter((id) => ITEMS[id]),
+    game: match.game ? publicView(match.game, you) : null,
+    updatedAt: match.updatedAt,
+  };
+}

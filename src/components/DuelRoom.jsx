@@ -1,0 +1,175 @@
+/*
+ * DuelRoom.jsx — the dark room on the map, the table in it, and the two chairs.
+ *
+ * This is the shell only: the space, the furniture and the anchors the rest
+ * plugs into. The invite panel, the atmosphere, the masked faces, the first
+ * person camera and the match overlay are somebody else's pieces, and this
+ * file gives them their coordinates rather than drawing them.
+ *
+ * Where the room stands and what it measures lives in ../office/duelPlan.js,
+ * in plain numbers, so the collision walk and a test can read the same figures
+ * without pulling in a renderer. This file draws them.
+ *
+ * What it exports, and who takes what:
+ *   DUEL_SPOT, DUEL_ROOM, DUEL_SEATS, DUEL_WALLS, seatAnchor
+ *                            re-exported from duelPlan.js, for a piece that
+ *                            wants the room and the scene from one import
+ *   DuelRoom                 the room as a world object, with a children slot
+ *                            inside it for anything a match wants in 3D
+ *   DuelNear                 "is this member standing at the table", sampled
+ *                            the way the table tennis prompt is
+ */
+import { useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import {
+  DUEL_ROOM,
+  DUEL_SEATS,
+  DUEL_SPOT,
+  DUEL_TABLE,
+  DUEL_WALLS,
+  seatAnchor,
+} from '../office/duelPlan.js';
+
+export { DUEL_ROOM, DUEL_SEATS, DUEL_SPOT, DUEL_TABLE, DUEL_WALLS, seatAnchor };
+
+const HALF_W = DUEL_ROOM.w / 2;
+const HALF_D = DUEL_ROOM.d / 2;
+
+function Slab({ p, s, c }) {
+  return (
+    <mesh position={p} receiveShadow>
+      <boxGeometry args={s} />
+      <meshLambertMaterial color={c} />
+    </mesh>
+  );
+}
+
+/* The room itself: floor, four walls with one doorway, a lamp, the table and
+ * the two chairs. The dark comes from the floor and wall colours and from the
+ * fact that the only light in here hangs over the table. */
+export function DuelRoom({ children = null }) {
+  const t = DUEL_ROOM.wall;
+  const h = DUEL_ROOM.h;
+  return (
+    <group position={[DUEL_SPOT.x, 0, DUEL_SPOT.z]}>
+      {/* floor */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.025, 0]} receiveShadow>
+        <planeGeometry args={[DUEL_ROOM.w, DUEL_ROOM.d]} />
+        <meshLambertMaterial color="#23252b" />
+      </mesh>
+      {/* a rug under the table, so the eye has somewhere to land */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]} receiveShadow>
+        <planeGeometry args={[4.6, 3.4]} />
+        <meshLambertMaterial color="#3a2f2c" />
+      </mesh>
+
+      {/* walls: north, west, east, and the south wall split by the doorway */}
+      <Slab p={[0, h / 2, -HALF_D]} s={[DUEL_ROOM.w + t, h, t]} c="#191b20" />
+      <Slab p={[-HALF_W, h / 2, 0]} s={[t, h, DUEL_ROOM.d]} c="#1d1f24" />
+      <Slab p={[HALF_W, h / 2, 0]} s={[t, h, DUEL_ROOM.d]} c="#1d1f24" />
+      <Slab
+        p={[-(HALF_W + DUEL_ROOM.door / 2) / 2, h / 2, HALF_D]}
+        s={[HALF_W - DUEL_ROOM.door / 2, h, t]}
+        c="#1d1f24"
+      />
+      <Slab
+        p={[(HALF_W + DUEL_ROOM.door / 2) / 2, h / 2, HALF_D]}
+        s={[HALF_W - DUEL_ROOM.door / 2, h, t]}
+        c="#1d1f24"
+      />
+
+      {/* the lamp over the table: the only light in the room */}
+      <mesh position={[0, h - 0.5, 0]}>
+        <cylinderGeometry args={[0.06, 0.06, 0.5, 8]} />
+        <meshLambertMaterial color="#2b2d33" />
+      </mesh>
+      <mesh position={[0, h - 0.78, 0]}>
+        <coneGeometry args={[0.42, 0.34, 12, 1, true]} />
+        <meshLambertMaterial color="#3b3f47" side={2} />
+      </mesh>
+      <mesh position={[0, h - 0.86, 0]}>
+        <sphereGeometry args={[0.1, 10, 8]} />
+        <meshBasicMaterial color="#ffe4b0" />
+      </mesh>
+      <pointLight position={[0, h - 0.9, 0]} intensity={1.6} distance={9} decay={2} color="#ffd7a1" />
+
+      <DuelTable />
+      {DUEL_SEATS.map((s) => (
+        <DuelChair key={s.seat} x={s.x - DUEL_SPOT.x} z={s.z - DUEL_SPOT.z} facing={s.facing} />
+      ))}
+
+      {/* anything a match wants inside the room: figures, props, a shell on the
+          table. Local coordinates, with the room's centre at the origin. */}
+      {children}
+    </group>
+  );
+}
+
+/* The table: a top, an apron and four legs. Small on purpose - two people are
+ * leaning over it, not sitting down to dinner. */
+export function DuelTable({ x = 0, z = 0 }) {
+  const { w, d, h } = DUEL_TABLE;
+  return (
+    <group position={[x, 0, z]}>
+      <mesh position={[0, h, 0]} castShadow receiveShadow>
+        <boxGeometry args={[w, 0.08, d]} />
+        <meshLambertMaterial color="#4a3b33" />
+      </mesh>
+      <mesh position={[0, h - 0.09, 0]}>
+        <boxGeometry args={[w - 0.16, 0.1, d - 0.16]} />
+        <meshLambertMaterial color="#3a2e28" />
+      </mesh>
+      {[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz], i) => (
+        <mesh key={i} position={[sx * (w / 2 - 0.12), h / 2, sz * (d / 2 - 0.12)]} castShadow>
+          <boxGeometry args={[0.07, h, 0.07]} />
+          <meshLambertMaterial color="#2f2622" />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+/* A chair facing the table. The back is on the side away from the other seat,
+ * so the two of them are looking at each other's face. */
+export function DuelChair({ x, z, facing = 0 }) {
+  return (
+    <group position={[x, 0, z]} rotation={[0, facing, 0]}>
+      <mesh position={[0, 0.44, 0]} castShadow receiveShadow>
+        <boxGeometry args={[0.7, 0.09, 0.66]} />
+        <meshLambertMaterial color="#38312c" />
+      </mesh>
+      {[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz], i) => (
+        <mesh key={i} position={[sx * 0.28, 0.22, sz * 0.26]}>
+          <boxGeometry args={[0.06, 0.44, 0.06]} />
+          <meshLambertMaterial color="#241f1c" />
+        </mesh>
+      ))}
+      <mesh position={[0, 0.78, -0.3]} castShadow>
+        <boxGeometry args={[0.7, 0.62, 0.08]} />
+        <meshLambertMaterial color="#38312c" />
+      </mesh>
+    </group>
+  );
+}
+
+/* Is this member standing at the table? Sampled every few frames, the same way
+ * the table tennis and desk prompts are, because this only drives one button.
+ * The invite piece owns the button: it renders it when onNear(true) arrives. */
+export function DuelNear({ me, posRef, onNear, radius = 3.2 }) {
+  const tick = useRef(0);
+  const last = useRef(null);
+  useFrame(() => {
+    tick.current = (tick.current + 1) % 6;
+    if (tick.current) return;
+    const p = me && posRef && posRef.current ? posRef.current[me.id] : null;
+    const d = p ? Math.hypot(p.x - DUEL_SPOT.x, p.z - DUEL_SPOT.z) : 99;
+    const near = d < radius;
+    if (near !== last.current) {
+      last.current = near;
+      onNear && onNear(near);
+    }
+  });
+  return null;
+}
+
+export default DuelRoom;
