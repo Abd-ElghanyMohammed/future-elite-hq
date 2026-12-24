@@ -387,7 +387,11 @@ export function TtBoard({ x = 0, z = 0, results, error, loading = false }) {
         <boxGeometry args={[3.2, 1.8, 0.07]} />
         <meshLambertMaterial color="#0f1c2b" />
       </mesh>
-      <Html position={[0, 1.4, 0.05]} center transform distanceFactor={5.6} zIndexRange={[18, 0]} style={{ pointerEvents: 'none' }}>
+      {/* sprite: the face turns to whoever is looking at it, so the text reads
+          level from the table instead of running downhill across the board.
+          The z-range sits above the name tags (20/21) so a member's own pill
+          never covers the board he walked over to read. */}
+      <Html position={[0, 1.4, 0.05]} center transform sprite distanceFactor={5.6} zIndexRange={[30, 22]} style={{ pointerEvents: 'none' }}>
         <div className="tt-world-board">
           <div className="tt-world-title">WINNERS</div>
           {error ? (
