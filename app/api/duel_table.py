@@ -23,7 +23,6 @@ from ..game.match import (
     check_hold,
     match_view,
     new_match,
-    round_finished,
     seat_of_member,
     seats_full,
     take_seat_in_match,
@@ -393,9 +392,10 @@ async def _action(member, payload: dict) -> None:
         return
 
     async with table.lock:
+        # the rules already banked the round: resolve_shot hands back the match
+        # as round_finished left it, so banking again here counted the win twice
+        # and ended a best-of-three after one round
         next_match = {**next_match, "game": next_game}
-        if next_game["phase"] == "over":
-            next_match = round_finished(next_match)
         table.matches[next_match["id"]] = next_match
     await table.send_state(next_match)
     await table.send_events(next_match, events)

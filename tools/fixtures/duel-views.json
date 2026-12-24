@@ -133,6 +133,22 @@
         "name": "B"
       }
     ],
+    "stats": [
+      {
+        "beerMl": 0,
+        "cigarettes": 0,
+        "ejected": 0,
+        "loaded": 6,
+        "shots": 0
+      },
+      {
+        "beerMl": 0,
+        "cigarettes": 0,
+        "ejected": 0,
+        "loaded": 6,
+        "shots": 0
+      }
+    ],
     "stealSeconds": 7,
     "updatedAt": 1000,
     "winner": null,
@@ -261,6 +277,22 @@
         "index": 1,
         "memberId": "m-b",
         "name": "B"
+      }
+    ],
+    "stats": [
+      {
+        "beerMl": 0,
+        "cigarettes": 0,
+        "ejected": 0,
+        "loaded": 4,
+        "shots": 0
+      },
+      {
+        "beerMl": 0,
+        "cigarettes": 0,
+        "ejected": 0,
+        "loaded": 0,
+        "shots": 0
       }
     ],
     "stealSeconds": 7,
@@ -402,6 +434,22 @@
         "name": "B"
       }
     ],
+    "stats": [
+      {
+        "beerMl": 0,
+        "cigarettes": 0,
+        "ejected": 0,
+        "loaded": 6,
+        "shots": 0
+      },
+      {
+        "beerMl": 0,
+        "cigarettes": 0,
+        "ejected": 0,
+        "loaded": 6,
+        "shots": 0
+      }
+    ],
     "stealSeconds": 7,
     "updatedAt": 1000,
     "winner": null,
@@ -539,6 +587,22 @@
         "index": 1,
         "memberId": "m-b",
         "name": "B"
+      }
+    ],
+    "stats": [
+      {
+        "beerMl": 0,
+        "cigarettes": 0,
+        "ejected": 0,
+        "loaded": 6,
+        "shots": 0
+      },
+      {
+        "beerMl": 0,
+        "cigarettes": 0,
+        "ejected": 0,
+        "loaded": 6,
+        "shots": 0
       }
     ],
     "stealSeconds": 7,
