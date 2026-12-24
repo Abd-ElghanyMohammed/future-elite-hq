@@ -695,6 +695,64 @@ async def _action(member, payload: dict) -> None:
         await table.send_ended(next_match)
 
 
+async def _rematch(member, payload: dict) -> None:
+    """Yes to another game against the seat across the table.
+
+    A match that has ended still holds both seats, so a rematch cannot be an
+    invite: the two of them are already at the table and the server refuses an
+    invite while either is in a match. So the press is recorded on the match
+    that ended, and when both seats have pressed, a fresh match is dealt to the
+    same two at the same table. One press each, no re-invite, no walking out.
+    """
+    me = str(member.id)
+    match = _match_of(member)
+    if match is None:
+        await table.send(
+            me,
+            {
+                "type": "duel.error",
+                "code": ERRORS["NO_SUCH_GAME"],
+                "detail": "You are not at a table.",
+            },
+        )
+        return
+    seat = seat_of_member(match, me)
+    async with table.lock:
+        match = table.matches.get(match["id"], match)
+        if match.get("phase") != "over":
+            # nothing to rematch yet: say the state back and change nothing
+            await table.send_state(match)
+            return
+        if not seats_full(match):
+            await table.send(
+                me,
+                {
+                    "type": "duel.error",
+                    "code": ERRORS["NO_SUCH_GAME"],
+                    "detail": "There is nobody across the table to play again.",
+                },
+            )
+            return
+        asked = set(match.get("rematch") or [])
+        asked.add(seat)
+        match["rematch"] = sorted(asked)
+        table.keep(match)
+        if len(asked) < 2:
+            await table.send_state(match)
+            return
+        fresh = new_match(id=uuid.uuid4().hex, now=_now_ms())
+        for i, who in enumerate(match["seats"]):
+            fresh = take_seat_in_match(
+                fresh, i, member_id=who["memberId"], name=who["name"], now=_now_ms()
+            )
+        fresh["table"] = match.get("table", 0)
+        table.keep(fresh)
+        for who in fresh["seats"]:
+            table.by_member[who["memberId"]] = fresh["id"]
+        table.forget(match["id"])
+    await table.send_state(fresh)
+
+
 async def _leave(member, payload: dict) -> None:
     match = _match_of(member)
     if match is None:

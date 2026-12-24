@@ -152,6 +152,7 @@ export default function DuelPanel({ active = false, me = null, onMatch = null, o
            them, so the round is played from the seat and not from the door */
         if (onSeat) onSeat();
       },
+      onRematch: () => send(build.rematch(matchId)),
       onLeave: () => send(build.leave(matchId)),
       onShoot: (at) => send(build.action(matchId, { kind: 'shoot', at })),
       onItem: (item) => send(build.action(matchId, { kind: 'item', item })),

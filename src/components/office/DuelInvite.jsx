@@ -74,6 +74,9 @@ export default function DuelInvite({
   const you = match && match.you !== null && match.you !== undefined ? match.you : null;
   const meReady = !!(match && you !== null && (match.ready || []).includes(you));
   const otherSeat = you !== null ? seats[1 - you] || null : null;
+  /* who has already asked for another game, so the button says so instead of
+     inviting a second press that changes nothing */
+  const askedForRematch = !!(match && you !== null && (match.rematch || []).includes(you));
   const otherName = (otherSeat && otherSeat.name) || 'the other player';
   const leftBy = match && match.cancelledBy !== null && match.cancelledBy !== undefined
     ? (seats[match.cancelledBy] || {}).name || 'The other player'
@@ -188,6 +191,19 @@ export default function DuelInvite({
               <span className="duel-invite-note">
                 {leftBy ? `${leftBy} left the table.` : 'The match is over.'}
               </span>
+              {/* the rematch: both seats press, and the same two are dealt a
+                  fresh match at the same table. A match that ends with no way
+                  back means the second game never happens */}
+              {otherSeat && otherSeat.memberId && onRematch && (
+                <button
+                  type="button"
+                  className="board-btn"
+                  onClick={() => onRematch(match)}
+                  disabled={askedForRematch}
+                >
+                  {askedForRematch ? `Waiting for ${otherName}` : 'Play again'}
+                </button>
+              )}
             </Row>
           )}
         </>

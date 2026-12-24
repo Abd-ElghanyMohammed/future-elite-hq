@@ -135,6 +135,8 @@ async def duel_socket(websocket: WebSocket, token: str | None = Query(default=No
                 await _action(member, payload)
             elif kind == "duel.leave":
                 await _leave(member, payload)
+            elif kind == "duel.rematch":
+                await _rematch(member, payload)
     except WebSocketDisconnect:
         pass
     finally:
