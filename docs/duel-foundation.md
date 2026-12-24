@@ -460,7 +460,9 @@ judgement.
   it cannot be used on two of the seat's own turns in a row, and the skip dies
   when the tube is reloaded.
 - **Burner phone** **[V]**: it needs two shells left after the current one, and
-  it is spent even when the call is wasted.
+  it is spent even when the call is wasted. The tube counts the chambered shell,
+  so the shortest load the phone can be used on is three; a load of two is
+  refused. The floor is covered by a test in tools/duel-model.test.mjs.
 - **Turns** **[V]**: a server coin toss picks the first holder, then it alternates
   every load. Shooting yourself with a blank keeps the turn; with a live it costs
   health and ends it; shooting the opponent ends it either way. The turn ends

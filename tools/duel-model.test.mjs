@@ -293,6 +293,17 @@ test('handcuffs cannot be used on two of your own turns in a row', () => {
 
 
 
+test('the burner phone needs two shells left after the chambered one', () => {
+  const seat = (tube) => giveItem(
+    { ...start(seated(), { tube, first: 0 }).state, phase: 'turn', turn: 0 }, 0, 'phone');
+  assert.equal(itemBlocked(seat(['live', 'blank']), 0, 'phone'),
+    'two shells have to be left after this one',
+    'one shell behind the chambered one is not enough to name a shell');
+  assert.equal(itemBlocked(seat(['live', 'blank', 'blank']), 0, 'phone'), null,
+    'two shells behind it is enough');
+  assert.equal(itemBlocked(seat(['live', 'blank', 'live', 'blank']), 0, 'phone'), null);
+});
+
 test('the handcuffs skip the next turn, and the skip dies at the reload', () => {
   const g = start(seated(), { tube: ['live', 'blank', 'live', 'blank'], first: 0 }).state;
   const jammed = { ...g, jammed: 1 };

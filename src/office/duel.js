@@ -279,10 +279,12 @@ export function itemBlocked(state, seat, itemId) {
    * straight back, so without this a cuff on one turn could be followed by
    * another on the next and the other seat would never act. */
   if (itemId === 'cuffs' && state.cuffLastBy === seat) return 'not on two of your own turns in a row';
-  /* The burner phone needs two shells left after the current one. Below that
-   * the call cannot name anything the tube still holds, and the original spends
-   * the phone anyway - which is the caller's business, not this guard's. */
-  if (itemId === 'phone' && state.tube.length < 2) return 'two shells have to be left after this one';
+  /* The burner phone needs two shells left after the current one. The tube
+   * holds the chambered shell too, so a load of two leaves only one behind it
+   * and is refused; three is the shortest load the phone can be used on. The
+   * original spends the phone even when the call is wasted - that is the
+   * caller's business, not this guard's. */
+  if (itemId === 'phone' && state.tube.length < 3) return 'two shells have to be left after this one';
   if (itemId === 'beer' && !state.tube.length) return 'there is nothing to eject';
   if (itemId === 'glass' && state.revealedTo === seat) return 'you have already looked';
   if (itemId === 'adrenaline' && !state.seats[1 - seat].items.length) return 'they have nothing to take';
