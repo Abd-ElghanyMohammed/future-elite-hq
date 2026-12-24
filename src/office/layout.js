@@ -70,6 +70,18 @@ export function layOut(members, { narrow = false } = {}) {
     seats[m.id] = { ...seat, row: Math.floor(index / SEATS), column: index % SEATS };
   });
 
+  /* A member past the sixteenth desk still has to stand somewhere. Sixteen is
+   * the building's capacity, not the team's: everyone past it used to be
+   * dropped here, which left them with no figure at all - no avatar, no name
+   * tag, and no click could move them. They now get a body on the corridor
+   * floor, spaced along it in the order they joined, and can walk from there
+   * like anybody else. The corridor is four units wide and runs the depth of
+   * the building, so every one of these points is on open floor. */
+  const spawns = {};
+  overflow.forEach((m, i) => {
+    spawns[m.id] = { x: 0, z: -8 + (i % 12) * 1.6 };
+  });
+
   // one row per room, in room order, so a room with nobody in it still exists
   const rows = ROOMS.map((room) => ({
     room: room.id,
@@ -91,7 +103,7 @@ export function layOut(members, { narrow = false } = {}) {
     ? { w: ROOM_W + 2, d: ROOM_D + 2, x0: -ROOM_W / 2, x1: ROOM_W / 2, z0: -ROOM_D / 2, z1: ROOM_D / 2 }
     : { w: BUILDING.x1 - BUILDING.x0, d: BUILDING.z1 - BUILDING.z0, ...BUILDING };
 
-  return { rows, seats, bounds, overflow };
+  return { rows, seats, bounds, overflow, spawns };
 }
 
 /**

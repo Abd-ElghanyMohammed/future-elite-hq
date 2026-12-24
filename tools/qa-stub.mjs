@@ -29,9 +29,11 @@ const DIST = path.resolve(process.cwd(), 'dist');
 
 const POSTS = [];
 const names = ['Mohamed hamdi', 'Nour', 'Sara', 'Ali', 'Hana', 'Youssef', 'Mariam', 'Omar',
-  'Layla', 'Karim', 'Dina', 'Tarek', 'Salma', 'Hesham', 'Rana', 'Amr'];
+  'Layla', 'Karim', 'Dina', 'Tarek', 'Salma', 'Hesham', 'Rana', 'Amr',
+  'Ziad', 'Farida', 'Mostafa', 'Nada', 'Yara'];
 const users = ['mohamed', 'nour', 'sara', 'ali', 'hana', 'youssef', 'mariam', 'omar',
-  'layla', 'karim', 'dina', 'tarek', 'salma', 'hesham', 'rana', 'amr'];
+  'layla', 'karim', 'dina', 'tarek', 'salma', 'hesham', 'rana', 'amr',
+  'ziad', 'farida', 'mostafa', 'nada', 'yara'];
 
 const loginFails = {};
 const MEMBERS = names.map((n, i) => ({

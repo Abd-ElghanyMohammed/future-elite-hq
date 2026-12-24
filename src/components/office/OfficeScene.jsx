@@ -85,6 +85,8 @@ export default function OfficeScene({
   reading,
   resetToken,
   rows,
+  overflow,
+  spawns,
   seats,
   setNearBoard,
   setNearDesk,
@@ -124,6 +126,18 @@ export default function OfficeScene({
     setDuelNear(!!near);
     setDuelInside(!!inside);
   }, []);
+
+  /* everybody on the floor, in one list: the seated sixteen in room order, then
+   * anyone past the sixteenth desk standing on the corridor with a body of
+   * their own. Rendering from the rows alone is what left those members with
+   * no figure, no name tag, and nothing a click could move. */
+  const cast = [];
+  rows.forEach((row, ri) => row.members.forEach((m, ci) => cast.push({ m, ri, ci, seat: seats[m.id] })));
+  (overflow || []).forEach((m, ci) => {
+    if (spawns && spawns[m.id]) cast.push({ m, ri: 0, ci, seat: spawns[m.id], stand: true });
+  });
+
+
   return (
     <>
           <Canvas
@@ -274,10 +288,7 @@ export default function OfficeScene({
                   return <Desk key={`d-${m.id}`} x={seat.x} z={seat.z} />;
                 }),
               )}
-            {rows.map((row, ri) =>
-              row.members.map((m, ci) => {
-                const seat = seats[m.id] || { x: 0, z: 0, row: 0, index: 0 };
-                if (!seat) return null;
+            {cast.map(({ m, ri, ci, seat, stand }) => {
                 return (
                   <Character
                     key={`c-${m.id}`}
@@ -307,7 +318,9 @@ export default function OfficeScene({
                     overrideLook={editing && me && m.id === me.id ? editLook : undefined}
                     /* his own seat comes first: the walking target used to win, so the
                        leader on his own screen never took the head spot */
-                    place={me && m.id === me.id ? places[m.id] || stage || walkTo || undefined : places[m.id] || undefined}
+                    place={me && m.id === me.id
+                      ? places[m.id] || stage || walkTo || (stand ? seat : undefined)
+                      : places[m.id] || (stand ? seat : undefined)}
                     dim={presenceKnown && !!online && !online.has(m.id)}
                     mic={meeting && meeting.people.includes(m.id) ? (mics[m.id] === 'open' ? 'open' : 'muted') : null}
                     level={levelOf(m.id)}
@@ -321,14 +334,13 @@ export default function OfficeScene({
                     netFallback={peerFallback}
                     snapNonce={snapNonce}
                     netOffline={(!presenceKnown || (!!online && !online.has(m.id))) && !(me && m.id === me.id)}
-                    seated={!!seats[m.id]}
+                    seated={!stand && !!seats[m.id]}
                     onSelfPos={onSelfPos}
                     faceCamera={!!(editing && me && m.id === me.id)}
                     onClick={me && m.id === me.id && onStartLookEdit && !editing && !fp ? onStartLookEdit : undefined}
                   />
                 );
-              }),
-            )}
+              })}
 
             <FirstPerson
               active={(fp || reading) && !!me}
