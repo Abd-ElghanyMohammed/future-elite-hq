@@ -176,7 +176,7 @@ export default function ThreeOffice({
     () => ({ position: cameraOffset(70, azimuthFor(narrow)), zoom: 30, near: -300, far: 500 }),
     [narrow],
   );
-  const { rows, seats, bounds } = useMemo(() => layOut(members, { narrow }), [members, narrow]);
+  const { rows, seats, bounds, overflow, spawns } = useMemo(() => layOut(members, { narrow }), [members, narrow]);
   // the walk collides with the desks that exist, not with an empty floor plan
   useEffect(() => {
     setCollisionSeats(seats);
@@ -188,14 +188,18 @@ export default function ThreeOffice({
   const tagOwner = useMemo(() => {
     const seen = new Set();
     const out = {};
-    rows.forEach((row) => row.members.forEach((m) => {
+    const claim = (m) => {
       const key = String(m.display_name || '').trim().toLowerCase();
       if (!key || seen.has(key)) return;
       seen.add(key);
       out[m.id] = true;
-    }));
+    };
+    rows.forEach((row) => row.members.forEach(claim));
+    // anyone the desks could not hold is on the floor too, and a member
+    // standing there without a name is as lost as one with no body
+    (overflow || []).forEach(claim);
     return out;
-  }, [rows]);
+  }, [rows, overflow]);
 
   useEffect(() => {
     const el = canvasRef.current;
@@ -434,7 +438,7 @@ export default function ThreeOffice({
       <div className="office-vignette" aria-hidden="true" />
       <div className="office-canvas" ref={canvasRef}>
       {size.w > 0 && (
-        <OfficeScene {...{ board, boardPosts, boardUnread, camProps, controlsRef, crowded, department, deskSit, editing, fitToken, focus, fp, fpEye, fpSpot, goTo, levelOf, me, meetShot, meeting, mics, mine, mySeat, narrow, nearBoard, onBoardRead, onSelfPos, onStartLookEdit, online, paused, peerFallback, peerPos, places, posRef, presenceKnown, readIndex, reading, resetToken, rows, seats, setNearBoard, setNearDesk, setNearTable, editLook, setReadIndex, setReading, sharp, size, snapNonce, span, speakerId, speakerSpot, stage, tagOwner, tagScale, ttLoaded, ttResults, ttResultsError, view, walkTo }} />
+        <OfficeScene {...{ board, boardPosts, boardUnread, camProps, controlsRef, crowded, department, deskSit, editing, fitToken, focus, fp, fpEye, fpSpot, goTo, levelOf, me, meetShot, meeting, mics, mine, mySeat, narrow, nearBoard, onBoardRead, onSelfPos, onStartLookEdit, online, paused, peerFallback, peerPos, places, posRef, presenceKnown, readIndex, reading, resetToken, rows, seats, overflow, spawns, setNearBoard, setNearDesk, setNearTable, editLook, setReadIndex, setReading, sharp, size, snapNonce, span, speakerId, speakerSpot, stage, tagOwner, tagScale, ttLoaded, ttResults, ttResultsError, view, walkTo }} />
       )}
       </div>
       <OfficeHud {...{ board, boardPosts, boardUnread, deskSit, editLook, editing, fp, goTo, lookBusy, lookError, me, meeting, members, mySeat, nearBoard, nearDesk, nearTable, onBoardRead, onBoardWrite, onCancelLook, onLookChange, onOpenTasks, onSaveLook, reading, refreshTtResults, setDeskSit, setFocus, setFp, setMeetOff, setReadIndex, setReading, setResetToken, setTtInvite, setTtLobby, setTtMatch, setTtReading, setTtWaiting, setView, span, ttInvite, ttLoaded, ttLobby, ttMatch, ttReading, ttResults, ttResultsError, ttWaiting, view, walkHint }} />
