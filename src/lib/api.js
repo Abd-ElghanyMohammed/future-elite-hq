@@ -3,11 +3,10 @@
  *
  * The base URL is read at runtime from config.json next to the app, so
  * repointing at a new backend is a config edit, not a rebuild. The token lives
- * in localStorage; every call attaches it; every failure comes back as one
+ * in this tab's session; every call attaches it; every failure comes back as one
  * ApiError shape so screens never parse errors themselves.
  */
 
-const TOKEN_KEY = 'fe.token.v1';
 let base = '';
 let baseSource = '';
 
@@ -34,22 +33,12 @@ export class ApiError extends Error {
   }
 }
 
-export function getToken() {
-  try {
-    return localStorage.getItem(TOKEN_KEY) || '';
-  } catch {
-    return '';
-  }
-}
+/* The token lives in this tab's own session, not in localStorage: see
+ * session.js for why. These two keep their old names so every caller is
+ * unchanged. */
+import { getToken, setToken } from './session.js';
 
-export function setToken(token) {
-  try {
-    if (token) localStorage.setItem(TOKEN_KEY, token);
-    else localStorage.removeItem(TOKEN_KEY);
-  } catch {
-    /* private mode: keep it in memory only */
-  }
-}
+export { getToken, setToken };
 
 async function fetchJson(url, ms) {
   const ctrl = new AbortController();

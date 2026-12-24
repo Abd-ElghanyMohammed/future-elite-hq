@@ -6,6 +6,7 @@
  * else changes.
  */
 import { api, ApiError, getToken, setToken } from '../lib/api.js';
+import { clearSession } from '../lib/session.js';
 
 function toMember(m) {
   if (!m) return null;
@@ -78,7 +79,9 @@ export function createRemoteStore() {
     },
 
     logout() {
-      setToken('');
+      // the token, the roster snapshot and anything an older build left in
+      // localStorage: signing out leaves nothing behind on this device
+      clearSession();
     },
 
     hasSession() {

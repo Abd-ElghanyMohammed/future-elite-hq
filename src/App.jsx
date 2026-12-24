@@ -6,7 +6,8 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRemoteStore, createLocalStore } from './store/index.js';
-import { loadConfig, configSource, onConnectionChange } from './lib/api.js';
+import { loadConfig, configSource, onConnectionChange, getToken } from './lib/api.js';
+import { getCache, setCache, purgeLegacy } from './lib/session.js';
 import { openRoomSocket } from './lib/roomSocket.js';
 import { attachTtSender, dispatchTt } from './lib/ttLink.js';
 import { useBoard } from './app/useBoard.js';
@@ -54,18 +55,10 @@ export default function App() {
   // live read or the socket snapshot then corrects it. Stale for a moment is
   // better than a frozen page.
   const cached = useMemo(() => {
-    try {
-      if (!localStorage.getItem('fe.token.v1')) return null;
-      // v2: a v1 cache can carry a roster drawn around a meeting that has
-      // since ended, so an old one is thrown away rather than migrated
-      localStorage.removeItem('fe.cache.v1');
-      const raw = localStorage.getItem('fe.cache.v2');
-      if (!raw) return null;
-      const o = JSON.parse(raw);
-      return o && o.me && Array.isArray(o.members) && o.members.length ? o : null;
-    } catch {
-      return null;
-    }
+    purgeLegacy();
+    if (!getToken()) return null;
+    const o = getCache();
+    return o && o.me && Array.isArray(o.members) && o.members.length ? o : null;
   }, []);
   const [me, setMe] = useState(cached ? cached.me : null);
   const [meta, setMeta] = useState(null);
@@ -799,9 +792,7 @@ export default function App() {
   // remember what we drew, so the next reload does not start from an empty page
   useEffect(() => {
     if (!me || !members.length) return;
-    try {
-      localStorage.setItem('fe.cache.v2', JSON.stringify({ me, members }));
-    } catch { /* private mode: the page still works, it just boots cold */ }
+    setCache({ me, members });
   }, [me, members]);
 
   // the connection readout shows how long ago the room last spoke, so a stale
