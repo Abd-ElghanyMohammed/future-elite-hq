@@ -15,6 +15,7 @@ import { blocked, step as collideStep } from '../../office/collide.js';
 import { lookOf } from '../../office/look.js';
 import { shortArc, routeFor, TAG_EDGE } from '../../office/walk.js';
 import { TRACE } from '../../office/trace.js';
+import { play } from '../../lib/sound.js';
 
 export function Character({
   member,

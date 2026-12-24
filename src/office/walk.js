@@ -8,7 +8,7 @@
  */
 import { route as planRoute, blocked } from './collide.js';
 import { ROOMS } from './plan.js';
-import { ZONES } from './World.jsx';
+import { WORLD, ZONES } from './World.jsx';
 export function shortArc(a) {
   let d = a;
   while (d > Math.PI) d -= Math.PI * 2;

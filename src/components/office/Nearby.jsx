@@ -9,6 +9,7 @@
 import { useEffect, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { TT_SPOT } from '../TableTennis.jsx';
+import { BOARD_STAND } from './Props.jsx';
 
 export function WalkSurface({ onPick, enabled }) {
   const down = useRef(null);
