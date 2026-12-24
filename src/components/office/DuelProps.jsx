@@ -36,14 +36,14 @@ const M = {
 export const PROP_SPOTS = {
   shotgun: { x: 0, z: 0, ry: 0 },
   coin: { x: 0.62, z: 0.12, ry: 0.4 },
-  beer: { x: -0.62, z: -0.3, ry: 0 },
-  cigarettes: { x: -0.6, z: 0.32, ry: 0.2 },
-  glass: { x: 0.6, z: -0.34, ry: -0.3 },
-  saw: { x: -0.18, z: 0.42, ry: 0.1 },
-  adrenaline: { x: 0.34, z: 0.4, ry: -0.5 },
-  phone: { x: -0.42, z: 0.02, ry: 0.15 },
-  inverter: { x: 0.42, z: 0.02, ry: -0.15 },
-  jammer: { x: 0.62, z: 0.34, ry: 0.5 },
+  beer: { x: -0.42, z: -0.24, ry: 0 },
+  cigarettes: { x: -0.4, z: 0.26, ry: 0.2 },
+  glass: { x: 0.42, z: -0.26, ry: -0.3 },
+  saw: { x: -0.14, z: 0.34, ry: 0.1 },
+  adrenaline: { x: 0.24, z: 0.32, ry: -0.5 },
+  phone: { x: -0.3, z: 0.0, ry: 0.15 },
+  inverter: { x: 0.3, z: 0.0, ry: -0.15 },
+  jammer: { x: 0.44, z: 0.24, ry: 0.5 },
 };
 
 const Box = ({ p, s, c, r }) => (
@@ -67,15 +67,15 @@ export function Shotgun({ x = 0, z = 0, ry = 0, broken = 0 }) {
   return (
     <group position={[x, 0, z]} rotation={[0, ry, 0]}>
       {/* barrel and magazine tube */}
-      <Cyl p={[0, 0.075, -0.42]} rt={0.028} rb={0.028} h={0.72} c={M.gunmetal} r={[Math.PI / 2, 0, 0]} />
-      <Cyl p={[0, 0.035, -0.38]} rt={0.034} rb={0.034} h={0.6} c={M.gunmetalLit} r={[Math.PI / 2, 0, 0]} />
+      <Cyl p={[0, 0.082, -0.42]} rt={0.036} rb={0.036} h={0.72} c={M.gunmetal} r={[Math.PI / 2, 0, 0]} />
+      <Cyl p={[0, 0.03, -0.38]} rt={0.044} rb={0.044} h={0.6} c={M.gunmetalLit} r={[Math.PI / 2, 0, 0]} />
       {/* the muzzle, bright, so the far end reads */}
       <Cyl p={[0, 0.075, -0.79]} rt={0.038} rb={0.038} h={0.05} c={M.dark} r={[Math.PI / 2, 0, 0]} />
       {/* receiver */}
-      <Box p={[0, 0.06, -0.02]} s={[0.12, 0.13, 0.26]} c={M.gunmetal} />
+      <Box p={[0, 0.06, -0.02]} s={[0.15, 0.16, 0.28]} c={M.gunmetal} />
       <Box p={[0.07, 0.05, -0.02]} s={[0.02, 0.05, 0.14]} c={M.gunmetalLit} />
       {/* the pump */}
-      <Box p={[0, 0.03, -0.36]} s={[0.1, 0.09, 0.2]} c={M.woodDark} />
+      <Box p={[0, 0.02, -0.36]} s={[0.13, 0.12, 0.22]} c={M.woodDark} />
       <Box p={[0, 0.085, -0.36]} s={[0.104, 0.012, 0.18]} c={M.wood} />
       {/* stock and grip */}
       <Box p={[0, 0.03, 0.24]} s={[0.1, 0.1, 0.28]} c={M.wood} />
@@ -275,7 +275,7 @@ export function PropFor({ kind, x = 0, z = 0, ry = 0, ...rest }) {
 export function DuelTableProps({ items = [], top = 0.75 }) {
   return (
     <group position={[0, top, 0]}>
-      <group scale={0.82}>
+      <group scale={0.92}>
         <PropFor kind="shotgun" {...PROP_SPOTS.shotgun} />
       </group>
       <PropFor kind="coin" {...PROP_SPOTS.coin} y={0.006} />

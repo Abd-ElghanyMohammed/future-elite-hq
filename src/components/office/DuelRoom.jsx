@@ -65,9 +65,9 @@ export function DuelRoom({ children = null, items = ['beer', 'cigarettes', 'glas
       </mesh>
 
       {/* walls: north, west, east, and the south wall split by the doorway */}
-      <Slab p={[0, h / 2, -HALF_D]} s={[DUEL_ROOM.w + t, h, t]} c="#191b20" />
-      <Slab p={[-HALF_W, h / 2, 0]} s={[t, h, DUEL_ROOM.d]} c="#1d1f24" />
-      <Slab p={[HALF_W, h / 2, 0]} s={[t, h, DUEL_ROOM.d]} c="#1d1f24" />
+      <Slab p={[0, h / 2, -HALF_D]} s={[DUEL_ROOM.w + t, h, t]} c="#262a31" />
+      <Slab p={[-HALF_W, h / 2, 0]} s={[t, h, DUEL_ROOM.d]} c="#24282e" />
+      <Slab p={[HALF_W, h / 2, 0]} s={[t, h, DUEL_ROOM.d]} c="#24282e" />
       <Slab
         p={[-(HALF_W + DUEL_ROOM.door / 2) / 2, h / 2, HALF_D]}
         s={[HALF_W - DUEL_ROOM.door / 2, h, t]}
@@ -118,6 +118,10 @@ export function DuelRoom({ children = null, items = ['beer', 'cigarettes', 'glas
       {/* a cold rim from behind the far chair, so the opponent is a silhouette
           with an edge rather than a shape lost in the dark */}
       <pointLight position={[0, 1.5, -HALF_D + 0.5]} intensity={2.0} distance={4.5} decay={2} color="#8fa9d0" />
+      {/* a wall wash on the far side. Without it the seat view across the table
+          is a dark chair against a dark wall, which photographs as flat black:
+          the room is dark, but the far wall has to be a surface, not a void. */}
+      <pointLight position={[0, 2.5, -HALF_D + 1.1]} intensity={4.2} distance={6.5} decay={2} color="#ffcf9c" />
       {/* the cable the lamp hangs from, and the door frame the walk comes
           through: both are what make it read as a room and not a box */}
       <mesh position={[0, h - 0.18, 0]}>
@@ -182,7 +186,7 @@ export function DuelChair({ x, z, facing = 0 }) {
     <group position={[x, 0, z]} rotation={[0, facing, 0]}>
       <mesh position={[0, 0.44, 0]} castShadow receiveShadow>
         <boxGeometry args={[0.7, 0.09, 0.66]} />
-        <meshLambertMaterial color="#38312c" />
+        <meshLambertMaterial color="#4b4139" />
       </mesh>
       {[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz], i) => (
         <mesh key={i} position={[sx * 0.28, 0.22, sz * 0.26]}>
@@ -192,7 +196,7 @@ export function DuelChair({ x, z, facing = 0 }) {
       ))}
       <mesh position={[0, 0.78, -0.3]} castShadow>
         <boxGeometry args={[0.7, 0.62, 0.08]} />
-        <meshLambertMaterial color="#38312c" />
+        <meshLambertMaterial color="#4b4139" />
       </mesh>
     </group>
   );
