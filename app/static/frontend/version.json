@@ -1,8 +1,8 @@
 {
-  "build": "688ae5d94b81",
-  "commit": "688ae5d94b8100f1afdc3bdf40b842dfd28855a8",
+  "build": "461199ebac1c",
+  "commit": "461199ebac1c8e91f0c977c0ecb24d3e57aac31a",
   "branch": "feature/buckshot-room",
-  "dirty": true,
-  "builtAt": "2026-12-24T12:52:51.773Z",
-  "parent": "a8f92be3c177d7c9a74bbe2c6721e0429bf0ef03"
+  "dirty": false,
+  "builtAt": "2026-12-24T12:53:41.339Z",
+  "parent": "688ae5d94b8100f1afdc3bdf40b842dfd28855a8"
 }
