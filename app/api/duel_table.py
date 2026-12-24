@@ -221,6 +221,37 @@ class _Table:
         for task in list(self.tasks):
             task.cancel()
 
+    # A match in one of these states is finished: nobody is at that table any
+    # more, so its members are released and can sit down again.
+    TERMINAL = ("over", "cancelled")
+
+    def keep(self, match: dict) -> dict:
+        """Store a match, and release its seats the moment it is finished.
+
+        One place does the forgetting, so every path that ends a match releases
+        both members: a leave, a second round won, and a table cancelled because
+        both seats went away. The last one used to strand both players on a dead
+        match - they could never invite anybody again.
+        """
+        self.matches[match["id"]] = match
+        if match.get("phase") in self.TERMINAL:
+            self.forget(match["id"])
+        return match
+
+    def release_if_finished(self, member_id: str) -> bool:
+        """A member whose stored match is already finished is released the moment
+        they arrive, not left bound to a dead table.
+
+        This is what un-strands the players a previous deploy left stuck: without
+        it the fix would only help people who get stuck after it ships.
+        """
+        match_id = self.by_member.get(member_id)
+        match = self.matches.get(match_id) if match_id else None
+        if not match or match.get("phase") not in self.TERMINAL:
+            return False
+        self.forget(match_id)
+        return True
+
     def forget(self, match_id: str) -> None:
         match = self.matches.pop(match_id, None)
         if not match:
@@ -430,7 +461,7 @@ async def _accept(member, payload: dict) -> None:
         match = take_seat_in_match(
             match, 1, member_id=me, name=member.display_name or member.username, now=_now_ms()
         )
-        table.matches[match_id] = match
+        table.keep(match)
         table.by_member[host] = match_id
         table.by_member[me] = match_id
     await table.send_state(table.matches[match_id])
@@ -482,7 +513,7 @@ async def _join(member, payload: dict) -> None:
         joined = take_seat_in_match(
             match, seat, member_id=me, name=table.names.get(me, ""), now=_now_ms()
         )
-        table.matches[joined["id"]] = joined
+        table.keep(joined)
         table.by_member[me] = joined["id"]
     await table.send_state(joined)
     await table.online()
@@ -506,7 +537,7 @@ async def _ready(member, payload: dict) -> None:
         ready = set(match.get("ready") or [])
         ready.add(seat)
         match["ready"] = sorted(ready)
-        table.matches[match["id"]] = match
+        table.keep(match)
         if not seats_full(match) or len(ready) < 2:
             await table.send_state(match)
             return
@@ -518,7 +549,7 @@ async def _ready(member, payload: dict) -> None:
                 {"type": "duel.error", "code": ERRORS["NOT_LEGAL"], "detail": problem},
             )
             return
-        table.matches[started["id"]] = started
+        table.keep(started)
     await table.send_state(started)
     await table.send_events(
         started,
@@ -602,13 +633,11 @@ async def _action(member, payload: dict) -> None:
         # as round_finished left it, so banking again here counted the win twice
         # and ended a best-of-three after one round
         next_match = {**next_match, "game": next_game}
-        table.matches[next_match["id"]] = next_match
+        table.keep(next_match)
     await table.send_state(next_match)
     await table.send_events(next_match, events)
     if next_match["phase"] == "over":
         await table.send_ended(next_match)
-        async with table.lock:
-            table.forget(next_match["id"])
 
 
 async def _leave(member, payload: dict) -> None:
@@ -625,10 +654,8 @@ async def _leave(member, payload: dict) -> None:
             "cancelledBy": seat,
             "updatedAt": _now_ms(),
         }
-        table.matches[ended["id"]] = ended
+        table.keep(ended)
     await table.send_ended(ended)
-    async with table.lock:
-        table.forget(ended["id"])
 
 
 async def hold(match_id: str, seat: int | None) -> None:
@@ -640,7 +667,7 @@ async def hold(match_id: str, seat: int | None) -> None:
     if checked is match:
         return
     async with table.lock:
-        table.matches[match_id] = checked
+        table.keep(checked)
     await table.send_state(checked)
     await table.send_ended(checked)
     async with table.lock:
