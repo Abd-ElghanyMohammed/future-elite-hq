@@ -388,33 +388,52 @@ export function CodeProp({ kind, x = 0, z = 0, ry = 0, ...rest }) {
  * and the second can is the same model as the first. */
 const MODEL_OF = { glass: 'magnifier', beer2: 'beer' };
 
-/* Two props do not stand up on a table. The gun lies on its side and the cuffs
- * lie flat: a quarter turn about the prop's own forward axis, so its side faces
- * the felt. Everything else keeps the orientation it was modelled in - a can
- * stands, a bottle stands, a phone and a coin lie flat already. */
-const LAY_ON_SIDE = { shotgun: Math.PI / 2, cuffs: Math.PI / 2 };
+/* Two props do not sit on a table the way they were modelled. The gun is 10 cm
+ * tall and 5 cm wide, so it is standing on its receiver: rolling it about its
+ * own long axis lays it on its side. The cuffs are 24 cm long and 9 cm tall,
+ * standing on edge: rolling them about their long axis lays them flat. The axis
+ * is the prop's own, which is why it is named here and not assumed. */
+const LAY_ON_SIDE = {
+  shotgun: { axis: 'z', angle: Math.PI / 2 },
+  cuffs: { axis: 'x', angle: Math.PI / 2 },
+};
 
 /* A prop resting on the felt.
  *
- * A model's origin is the centre of its base, so an unrotated prop sits at y = 0
- * and looks right. Turn it on its side and half of it goes under the table. So
- * this measures the object after the rotation and lifts it until its lowest
- * point is the felt: one rule for every prop, and it also catches a model whose
- * origin was never quite at its base.
+ * The outer group carries the yaw and the spot; the inner one carries the roll,
+ * so the roll is always about the prop's own axis whatever the yaw is. Then the
+ * whole thing is measured and lifted until its lowest point is the felt.
+ *
+ * The lift has to be relative to the prop's parent, not to the world: the table
+ * group already sits at the felt's height, and Box3.setFromObject reports world
+ * coordinates, so a naive "-box.min.y" drives every prop a table's height below
+ * the table. That is the bug that emptied the felt once already.
  */
-function Resting({ object, x, z, ry, flip = 0, spin = 0, lay = 0 }) {
-  const ref = useRef(null);
+function Resting({ object, x, z, ry, flip = 0, spin = 0, lay = null }) {
+  const outer = useRef(null);
+  const inner = useRef(null);
   useLayoutEffect(() => {
-    const node = ref.current;
+    const node = outer.current;
     if (!node) return;
-    node.rotation.set(flip, ry + spin, lay);
     node.position.set(x, 0, z);
+    node.rotation.set(flip, ry + spin, 0);
+    if (inner.current) {
+      const roll = { x: 0, y: 0, z: 0 };
+      if (lay) roll[lay.axis] = lay.angle;
+      inner.current.rotation.set(roll.x, roll.y, roll.z);
+    }
     node.updateMatrixWorld(true);
+    const parentY = new THREE.Vector3();
+    if (node.parent) node.parent.getWorldPosition(parentY);
     const box = new THREE.Box3().setFromObject(node);
-    if (Number.isFinite(box.min.y)) node.position.y = -box.min.y;
+    if (Number.isFinite(box.min.y)) node.position.y = parentY.y - box.min.y;
   }, [object, x, z, ry, flip, spin, lay]);
   return (
-    <primitive ref={ref} object={object} position={[x, 0, z]} rotation={[flip, ry + spin, lay]} />
+    <group ref={outer}>
+      <group ref={inner}>
+        <primitive object={object} />
+      </group>
+    </group>
   );
 }
 
@@ -433,7 +452,7 @@ export function PropFor({ kind, x = 0, z = 0, ry = 0, ...rest }) {
         ry={ry}
         flip={rest.flip || 0}
         spin={rest.spin || 0}
-        lay={LAY_ON_SIDE[kind] || 0}
+        lay={LAY_ON_SIDE[kind] || null}
       />
     );
   }
