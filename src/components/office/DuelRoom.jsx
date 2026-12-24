@@ -242,17 +242,40 @@ export function DuelChair({ x, z, facing = 0 }) {
     <group position={[x, 0, z]} rotation={[0, facing, 0]}>
       <mesh position={[0, 0.44, 0]} castShadow receiveShadow>
         <boxGeometry args={[0.7, 0.09, 0.66]} />
-        <meshLambertMaterial color="#4b4139" />
+        <meshStandardMaterial color="#4b4139" roughness={0.8} />
+      </mesh>
+      {/* a cushion, so the seat has a top face rather than one flat plane */}
+      <mesh position={[0, 0.5, 0.01]} castShadow>
+        <boxGeometry args={[0.62, 0.05, 0.58]} />
+        <meshStandardMaterial color="#57493f" roughness={0.9} />
       </mesh>
       {[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz], i) => (
-        <mesh key={i} position={[sx * 0.28, 0.22, sz * 0.26]}>
-          <boxGeometry args={[0.06, 0.44, 0.06]} />
-          <meshLambertMaterial color="#241f1c" />
+        <mesh key={i} position={[sx * 0.3, 0.2, sz * 0.28]} castShadow>
+          <boxGeometry args={[0.06, 0.4, 0.06]} />
+          <meshStandardMaterial color="#241f1c" roughness={0.85} />
         </mesh>
       ))}
-      <mesh position={[0, 0.78, -0.3]} castShadow>
-        <boxGeometry args={[0.7, 0.62, 0.08]} />
-        <meshLambertMaterial color="#4b4139" />
+      {/* the back: a slatted panel between two posts, with a top rail. A single
+          box read as a slab behind the table from across the room; the posts and
+          the rail are what make it a chair at that distance, and the back stops
+          at 1.09 so the seated eye at 1.24 looks over it. */}
+      {[-1, 1].map((sx) => (
+        <mesh key={`post${sx}`} position={[sx * 0.33, 0.78, -0.3]} castShadow>
+          <boxGeometry args={[0.06, 0.62, 0.07]} />
+          <meshStandardMaterial color="#3b322c" roughness={0.8} />
+        </mesh>
+      ))}
+      <mesh position={[0, 0.82, -0.3]} castShadow receiveShadow>
+        <boxGeometry args={[0.62, 0.4, 0.045]} />
+        <meshStandardMaterial color="#4b4139" roughness={0.85} />
+      </mesh>
+      <mesh position={[0, 1.055, -0.3]} castShadow>
+        <boxGeometry args={[0.76, 0.075, 0.1]} />
+        <meshStandardMaterial color="#5b4d42" roughness={0.6} />
+      </mesh>
+      <mesh position={[0, 0.52, -0.3]} castShadow>
+        <boxGeometry args={[0.7, 0.06, 0.08]} />
+        <meshStandardMaterial color="#3b322c" roughness={0.8} />
       </mesh>
     </group>
   );

@@ -19,7 +19,8 @@
     "test:duel": "node tools/run-suites.mjs --only duel",
     "test:duel:model": "node tools/duel-model.test.mjs",
     "test:duel:match": "node tools/duel-match.test.mjs",
-    "test:duel:redaction": "node tools/duel-redaction.test.mjs"
+    "test:duel:redaction": "node tools/duel-redaction.test.mjs",
+    "test:duel:film": "node tools/duel-film-clearance.mjs"
   },
   "dependencies": {
     "@react-three/drei": "9.114.3",

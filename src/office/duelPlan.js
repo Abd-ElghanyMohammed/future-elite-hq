@@ -31,9 +31,12 @@ const TABLE_TOP = 0.75;
 /* The table the two of them sit at, and the two seats facing each other across
  * it. Seat 0 is the one nearer the door: that is the seat the member who walks
  * in takes. */
-export const DUEL_TABLE = { x: DUEL_SPOT.x, z: DUEL_SPOT.z, w: 1.9, d: 1.1, h: TABLE_TOP };
+/* Wider and deeper than a dining table on purpose: the felt has to run off the
+ * near and side edges in the film camera, and the items need room to lie at
+ * angles across the marked grid without stacking on each other. */
+export const DUEL_TABLE = { x: DUEL_SPOT.x, z: DUEL_SPOT.z, w: 2.35, d: 1.35, h: TABLE_TOP };
 
-const SEAT_GAP = 1.35;   // from the table's centre to the middle of a chair
+const SEAT_GAP = 1.55;   // from the table's centre to the middle of a chair
 const EYE = 1.24;        // eye height of a seated person, over the chair's back
 const HEAD = 1.15;       // where the other seat's face is, to look at
 

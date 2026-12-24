@@ -34,7 +34,10 @@ const M = {
  * in the middle, the items in two rows either side of it, the coin beside the
  * gun where a coin would be. */
 export const PROP_SPOTS = {
-  shotgun: { x: 0, z: 0, ry: 0 },
+  /* across the table, not down it: seen from the film camera a gun pointing at
+   * the lens reads as a wedge with a block on top, and its length has to be
+   * visible from the only camera that films it */
+  shotgun: { x: -0.02, z: 0.02, ry: Math.PI / 2 - 0.2 },
   coin: { x: 0.62, z: 0.12, ry: 0.4 },
   beer: { x: -0.46, z: -0.28, ry: 0.35 },
   beer2: { x: -0.34, z: -0.06, ry: -0.6 },
@@ -160,17 +163,17 @@ export function Shotgun({ x = 0, z = 0, ry = 0, broken = 0 }) {
 export function Saw({ x = 0, z = 0, ry = 0 }) {
   return (
     <group position={[x, 0, z]} rotation={[0, ry, 0]}>
-      <Box p={[0, 0.02, -0.1]} s={[0.34, 0.012, 0.1]} c={M.steel} />
+      <Box p={[0, 0.008, -0.1]} s={[0.34, 0.012, 0.1]} c={M.steel} />
       {Array.from({ length: 12 }).map((_, i) => (
         <Box
           key={i}
-          p={[-0.15 + i * 0.028, 0.012, -0.152]}
+          p={[-0.15 + i * 0.028, 0.005, -0.152]}
           s={[0.016, 0.016, 0.014]}
           c={M.steel}
         />
       ))}
-      <Box p={[0, 0.032, -0.06]} s={[0.34, 0.012, 0.02]} c={M.brass} />
-      <Box p={[0.2, 0.03, -0.1]} s={[0.1, 0.05, 0.055]} c="#7d2b21" />
+      <Box p={[0, 0.02, -0.06]} s={[0.34, 0.012, 0.02]} c={M.brass} />
+      <Box p={[0.2, 0.025, -0.1]} s={[0.1, 0.05, 0.055]} c="#7d2b21" />
       <Box p={[0.26, 0.03, -0.1]} s={[0.04, 0.06, 0.06]} c="#962f22" />
     </group>
   );
@@ -247,12 +250,12 @@ export function CigarettePack({ x = 0, z = 0, ry = 0 }) {
 export function Magnifier({ x = 0, z = 0, ry = 0 }) {
   return (
     <group position={[x, 0, z]} rotation={[0, ry, 0]}>
-      <Cyl p={[0, 0.06, 0]} rt={0.055} rb={0.055} h={0.012} c={M.brass} r={[Math.PI / 2, 0, 0]} />
-      <mesh position={[0, 0.06, 0]} rotation={[Math.PI / 2, 0, 0]}>
+      <Cyl p={[0, 0.007, 0]} rt={0.055} rb={0.055} h={0.012} c={M.brass} r={[Math.PI / 2, 0, 0]} />
+      <mesh position={[0, 0.007, 0]} rotation={[Math.PI / 2, 0, 0]}>
         <cylinderGeometry args={[0.045, 0.045, 0.014, 16]} />
         <meshLambertMaterial color={M.glass} transparent opacity={0.45} />
       </mesh>
-      <Cyl p={[0, 0.03, 0.085]} rt={0.011} rb={0.013} h={0.09} c={M.woodDark} r={[0.9, 0, 0]} />
+      <Cyl p={[0, 0.008, 0.085]} rt={0.011} rb={0.013} h={0.09} c={M.woodDark} r={[1.47, 0, 0]} />
     </group>
   );
 }
@@ -262,12 +265,12 @@ export function Magnifier({ x = 0, z = 0, ry = 0 }) {
 export function Adrenaline({ x = 0, z = 0, ry = 0 }) {
   return (
     <group position={[x, 0, z]} rotation={[0, ry, 0]}>
-      <Cyl p={[0, 0.03, 0]} rt={0.016} rb={0.016} h={0.15} c="#dfe6ea" r={[0, 0, Math.PI / 2]} />
-      <Cyl p={[0, 0.03, 0]} rt={0.017} rb={0.017} h={0.03} c={M.shell} r={[0, 0, Math.PI / 2]} />
-      <Cyl p={[-0.09, 0.03, 0]} rt={0.02} rb={0.02} h={0.02} c={M.steel} r={[0, 0, Math.PI / 2]} />
-      <Cyl p={[-0.115, 0.03, 0]} rt={0.006} rb={0.006} h={0.04} c={M.steel} r={[0, 0, Math.PI / 2]} />
-      <Cyl p={[0.088, 0.03, 0]} rt={0.0015} rb={0.0015} h={0.06} c={M.steel} r={[0, 0, Math.PI / 2]} />
-      <Box p={[0.13, 0.03, 0]} s={[0.008, 0.05, 0.03]} c={M.paper} />
+      <Cyl p={[0, 0.017, 0]} rt={0.016} rb={0.016} h={0.15} c="#dfe6ea" r={[0, 0, Math.PI / 2]} />
+      <Cyl p={[0, 0.017, 0]} rt={0.017} rb={0.017} h={0.03} c={M.shell} r={[0, 0, Math.PI / 2]} />
+      <Cyl p={[-0.09, 0.02, 0]} rt={0.02} rb={0.02} h={0.02} c={M.steel} r={[0, 0, Math.PI / 2]} />
+      <Cyl p={[-0.115, 0.02, 0]} rt={0.006} rb={0.006} h={0.04} c={M.steel} r={[0, 0, Math.PI / 2]} />
+      <Cyl p={[0.088, 0.005, 0]} rt={0.0015} rb={0.0015} h={0.06} c={M.steel} r={[0, 0, Math.PI / 2]} />
+      <Box p={[0.13, 0.025, 0]} s={[0.008, 0.05, 0.03]} c={M.paper} />
     </group>
   );
 }
@@ -276,7 +279,7 @@ export function Adrenaline({ x = 0, z = 0, ry = 0 }) {
  * screen catches the lamp. */
 export function BurnerPhone({ x = 0, z = 0, ry = 0 }) {
   return (
-    <group position={[x, 0, z]} rotation={[0, ry, 0.12]}>
+    <group position={[x, 0.006, z]} rotation={[0, ry, 0.12]}>
       <Box p={[0, 0.012, 0]} s={[0.07, 0.024, 0.14]} c={M.dark} />
       <Box p={[0, 0.026, -0.035]} s={[0.05, 0.004, 0.05]} c="#7fb2c4" />
       {Array.from({ length: 6 }).map((_, i) => (
@@ -384,7 +387,10 @@ export function PropFor({ kind, x = 0, z = 0, ry = 0, ...rest }) {
 export function DuelTableProps({ items = [], top = 0.75 }) {
   return (
     <group position={[0, top, 0]}>
-      <group scale={0.92}>
+      {/* 0.85 of a 0.9 m gun is a gun on a 2.35 m table; and it is lifted by
+          0.05 because its own butt plate hangs 0.056 below its origin, which is
+          what made it look like it was sinking into the felt */}
+      <group scale={0.85} position={[0, 0.05, 0]}>
         <PropFor kind="shotgun" {...PROP_SPOTS.shotgun} />
       </group>
       <PropFor kind="coin" {...PROP_SPOTS.coin} y={0.006} />
