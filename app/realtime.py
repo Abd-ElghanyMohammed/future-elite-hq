@@ -35,6 +35,10 @@ class RoomHub:
         if not peers:
             self._rooms.pop(room_id, None)
 
+    async def send_to(self, channel: str, payload: dict[str, Any]) -> None:
+        """Send one payload to every socket on a channel: a room or a member."""
+        await self._send_all(channel, payload)
+
     def connection_count(self, room_id: str) -> int:
         return len(self._rooms.get(room_id, ()))
 

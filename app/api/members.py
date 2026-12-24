@@ -1,15 +1,17 @@
 from __future__ import annotations
 
 import uuid
+from typing import Any
 
 from fastapi import APIRouter, status
 
-from .. import ratelimit
+from .. import avatar_config, ratelimit
 from ..config import get_settings
 from ..errors import ForbiddenError
 from ..models import admin_view_of, self_view_of
 from ..schemas import (
     AdminMemberListOut,
+    AvatarConfigOut,
     MemberAdminOut,
     MemberCreatedOut,
     MemberCreateIn,
@@ -50,6 +52,41 @@ def get_me(member: CurrentMember) -> MeOut:
 def update_me(payload: MeUpdateIn, member: CurrentMember) -> MeOut:
     updated = members_service.update_me(member, payload)
     return MeOut.model_validate(self_view_of(updated))
+
+
+@router.get(
+    "/me/avatar-config",
+    response_model=AvatarConfigOut,
+    summary="Your avatar config (null until you save one) and the documented default",
+)
+def get_my_avatar_config(member: CurrentMember) -> AvatarConfigOut:
+    return AvatarConfigOut(
+        config=members_service.get_avatar_config(member),
+        default=avatar_config.default_config(),
+    )
+
+
+@router.put(
+    "/me/avatar-config",
+    response_model=AvatarConfigOut,
+    summary="Save your avatar config; every field is validated server-side",
+)
+def put_my_avatar_config(payload: dict[str, Any], member: ReadyMember) -> AvatarConfigOut:
+    ratelimit.allow("avatar-config", member.id, limit=300, window=3600)
+    saved = members_service.set_avatar_config(member, payload)
+    return AvatarConfigOut(config=saved, default=avatar_config.default_config())
+
+
+@router.get(
+    "/avatar-config/{member_id}",
+    response_model=AvatarConfigOut,
+    summary="One member's avatar config (leader only)",
+)
+def get_member_avatar_config(member_id: uuid.UUID, member: ReadyMember) -> AvatarConfigOut:
+    return AvatarConfigOut(
+        config=members_service.get_member_avatar_config(member, member_id),
+        default=avatar_config.default_config(),
+    )
 
 
 @router.patch(

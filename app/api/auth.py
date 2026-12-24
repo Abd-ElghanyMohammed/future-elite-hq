@@ -2,11 +2,14 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Request, Response, status
 
+from ..session import clear_session_cookie, set_session_cookie
+
 from .. import db, ratelimit
 from ..errors import AuthError
 from ..models import self_view_of
 from ..schemas import AwayNoticeOut, LoginIn, LoginOut, MeOut
 from ..repositories import members as members_repo
+from ..config import get_settings
 from ..services import auth as auth_service
 from .deps import CurrentMember
 
@@ -22,7 +25,7 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
         429: {"description": "Too many failed sign-ins; wait and try again"},
     },
 )
-def login(payload: LoginIn, request: Request) -> LoginOut:
+def login(payload: LoginIn, request: Request, response: Response) -> LoginOut:
     """Sign in, with the failure policy in app/ratelimit.py.
 
     A wrong password answers 401 for the first two tries. The third failure in
@@ -47,6 +50,14 @@ def login(payload: LoginIn, request: Request) -> LoginOut:
         guard.failure(guard_key, ip)
         raise
     guard.success(guard_key, ip)
+    # the session travels as an httpOnly cookie from here on; the token is still
+    # returned for the WebSocket handshake and for tools that cannot hold cookies
+    # Secure over TLS, and only over TLS: a plain-http deployment (a local run,
+    # a health check from inside the network) would otherwise never see the
+    # cookie come back, and every request would look signed out.
+    forwarded = request.headers.get("x-forwarded-proto", "")
+    secure = request.url.scheme == "https" or forwarded.split(",")[0].strip() == "https"
+    set_session_cookie(response, result.token, get_settings().token_ttl_minutes, secure=secure)
     return LoginOut(
         token=result.token,
         member=MeOut.model_validate(self_view_of(result.member)),
@@ -79,3 +90,21 @@ def logout(member: CurrentMember) -> Response:
     with db.session() as cur:
         members_repo.bump_token_version(cur, member.id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/logout",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="End this session: clear the cookie and revoke the token",
+)
+def logout(request: Request, response: Response, member: CurrentMember) -> None:
+    """Sign out.
+
+    The cookie goes, and the token that was presented is revoked by bumping the
+    member's token_version, so a copy of it taken before this call stops working
+    too. A member signing out on one device therefore signs out everywhere,
+    which is what the idle rule already does after fifteen minutes.
+    """
+    with db.session() as cur:
+        members_repo.bump_token_version(cur, member.id)
+    clear_session_cookie(response)

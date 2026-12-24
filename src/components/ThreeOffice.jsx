@@ -1,0 +1,443 @@
+/*
+ * ThreeOffice.jsx — the room.
+ *
+ * One desk and one character per member, name tags above every head, a rug at
+ * the front of the room carrying the department name, and a camera that frames
+ * the whole room from the room's own corners rather than from guessed numbers.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Canvas, useThree, useFrame } from '@react-three/fiber';
+import { OrbitControls, ContactShadows, Html } from '@react-three/drei';
+import * as THREE from 'three';
+import { play } from '../lib/sound.js';
+import { summonPlaces } from '../lib/summons.js';
+import { lookOf } from '../office/look.js';
+import { postText, postTitle, postAuthorName } from '../lib/posts.js';
+import { toneOf } from '../lib/notes.js';
+import { BoardNear, TtNear, DeskNear } from './office/Nearby.jsx';
+import { FirstPerson } from './office/Camera.jsx';
+import { TRACE } from '../office/trace.js';
+import { crosses, walkable } from '../office/walk.js';
+import { WOOD_A, WOOD_B, WALL, WALL_BAND, SKIRT, CEIL, SCALE_MAX, SCALE_MIN, POS_Y_MAX, ELEV, CAM_R, ROOM_DOOR } from '../office/palette.js';
+import { boardNoteLayout } from '../office/notes.js';
+import { drawBoard, Walls, Floor, Window, MeetingBoard, SceneGuard } from './office/Rooms.jsx';
+import { Desk, Whiteboard, stageSpot, pick, BOARD_W, BOARD_H, BOARD_Y, BOARD_X, BOARD_Z, BOARD_STAND, BOARD_READ_FROM, BOARD_LOOK, BOARD_CW, BOARD_CH, NOTE_PAPER, SKIN, HAIR, SHIRT } from './office/Props.jsx';
+import { spreadTags } from './office/Character.jsx';
+import OfficeScene from './office/OfficeScene.jsx';
+import OfficeHud from './office/OfficeHud.jsx';
+import { Bookshelf, SideTable, FloorLamp, RoomRug, DepartmentLabel } from './office/Furniture.jsx';
+import { WALL_H } from '../office/plan.js';
+import { onTtMessage } from '../lib/ttLink.js';
+import { api } from '../lib/api.js';
+import { layOut, cameraOffset, azimuthFor } from '../office/layout.js';
+import { ROOM_D, ROOM_W, ROOMS as PLAN_ROOMS } from '../office/plan.js';
+import { setSeats as setCollisionSeats } from '../office/collide.js';
+import { ZONES } from '../office/World.jsx';
+import { ROOMS, meetingSeats, meetingRoomCentre } from '../lib/meeting.js';
+import { uidForMember } from '../lib/voice.js';
+
+// Where a member steps out to when their look is being edited: forward of
+// their desk into open floor, far enough from every other seat that no desk
+// or colleague stands between the camera and the whole figure.
+// Where the meeting rooms stand, and where their glass has an opening. The
+// numbers match the GlassRoom in World.jsx: the opening is centred on the
+// room's front and back walls, DOOR_W wide.
+/* A prop that is supposed to stand still, checked a few times a second.
+ *
+ * A mesh whose scale or position picks up a NaN, an infinity or a wild number
+ * is not skipped by the renderer: it is drawn as a spike running off the top
+ * of the screen. The figures are guarded where they are animated; the decor -
+ * the floor lamp posts, the glass mullions, the bookshelves - is not animated
+ * at all, so nothing heals it if a transform is ever written badly. This walks
+ * the scene four times a second and puts any mesh that has left its real range
+ * back inside it.
+ */
+// every prop in this scene is authored at a scale between 0.05 and 1.25, so
+// anything outside this band is a bad value, not a design
+/* The board inside the meeting room: a canvas texture on the wall at the head
+ * of the table, beside where the leader stands. Entries arrive from the hidden
+ * notes in the team room, so every client draws the same board. */
+/* An invisible sheet over the floor: a click or a tap on the ground is where
+ * the member walks to. A drag is the camera moving, so it is not a walk. */
+/* A soft ring where the member is headed, gone once they arrive. */
+// Name tags are fixed-size DOM pills laid over a 3D scene: at a zoomed-out
+// camera two neighbours' pills land on top of each other and one name becomes
+// unreadable, and a pill near the edge is cut mid-word. A few times a second
+// every pill is measured, lifted clear of the ones already placed, and slid
+// back inside the viewport. The text is never shortened or scaled down.
+/* only an open microphone carries a marker. A muted member has no badge and no
+ * name tag, by the owner's rule, so a room of fifteen muted people reads as
+ * people and not as fifteen red crosses. */
+/* The department name on the corridor floor: the one spot every room walks
+ * past, so it belongs to the whole team rather than to one room. */
+
+/*
+ * BoardWall — the team board on the back wall.
+ *
+ * It is the way into the posts now, so it has to read as a board and not as
+ * scenery: a framed panel with real text on it, the newest post when there is
+ * one, and the unread count sitting on the board itself.
+ */
+/* The board stands in the plaza between the office and the cafe, facing the
+ * building: open floor in front of it, no walkway behind it, and the lounge
+ * next to it. It used to hang on the corridor wall, where it was in everybody's
+ * way and nobody could stand back far enough to read it. */
+/* Where the pinned notes sit on the board, in canvas pixels. The same maths
+   draws them and answers which note a tap landed on, so they cannot drift
+   apart. A phone shows the two newest and says how many more there are; a
+   wide frame shows six. */
+/*
+ * FirstPerson — the member's own eyes.
+ *
+ * In a meeting the office view can only ever show backs. This puts a
+ * perspective camera at the member's head, turns it towards whoever has the
+ * floor, and lets a drag look around. The office camera is kept aside and put
+ * back untouched when the view closes, so nothing about the normal room changes.
+ */
+/*
+ * BoardNear — is the member standing close enough to read the board? Sampled
+ * every few frames rather than every frame: this only drives one button.
+ */
+/*
+ * DeskNear — the same rule as the board, for the member's own chair: near your
+ * desk and not already in the chair, the app offers to sit you down.
+ */
+/*
+ * TtNear — is the member standing at the table? Sampled every few frames, the
+ * same way the desk and the board are, because this only drives one button.
+ */
+// a position trace, only when the page is opened with ?trace=1: it is how the
+// movement work is measured from a real page, and it costs nothing otherwise
+// the buffer has to exist before anything pushes to it: an uninitialised log
+// throws inside the frame loop and takes the whole animation down with it
+if (TRACE && typeof window !== 'undefined') window.__posLog = window.__posLog || [];
+
+export default function ThreeOffice({
+  members,
+  me,
+  department,
+  onOpenBoard,
+  onOpenTasks = null,
+  boardUnread = 0,
+  boardPosts = [],
+  onBoardRead,
+  onBoardWrite,
+  peerPos = null,
+  peerFallback = false,
+  snapNonce = 0,
+  onSelfPos = null,
+  editing = false,
+  editLook,
+  onLookChange,
+  onSaveLook,
+  onCancelLook,
+  lookBusy = false,
+  lookError = '',
+  onStartLookEdit,
+  paused = false,
+  summons = [],
+  meeting = null,
+  online = null,
+  board = [],
+  presenceKnown = false,
+  mics = {},
+  levels = {},
+  myUid = null,
+  voiceLive = false,
+}) {
+  const wrapRef = useRef(null);
+  const canvasRef = useRef(null);
+  const controlsRef = useRef(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  const [focus, setFocus] = useState(null);
+  const [resetToken, setResetToken] = useState(0);
+  const [view, setView] = useState('office');
+  // a member who asks for another view during a meeting gets it, until the
+  // next meeting starts
+  const [meetOff, setMeetOff] = useState('');
+  // the member's own eyes, for seeing the people across the table
+  const [fp, setFp] = useState(false);
+  // where the first-person lens is, shared with the figures
+  const fpEye = useRef(null);
+  // the first frame is drawn at the lowest pixel ratio the canvas will take:
+  // the office is on screen in a fraction of the time, and the crisp pass
+  // follows a moment later when there is nothing else to pay for
+  const [sharp, setSharp] = useState(false);
+  useEffect(() => {
+    if (sharp) return undefined;
+    const t = setTimeout(() => setSharp(true), 1400);
+    return () => clearTimeout(t);
+  }, [sharp]);
+
+  const narrow = size.w > 0 && size.w < 520;
+  // one camera description object for the life of the layout: a fresh object
+  // on every render would let the canvas rebuild the office camera
+  const camProps = useMemo(
+    () => ({ position: cameraOffset(70, azimuthFor(narrow)), zoom: 30, near: -300, far: 500 }),
+    [narrow],
+  );
+  const { rows, seats, bounds } = useMemo(() => layOut(members, { narrow }), [members, narrow]);
+  // the walk collides with the desks that exist, not with an empty floor plan
+  useEffect(() => {
+    setCollisionSeats(seats);
+  }, [seats]);
+  // One label per name. Two roster entries carrying the same display name used
+  // to stack two identical pills on the same spot, which read on screen as a
+  // single label with the name printed twice. The first member with a name
+  // keeps the tag; the duplicate figure still stands at its own desk.
+  const tagOwner = useMemo(() => {
+    const seen = new Set();
+    const out = {};
+    rows.forEach((row) => row.members.forEach((m) => {
+      const key = String(m.display_name || '').trim().toLowerCase();
+      if (!key || seen.has(key)) return;
+      seen.add(key);
+      out[m.id] = true;
+    }));
+    return out;
+  }, [rows]);
+
+  useEffect(() => {
+    const el = canvasRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => {
+      const r = el.getBoundingClientRect();
+      setSize({ w: Math.round(r.width), h: Math.round(r.height) });
+    });
+    ro.observe(el);
+    const r = el.getBoundingClientRect();
+    setSize({ w: Math.round(r.width), h: Math.round(r.height) });
+    return () => ro.disconnect();
+  }, []);
+
+  // A crowded room needs smaller tags, not bigger ones: sixteen heads in a
+  // phone-sized frame turn two lines of big pills into one unreadable run.
+  const crowded = members.length > 8;
+  // crowded rooms get a fixed small tag: scaling a readable pill down by a
+  // viewport factor is what made sixteen names run together on a phone
+  const tagScale = crowded ? (size.w < 520 ? 0.46 : 0.78) : size.w < 520 ? 0.6 : size.w < 900 ? 0.9 : 0.85;
+
+  const mySeat = me ? seats[me.id] : null;
+  // a phone frames the member's own room; a wide frame holds the whole building
+  const span = useMemo(() => {
+    if (!narrow || !mySeat) return bounds;
+    const room = PLAN_ROOMS[mySeat.room] || PLAN_ROOMS[0];
+    return {
+      w: ROOM_W + 2.8,
+      d: ROOM_D + 3.2,
+      x0: room.x - ROOM_W / 2 - 1.4,
+      x1: room.x + ROOM_W / 2 + 1.4,
+      z0: room.z - ROOM_D / 2 - 1.6,
+      z1: room.z + ROOM_D / 2 + 1.6,
+    };
+  }, [narrow, mySeat, bounds]);
+  // where the member walks to; the look editor takes the spot over when it opens
+  const [walkTo, setWalkTo] = useState(null);
+  // one line of help on the first look at the floor, then out of the way
+  const [walkHint, setWalkHint] = useState(true);
+  useEffect(() => {
+    const t = setTimeout(() => setWalkHint(false), 9000);
+    return () => clearTimeout(t);
+  }, []);
+  // reading the board: the room view steps aside for the member's eyes
+  const [nearBoard, setNearBoard] = useState(false);
+  const [reading, setReading] = useState(false);
+  const [nearDesk, setNearDesk] = useState(false);
+  const [nearTable, setNearTable] = useState(false);
+  const [ttLobby, setTtLobby] = useState(false);
+  const [ttMatch, setTtMatch] = useState(null);
+  const [ttWaiting, setTtWaiting] = useState('');
+  const [ttInvite, setTtInvite] = useState(null);
+  const [ttResults, setTtResults] = useState([]);
+  const [ttReading, setTtReading] = useState(false);
+  // false until the first read settles: an empty board before the answer is not
+  // the same thing as a board with no matches on it
+  const [ttLoaded, setTtLoaded] = useState(false);
+  const [ttResultsError, setTtResultsError] = useState(false);
+
+  // A challenge from another member, and the start of a match the server
+  // arranged: both sides are told their seat, so neither can invent a match.
+  useEffect(() => {
+    if (!me) return undefined;
+    return onTtMessage((msg) => {
+      if (!msg || !msg.type) return;
+      if (msg.type === 'tt_challenge' && msg.from && msg.from.id && msg.from.id !== me.id) {
+        setTtInvite(msg);
+        return;
+      }
+      if (msg.type === 'tt_start' && Array.isArray(msg.players)) {
+        const otherId = msg.players.find((id) => id !== me.id);
+        const other = (members || []).find((m) => m.id === otherId) || null;
+        setTtInvite(null);
+        setTtWaiting('');
+        setTtLobby(false);
+        setTtMatch({ opponent: other, net: { matchId: msg.match_id, seat: msg.seat } });
+      }
+    });
+  }, [me, members]);
+
+  // The board by the table is read when the lobby opens, so what he sees there
+  // is the server's list and not a stale copy from another screen.
+  // The board is read when he walks up to the table, again when a match ends,
+  // and when the lobby opens: the three moments the rows can have changed while
+  // he was standing there.
+  const refreshTtResults = useCallback(() => {
+    // the rows already on screen stay there while the new ones are fetched: an
+    // empty board flashing after a match reads as a lost result
+    setTtResultsError(false);
+    api.ttRecent()
+      .then((r) => setTtResults((r && r.results) || []))
+      .catch(() => setTtResultsError(true))
+      .finally(() => setTtLoaded(true));
+  }, []);
+  // once when the office opens, so the board is not blank from across the
+  // plaza, and then again whenever he walks up or a match ends. The read waits
+  // for the session: the first one used to fire before the token was there,
+  // fail, and leave the board empty until someone walked up to it.
+  const ttTries = useRef(0);
+  useEffect(() => {
+    if (!me) return undefined;
+    let stop = false;
+    const read = () => {
+      if (stop) return;
+      ttTries.current += 1;
+      refreshTtResults();
+      // a failed read is retried twice, quietly: the board must not stay blank
+      // from across the plaza because one request went out too early
+      if (ttTries.current < 3) timer = setTimeout(read, 4000);
+    };
+    let timer;
+    read();
+    return () => { stop = true; clearTimeout(timer); };
+  }, [me, refreshTtResults]);
+  useEffect(() => {
+    if (!ttLobby && !nearTable) return undefined;
+    refreshTtResults();
+    return undefined;
+  }, [ttLobby, nearTable, refreshTtResults]);
+  const [readIndex, setReadIndex] = useState(0);
+  // live position of every character, written by their own walk loop
+  const posRef = useRef({});
+  // the first frame is framed before any member has reported a position: one
+  // re-frame a moment later, once the room has settled, puts everyone in shot
+  const [fitToken, setFitToken] = useState(0);
+  useEffect(() => {
+    // three passes: the room is framed before anyone has moved, then again as
+    // the first positions land, then once more when everyone has settled, so a
+    // member who arrives late is still inside the phone frame
+    const ts = [900, 1800, 4000, 8000].map((ms, i) => setTimeout(() => setFitToken(i + 1), ms));
+    return () => ts.forEach(clearTimeout);
+  }, []);
+
+  // the pills are laid out against each other a few times a second, so a name
+  // is never buried under the pill next to it
+  useEffect(() => {
+    const t = setInterval(spreadTags, 120);
+    return () => clearInterval(t);
+  }, []);
+  const stage = useMemo(
+    () => {
+      if (!editing || !me) return null;
+      const here = posRef.current[me.id] || walkTo || mySeat;
+      return here ? { x: here.x, z: here.z } : null;
+    },
+    [editing, me, walkTo, mySeat],
+  );
+  // A summons only moves anyone while a meeting is actually live. A call that
+  // was never started, or one whose meeting has ended, must not walk people
+  // into an empty meeting room on their own.
+  const places = useMemo(
+    () => (meeting
+      ? { ...summonPlaces(summons, ZONES.meeting), ...meetingSeats(meeting, ZONES.meeting) }
+      : {}),
+    [summons, meeting],
+  );
+  const levelOf = useCallback(
+    (id) => {
+      if (!voiceLive) return null;
+      const uid = me && id === me.id && myUid !== null ? myUid : uidForMember(id);
+      const v = levels[String(uid)];
+      return v === undefined ? null : v;
+    },
+    [voiceLive, levels, me, myUid],
+  );
+  const meetFocus = useMemo(() => {
+    if (!meeting) return null;
+    const room = ROOMS[meeting.room === 1 ? 1 : 0];
+    return { ...meetingRoomCentre(meeting, ZONES.meeting), id: meeting.id, w: room.w, d: room.d };
+  }, [meeting]);
+  const meetShot = meetFocus && meetOff !== meetFocus.id ? meetFocus : null;
+  // whoever has the floor: an open microphone, loudest first. Without a meter
+  // the first open one holds it, so the room does not flicker between people.
+  const speakerId = useMemo(() => {
+    if (!meeting) return null;
+    const open = (meeting.people || []).filter((id) => mics[id] === 'open');
+    if (!open.length) return null;
+    let best = null;
+    let bestLv = -1;
+    for (const id of open) {
+      const lv = levelOf(id);
+      const v = lv === null ? 1 : lv;
+      if (v > bestLv) {
+        bestLv = v;
+        best = id;
+      }
+    }
+    return best;
+  }, [meeting, mics, levelOf]);
+  const speakerSpot = speakerId ? places[speakerId] : null;
+  // the view the member gets when nobody is talking: their own end of the table
+  const fpSpot = speakerSpot || (meetFocus ? { x: meetFocus.x, z: meetFocus.z } : null);
+  // First person at his own desk is not a button he toggles: he sits down and he
+  // is looking through his own eyes, he stands up and he is back over the
+  // office. A meeting owns the view while it runs, because there the eyes are
+  // the meeting's.
+  const [deskSit, setDeskSit] = useState(false);
+  useEffect(() => {
+    if (meeting) return;
+    setFp(deskSit);
+  }, [meeting, deskSit]);
+  // walking away from the desk is standing up, with nothing to press
+  useEffect(() => {
+    if (!nearDesk && deskSit) setDeskSit(false);
+  }, [nearDesk, deskSit]);
+  useEffect(() => {
+    if (!reading) return;
+    if (fp) setReading(false);
+  }, [fp, reading]);
+  useEffect(() => {
+    // coming back from the member's eyes, the office camera is put back on the
+    // shot it belongs to (the meeting table, or the room)
+    setResetToken((t) => t + 1);
+  }, [fp, reading]);
+  const mine = me ? places[me.id] : null;
+  const mineKey = mine ? `${mine.x}:${mine.z}` : '';
+  useEffect(() => {
+    // a fresh summons beats an earlier click to walk somewhere else
+    if (mineKey) setWalkTo(null);
+  }, [mineKey]);
+  const goTo = useCallback((p) => {
+    if (typeof window !== 'undefined') {
+      window.__fe = window.__fe || {};
+      window.__fe.goto = (window.__fe.goto || 0) + 1;
+      window.__fe.gotoPoint = { x: p.x, z: p.z };
+      window.__fe.gotoOk = walkable(p.x, p.z);
+    }
+    if (!walkable(p.x, p.z)) return;
+    setWalkTo({ x: p.x, z: p.z });
+    // he has walked once: the hint has done its job
+    setWalkHint(false);
+  }, []);
+
+  return (
+    <div className={'office-wrap' + (editing ? ' is-editing' : '')} ref={wrapRef}>
+      <div className="office-vignette" aria-hidden="true" />
+      <div className="office-canvas" ref={canvasRef}>
+      {size.w > 0 && (
+        <OfficeScene {...{ board, boardPosts, boardUnread, camProps, controlsRef, crowded, department, deskSit, editing, fitToken, focus, fp, fpEye, fpSpot, goTo, levelOf, me, meetShot, meeting, mics, mine, mySeat, narrow, nearBoard, onBoardRead, onSelfPos, onStartLookEdit, online, paused, peerFallback, peerPos, places, posRef, presenceKnown, readIndex, reading, resetToken, rows, seats, setNearBoard, setNearDesk, setNearTable, editLook, setReadIndex, setReading, sharp, size, snapNonce, span, speakerId, speakerSpot, stage, tagOwner, tagScale, ttLoaded, ttResults, ttResultsError, view, walkTo }} />
+      )}
+      </div>
+      <OfficeHud {...{ board, boardPosts, boardUnread, deskSit, editLook, editing, fp, goTo, lookBusy, lookError, me, meeting, members, mySeat, nearBoard, nearDesk, nearTable, onBoardRead, onBoardWrite, onCancelLook, onLookChange, onOpenTasks, onSaveLook, reading, refreshTtResults, setDeskSit, setFocus, setFp, setMeetOff, setReadIndex, setReading, setResetToken, setTtInvite, setTtLobby, setTtMatch, setTtReading, setTtWaiting, setView, span, ttInvite, ttLoaded, ttLobby, ttMatch, ttReading, ttResults, ttResultsError, ttWaiting, view, walkHint }} />
+    </div>
+  );
+}

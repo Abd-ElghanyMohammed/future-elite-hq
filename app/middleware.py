@@ -6,6 +6,8 @@ still reaches a browser on an allowed origin with the headers it needs to read i
 
 from __future__ import annotations
 
+import time
+
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.responses import JSONResponse, RedirectResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -16,21 +18,17 @@ from .config import _normalise_origin
 # The 3D front end ships as one inline module script and sets inline styles, so
 # script-src and style-src have to allow inline. Everything else is closed: no
 # external script may be loaded, no plugin content, no base tag rewrite, and the
-# page may not be framed. The only cross-origin things the app genuinely uses are
-# the config file it reads from GitHub and the Agora voice-meeting endpoints.
-# The API and WebSocket are same-origin, so 'self' covers them.
+# page may not be framed. The only cross-origin host the app uses is Agora, for
+# voice meetings; the API, the websocket and the config file are all its own
+# origin, so the retired hosts that used to be listed here are gone.
 CONTENT_SECURITY_POLICY = (
     "default-src 'self'; "
     "script-src 'self' 'unsafe-inline'; "
     "style-src 'self' 'unsafe-inline'; "
-    "img-src 'self' data: blob: https://raw.githubusercontent.com; "
+    "img-src 'self' data: blob:; "
     "media-src 'self' data: blob:; "
     "font-src 'self' data:; "
-    "connect-src 'self' https://raw.githubusercontent.com "
-    # The agent-office config.json that ships as the fallback used to point apiBase at
-    # the retired alwaysdata host, so that host stayed listed here. The fallback is
-    # same-origin now, so the entry is gone. If that file ever names another origin,
-    # add it here in the same change.
+    "connect-src 'self' "
     "https://*.agora.io wss://*.agora.io https://*.agoraio.cn wss://*.agoraio.cn; "
     "worker-src 'self' blob:; "
     "frame-ancestors 'none'; "
@@ -82,10 +80,16 @@ class SecurityMiddleware:
             headers.get("x-forwarded-proto", "").lower() == "https"
             or scope.get("scheme") == "https"
         )
+        started = time.perf_counter()
 
         async def send_with_headers(message: Message) -> None:
             if message["type"] == "http.response.start":
                 out = MutableHeaders(scope=message)
+                # Server-side handler time, so a slow client can be told apart
+                # from a slow server without reading the logs.
+                out.setdefault(
+                    "X-Process-Time", f"{(time.perf_counter() - started) * 1000:.1f}"
+                )
                 for name, value in SECURITY_HEADERS:
                     out.setdefault(name, value)
                 if https:
@@ -97,13 +101,42 @@ class SecurityMiddleware:
         await self.app(scope, receive, send_with_headers)
 
 
+class ForwardedSchemeMiddleware:
+    """Take the scheme from the proxy's X-Forwarded-Proto.
+
+    Behind the platform proxy the ASGI scope always reports http, because TLS ends
+    at the edge. Anything the framework builds from that scope then comes out as
+    http: Starlette's trailing-slash redirect is the one that bites, because it
+    sends the client to a plain-http URL that this app immediately redirects back
+    to https - two extra hops and one request in the clear.
+
+    A request the proxy reports as https is treated as https here, once, before
+    anything else looks at the scope.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] in ("http", "websocket") and scope.get("scheme") != "https":
+            forwarded = Headers(scope=scope).get("x-forwarded-proto", "")
+            if forwarded.split(",")[0].strip().lower() == "https":
+                scope = dict(scope)
+                scope["scheme"] = "https"
+        await self.app(scope, receive, send)
+
+
 class HTTPSRedirectMiddleware:
     """Permanent redirect from plain http to https.
 
-    The app sits behind the alwaysdata proxy, which reports the original scheme in
-    X-Forwarded-Proto. Only an explicit "http" is redirected, so local development
-    (no such header) is left alone and a misconfigured proxy cannot cause a loop.
+    The app sits behind a proxy that reports the original scheme in
+    X-Forwarded-Proto. A request is treated as secure only when that header, or the
+    connection scheme, says https. Requests that are not secure and are not aimed
+    at a local address get a 301 to the same URL over https, so a local
+    development server is never redirected into a loop.
     """
+
+    LOCAL_HOSTS = ("localhost", "127.0.0.1", "0.0.0.0", "::1", "[::1]")
 
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
@@ -111,17 +144,19 @@ class HTTPSRedirectMiddleware:
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] == "http":
             headers = Headers(scope=scope)
-            if headers.get("x-forwarded-proto", "").lower() == "http":
-                host = headers.get("x-forwarded-host") or headers.get("host") or ""
-                if host:
-                    path = scope.get("root_path", "") + scope.get("path", "/")
-                    query = scope.get("query_string", b"").decode("latin-1")
-                    url = f"https://{host}{path}"
-                    if query:
-                        url = f"{url}?{query}"
-                    response = RedirectResponse(url, status_code=301)
-                    await response(scope, receive, send)
-                    return
+            forwarded = headers.get("x-forwarded-proto", "").lower()
+            secure = forwarded == "https" or scope.get("scheme") == "https"
+            host = headers.get("x-forwarded-host") or headers.get("host") or ""
+            bare_host = host.rsplit(":", 1)[0] if host.count(":") == 1 else host
+            if not secure and host and not bare_host.startswith(self.LOCAL_HOSTS):
+                path = scope.get("root_path", "") + scope.get("path", "/")
+                query = scope.get("query_string", b"").decode("latin-1")
+                url = f"https://{host}{path}"
+                if query:
+                    url = f"{url}?{query}"
+                response = RedirectResponse(url, status_code=301)
+                await response(scope, receive, send)
+                return
         await self.app(scope, receive, send)
 
 

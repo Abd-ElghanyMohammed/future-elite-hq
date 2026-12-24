@@ -12,7 +12,7 @@ from ..models import Credentials, Member
 COLUMNS = (
     "id, display_name, username, email, role, department, avatar, desk_slot, "
     "joined_at, is_admin, must_change_password, section, student_code, phone, "
-    "profile_completed, last_seen_at, token_version"
+    "profile_completed, last_seen_at, token_version, avatar_config"
 )
 # department is deliberately absent: it is fixed for the whole team and is only
 # written on insert, from the constant.
@@ -48,6 +48,7 @@ def _to_member(row: dict) -> Member:
         profile_completed=row["profile_completed"],
         last_seen_at=row["last_seen_at"],
         token_version=int(row["token_version"]),
+        avatar_config=row.get("avatar_config") or None,
     )
 
 
@@ -127,6 +128,19 @@ def update(cur: RealDictCursor, member_id: uuid.UUID, fields: dict[str, Any]) ->
         f"UPDATE members SET {', '.join(assignments)} WHERE id = %s AND deleted_at IS NULL "
         f"RETURNING {COLUMNS}",
         (*values, member_id),
+    )
+    row = cur.fetchone()
+    return _to_member(row) if row else None
+
+
+def set_avatar_config(
+    cur: RealDictCursor, member_id: uuid.UUID, config: dict[str, Any] | None
+) -> Member | None:
+    """Store the avatar editor's config. None clears it back to "never saved"."""
+    cur.execute(
+        f"UPDATE members SET avatar_config = %s WHERE id = %s AND deleted_at IS NULL "
+        f"RETURNING {COLUMNS}",
+        (Json(config) if config is not None else None, member_id),
     )
     row = cur.fetchone()
     return _to_member(row) if row else None

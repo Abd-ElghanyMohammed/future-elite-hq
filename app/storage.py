@@ -58,6 +58,11 @@ VOICE_TYPES: dict[str, str] = {
     "audio/x-wav": ".wav",
 }
 
+# A member can hand work in as a note, a file or a voice note, so the audio types
+# a browser recorder produces are accepted for submissions too, under the same
+# size ceiling as everything else.
+SUBMISSION_TYPES = {**SUBMISSION_TYPES, **VOICE_TYPES}
+
 
 class StorageError(Exception):
     """Raised for rejected or missing files; the message is safe to show the client."""

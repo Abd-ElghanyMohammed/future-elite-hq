@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import uuid
 
-from .. import db, security
+from .. import avatar_config, db, security
 from ..errors import ConflictError, ForbiddenError, NotFoundError, ValidationError
 from ..models import (
     Member,
@@ -38,6 +38,36 @@ def get_member_for_admin(member_id: uuid.UUID) -> MemberAdminView:
 
 def get_me(member: Member) -> MeView:
     return self_view_of(member)
+
+
+def get_avatar_config(member: Member) -> dict[str, object] | None:
+    """The signed-in member's own config, or None when they never saved one."""
+    return member.avatar_config
+
+
+def set_avatar_config(member: Member, payload: object) -> dict[str, object]:
+    """Validate and store the signed-in member's config.
+
+    Validation happens here, before the write, so a bad id is refused with a
+    field name and never reaches the column.
+    """
+    config = avatar_config.normalise(payload)
+    with db.session() as cur:
+        updated = members_repo.set_avatar_config(cur, member.id, config)
+    if updated is None:
+        raise NotFoundError("Member not found")
+    return updated.avatar_config or config
+
+
+def get_member_avatar_config(actor: Member, member_id: uuid.UUID) -> dict[str, object] | None:
+    """One member's config, for a leader. Everyone else may only read their own."""
+    if not actor.is_admin:
+        raise ForbiddenError("Only a leader can read another member's avatar")
+    with db.session() as cur:
+        target = members_repo.find_by_id(cur, member_id)
+    if target is None:
+        raise NotFoundError("Member not found")
+    return target.avatar_config
 
 
 def update_profile(member: Member, payload: ProfileUpdateIn) -> MeView:

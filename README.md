@@ -1,8 +1,13 @@
-# Future Elite HQ - API
+# Future Elite HQ
 
-The backend for the team's office app: a board, tasks with submissions, meetings,
-and a chat that is meant to replace the group chat. Python, FastAPI, Postgres.
-The 3D front end is a separate project; this repo is the API it talks to.
+The team's office app, in one repository: a 3D office the members walk around, a
+board, tasks with submissions, meetings, chat and table tennis. The API is Python
+(FastAPI, Postgres); the front end is React and three.js and is built into the
+folder the API serves, so this repository produces the whole thing and there is
+no second line of development.
+
+There is one version. Everything - layout, board, game, API, migrations - is
+developed here, on `rebuild/four-rooms`, and a deploy is a build of this branch.
 
 ## Requirements
 
@@ -25,16 +30,28 @@ The first start seeds one admin from `ADMIN_USERNAME` / `ADMIN_PASSWORD` with
 
 ## The web UI
 
-The API serves its own front end, so there is one host and no CORS:
+The API serves the front end it ships with, so there is one host and no CORS:
 
 - <http://127.0.0.1:8000/> redirects to <http://127.0.0.1:8000/app/>
-- `/app/` is the login page; after signing in it walks the member through the
-  password change and profile form, then shows the team leader the roster and the
-  add-member form.
+- `/app/` is the app: sign in, then the 3D office.
 
-It is three static files (`app/static/index.html`, `app.css`, `app.js`) mounted
-with `StaticFiles`. No framework, no build step, no separate deployment. The token
-lives in `localStorage`; every call goes to the same API the docs describe.
+The front end's source is the repository root (`src/`, `index.html`,
+`vite.config.js`). `npm run build` writes one self-contained
+`app/static/frontend/index.html` - no sibling assets, no asset routing - and that
+is what the API mounts at `/app/`. The built file is committed, because the
+service deploys the repository as it stands.
+
+```bash
+npm ci
+npm run build        # writes app/static/frontend/index.html
+npm run test:tt      # the table-tennis rules and physics, no browser needed
+```
+
+For front-end work with a live reload, `npm run dev` serves on
+<http://127.0.0.1:5173> and proxies `/api` and `/ws` to
+<http://127.0.0.1:8000>; set `FE_API` to point the proxy at another host.
+
+The member guide - what each button does - is [docs/member-guide.md](docs/member-guide.md).
 
 ## Rate limits and lockout
 
@@ -133,11 +150,15 @@ app/
   realtime.py     websocket fan-out per room
   security.py     argon2 hashing, password generation, JWT
   db.py           connection pool and transaction boundary
-  static/         the web UI served at /app (index.html, app.css, app.js)
+  static/frontend/  the built web UI served at /app (one index.html)
   migrate.py      migration runner
   bootstrap.py    first-run seeding (admin, default rooms)
   seed_demo.py    demo members, posts, tasks, meetings and chat
 tests/            pytest suite against a real Postgres database
+migrations/       the schema, 001 to 014, applied in filename order
+src/              the front end: scene, rooms, board, chat, tasks, table tennis
+tools/            the front-end test runner and the local QA stub
+docs/             the member guide and design notes
 ```
 
 Rules the layering keeps: routes never write SQL, services never touch HTTP,

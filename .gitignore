@@ -24,3 +24,8 @@ node_modules/
 
 # Test uploads (conftest points UPLOAD_DIR here)
 uploads-test/
+
+# Front-end build output that is not the served bundle
+dist/
+dist-app/
+*.log
