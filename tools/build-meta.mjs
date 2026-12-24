@@ -38,7 +38,10 @@ export function buildMeta(now = new Date()) {
     build: commit.slice(0, 12),
     commit,
     branch: git(['rev-parse', '--abbrev-ref', 'HEAD']) || 'unknown',
-    dirty: git(['status', '--porcelain']) !== '',
+    /* The build output itself is committed, so it would always look dirty the
+     * moment a build wrote it. Dirty means the source was modified, not that
+     * the output changed. */
+    dirty: git(['status', '--porcelain', '--', '.', ':(exclude)app/static/frontend']) !== '',
     builtAt: now.toISOString(),
     parent,
   };
