@@ -6,8 +6,8 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRemoteStore, createLocalStore } from './store/index.js';
-import { loadConfig, configSource, onConnectionChange, getToken } from './lib/api.js';
-import { getCache, setCache, purgeLegacy } from './lib/session.js';
+import { loadConfig, configSource, onConnectionChange } from './lib/api.js';
+import { purgeLegacy } from './lib/session.js';
 import { openRoomSocket } from './lib/roomSocket.js';
 import { attachTtSender, dispatchTt } from './lib/ttLink.js';
 import { useBoard } from './app/useBoard.js';
@@ -50,15 +50,22 @@ function ConnBanner({ state }) {
 
 export default function App() {
   const [store, setStore] = useState(null);
-  // The last room we drew, kept on the device. A reload paints the office and
-  // the roster from this straight away instead of waiting on the network: the
-  // live read or the socket snapshot then corrects it. Stale for a moment is
-  // better than a frozen page.
-  const cached = useMemo(() => {
+  /* Nothing on the device paints an identity any more.
+   *
+   * A snapshot of "me" and the roster used to be kept beside the token and
+   * booted from on every load, so the first thing on screen was the last thing
+   * this tab drew. When that snapshot came from another account - a shared
+   * laptop, a profile that had run an older build - the header painted that
+   * person's name and team while /api/me was already answering with the right
+   * one. A cache that can show the wrong person is not a cache.
+   *
+   * The identity and the roster now come from the live read every time. It
+   * costs one request and the wrong name can never be painted. */
+  const cached = null;
+  useEffect(() => {
+    // still clear what older builds left on the device: nothing reads it now,
+    // and a stale token should not sit in localStorage for anything to find
     purgeLegacy();
-    if (!getToken()) return null;
-    const o = getCache();
-    return o && o.me && Array.isArray(o.members) && o.members.length ? o : null;
   }, []);
   const [me, setMe] = useState(cached ? cached.me : null);
   const [meta, setMeta] = useState(null);
@@ -790,10 +797,7 @@ export default function App() {
   }, []);
 
   // remember what we drew, so the next reload does not start from an empty page
-  useEffect(() => {
-    if (!me || !members.length) return;
-    setCache({ me, members });
-  }, [me, members]);
+
 
   // the connection readout shows how long ago the room last spoke, so a stale
   // page is obvious next to a slow room
