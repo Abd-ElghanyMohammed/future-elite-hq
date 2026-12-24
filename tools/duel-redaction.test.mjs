@@ -156,7 +156,7 @@ test('nothing is revealed before anybody looks, in any phase', () => {
 test('publicView has exactly the fields it is allowed to have', () => {
   const view = publicView(richMatch().game, 0);
   assert.deepEqual(Object.keys(view).sort(), [
-    'chamber', 'cuffed', 'ejected', 'id', 'legal', 'load', 'log', 'paused', 'phase',
+    'chamber', 'cuffed', 'ejected', 'id', 'jammed', 'legal', 'load', 'log', 'paused', 'phase',
     'rules', 'sawed', 'seats', 'steal', 'tube', 'turn', 'updatedAt', 'winner', 'you',
   ]);
   assert.deepEqual(Object.keys(view.seats[0]).sort(), [

@@ -314,6 +314,12 @@ the next hit kills. Round one is two health, both faded, and no items - the
 first hit ends it, which is how the original plays. `HP_BY_ROUND`,
 `RULES.faded`, `heal`, `damage`.
 
+**The jammer.** It skips the chosen seat's next turn, and the skip dies when the
+tube is reloaded. It is a separate field from the handcuff on purpose: a cuff is
+spent by the turn it skips, a jammer expires with the tube, so a jammer played on
+the last shell is wasted - and is refused for that reason, the same policy as the
+cuff. `RULES.jammed` is the field, `advanceTurn` spends it, `start` clears it.
+
 **The pool.** A two-human match draws from the original multiplayer pool:
 cigarettes, magnifying glass, beer, handsaw and the jammer, with adrenaline, the
 burner phone and the inverter from round three. Handcuffs and expired medicine

@@ -274,6 +274,19 @@ test('a cuffed seat loses exactly one turn', () => {
   assert.equal(after.turn, 1, 'the next pass is normal again');
 });
 
+test('a jammer skips the next turn, and the skip dies at the reload', () => {
+  const g = start(seated(), { tube: ['live', 'blank', 'live', 'blank'], first: 0 }).state;
+  const jammed = { ...g, jammed: 1 };
+  const skipped = advanceTurn(jammed);
+  assert.equal(skipped.turn, 0, 'the jam sent the turn back to the shooter');
+  assert.equal(skipped.jammed, null, 'and the jammer is spent');
+  const reloaded = start({ ...jammed, phase: 'seated' }, { tube: ['live', 'blank'], first: 0 }).state;
+  assert.equal(reloaded.jammed, null, 'a reload clears the jam');
+  const armed = giveItem(g, 0, 'jammer');
+  assert.equal(itemBlocked(armed, 0, 'jammer'), null, 'four shells left: worth playing');
+  assert.equal(itemBlocked({ ...armed, tube: ['live'] }, 0, 'jammer'), 'the last shell would waste it');
+});
+
 test('a seat that goes away can be paused and brought back', () => {
   const g = start(seated(), { tube: ['live', 'blank'], first: 0 }).state;
   const away = pause(g, 0, 'socket closed', 500);

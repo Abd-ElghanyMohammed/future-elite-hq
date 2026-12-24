@@ -53,9 +53,7 @@ export const ITEMS = {
   medicine: { name: 'Expired medicine', mode: 'later', effect: 'restore two health, or cost one; the odds are the rules piece' },
   phone: { name: 'Burner phone', mode: 'later', effect: 'reveal one random shell after the chambered one' },
   inverter: { name: 'Inverter', mode: 'later', effect: 'flip the chambered shell from live to blank, or back' },
-  /* In the multiplayer pool. Its effect is not in the research yet, so the
-   * rules piece leaves it unimplemented rather than inventing one. */
-  jammer: { name: 'Jammer', mode: 'multiplayer', effect: 'multiplayer pool item; effect not yet specified' },
+  jammer: { name: 'Jammer', mode: 'multiplayer', effect: "skip the chosen seat's next turn; the skip dies when the tube is reloaded" },
 };
 
 export const ITEM_IDS = Object.keys(ITEMS);
@@ -137,6 +135,11 @@ export function newGame({ id = null, rules = RULES, now = 0 } = {}) {
     ejected: null,       // the shell a beer threw out, shown to both seats
     sawed: false,        // the next live shell does the sawed damage
     cuffed: null,        // the seat that loses their next turn
+    /* A jammed seat also loses their next turn, and it is a separate field on
+     * purpose: a handcuff is spent by the turn it skips, while a jammer expires
+     * when the tube empties. Do not merge the two - a jammer that outlived a
+     * reload, or a cuff that vanished with one, would be the other item. */
+    jammed: null,
     steal: null,         // an open adrenaline steal: { by, item, deadline }
     paused: null,        // { seat, reason, at } while a seat is away
     log: [],
@@ -216,6 +219,7 @@ export function start(state, { tube, first = 0, now = state.updatedAt } = {}) {
     ejected: null,
     sawed: false,
     cuffed: null,
+    jammed: null,
     paused: null,
     winner: null,
     startedAt: state.startedAt || now,
@@ -269,6 +273,10 @@ export function itemBlocked(state, seat, itemId) {
    * silently. Ours is refused instead, so nobody loses an item to a dead turn. */
   if (itemId === 'cuffs' && state.tube.length <= 1) return 'the last shell would waste it';
   if (itemId === 'cuffs' && state.cuffed === 1 - seat) return 'they are already cuffed';
+  if (itemId === 'jammer' && state.jammed === 1 - seat) return 'they are already jammed';
+  /* A jammer played on the last shell dies at the reload it never survives, so
+   * it is refused rather than wasted - the same policy as the cuff. */
+  if (itemId === 'jammer' && state.tube.length <= 1) return 'the last shell would waste it';
   if (itemId === 'beer' && !state.tube.length) return 'there is nothing to eject';
   if (itemId === 'glass' && state.revealedTo === seat) return 'you have already looked';
   if (itemId === 'adrenaline' && !state.seats[1 - seat].items.length) return 'they have nothing to take';
@@ -343,6 +351,7 @@ export function advanceTurn(state, { keep = false, now = state.updatedAt } = {})
   if (keep) return next;
   const other = 1 - state.turn;
   if (next.cuffed === other) return { ...next, cuffed: null, turn: state.turn };
+  if (next.jammed === other) return { ...next, jammed: null, turn: state.turn };
   return { ...next, turn: other };
 }
 
@@ -416,6 +425,7 @@ export function publicView(state, seat = null) {
     ejected: state.ejected,
     sawed: state.sawed,
     cuffed: state.cuffed,
+    jammed: state.jammed,
     steal: state.steal ? { by: state.steal.by, item: state.steal.item, deadline: state.steal.deadline } : null,
     paused: state.paused,
     legal: you === null ? [] : legalActions(state, you),
