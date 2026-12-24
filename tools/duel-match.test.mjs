@@ -73,8 +73,9 @@ test('a new match is round one, best of three, nobody in the seats', () => {
 test('health climbs 2, 3, 4 and both seats share the maximum', () => {
   const m = ready();
   assert.equal(roundRules({ ...m, round: 1 }).hp, 2);
-  assert.equal(roundRules({ ...m, round: 2 }).hp, 3);
+  assert.equal(roundRules({ ...m, round: 2 }).hp, 4);
   assert.equal(roundRules({ ...m, round: 3 }).hp, 4);
+  assert.equal(roundRules({ ...m, round: 2 }).faded, 2, 'the last two charges never heal');
   const r1 = roundRules({ ...m, round: 1 });
   assert.equal(r1.hpMax, r1.hp);
 });
@@ -86,6 +87,9 @@ test('no items in round one, two in round two, four in round three', () => {
   assert.equal(roundRules({ ...m, round: 3 }).itemsPerLoad, 4);
   assert.ok(!roundRules({ ...m, round: 2 }).items.includes('adrenaline'));
   assert.ok(roundRules({ ...m, round: 3 }).items.includes('adrenaline'));
+  assert.ok(!roundRules({ ...m, round: 2 }).items.includes('cuffs'), 'the multiplayer pool drops handcuffs');
+  assert.ok(!roundRules({ ...m, round: 3 }).items.includes('medicine'), 'and expired medicine');
+  assert.ok(roundRules({ ...m, round: 2 }).items.includes('jammer'), 'and adds the jammer');
   assert.equal(roundRules({ ...m, round: 3 }).itemSlots, 4);
 });
 
@@ -93,7 +97,7 @@ test('the numbers are named constants, and the research is what is in them', () 
   assert.deepEqual(ITEMS_PER_LOAD, [0, 2, 4], 'the original deals per load: 0, 2, then 4');
   assert.deepEqual(MATCH.itemsPerLoadByRound, ITEMS_PER_LOAD);
   assert.deepEqual(MATCH.hpByRound, HP_BY_ROUND);
-  assert.deepEqual(HP_BY_ROUND, [2, 3, 4], 'provisional: he is choosing the ladder');
+  assert.deepEqual(HP_BY_ROUND, [2, 4, 4], 'the original ladder, with two faded charges');
   assert.deepEqual(MULTIPLAYER_DROPS, ['cuffs', 'medicine']);
   assert.deepEqual(MULTIPLAYER_EXTRA, ['jammer', 'remote'], 'and the remote is out with two players');
 });
@@ -139,7 +143,7 @@ test('rounds are banked, and two of them take the match', () => {
 
   const second = beginRound(match, { tube: TUBE, now: 200, rng: fixed(0.1) });
   assert.equal(second.match.round, 2);
-  assert.equal(second.match.game.seats[0].hp, 3, 'round two is played at three health');
+  assert.equal(second.match.game.seats[0].hp, 4, 'round two is played at four health');
   let m2 = roundFinished(
     { ...second.match, game: damage({ ...second.match.game, phase: 'turn' }, 0, 99, 210) },
     210,

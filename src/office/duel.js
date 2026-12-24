@@ -51,8 +51,11 @@ export const ITEMS = {
   saw: { name: 'Handsaw', mode: 'base', effect: 'the next live shell does two points of damage' },
   adrenaline: { name: 'Adrenaline', mode: 'later', effect: 'take one of the other seat items and use it at once' },
   medicine: { name: 'Expired medicine', mode: 'later', effect: 'restore two health, or cost one; the odds are the rules piece' },
-  phone: { name: 'Burner phone', mode: 'later', effect: 'reveal one random shell further down the tube' },
+  phone: { name: 'Burner phone', mode: 'later', effect: 'reveal one random shell after the chambered one' },
   inverter: { name: 'Inverter', mode: 'later', effect: 'flip the chambered shell from live to blank, or back' },
+  /* In the multiplayer pool. Its effect is not in the research yet, so the
+   * rules piece leaves it unimplemented rather than inventing one. */
+  jammer: { name: 'Jammer', mode: 'multiplayer', effect: 'multiplayer pool item; effect not yet specified' },
 };
 
 export const ITEM_IDS = Object.keys(ITEMS);
@@ -61,11 +64,16 @@ export const ITEM_IDS = Object.keys(ITEMS);
  * so every value here is a field: change the field, not the code. The defaults
  * are the original game's base mode with the smallest legal item load. */
 export const RULES = {
-  hp: 4,                        // open: is it fixed, or does it grow with the round?
+  hp: 4,                        // the match sets this per round: 2, then 4, then 4
   hpMax: LIMITS.hp.max,         // both seats always share this maximum
+  /* Faded charges: the last two points of health do not heal. Once only faded
+   * charges remain, a cigarette does nothing and the next hit kills. That is
+   * the original's rule, and it is why round one - two health, both faded, no
+   * items - is decided by a single hit. */
+  faded: 2,
   itemSlots: LIMITS.itemSlots,
   itemsPerLoad: LIMITS.itemsPerLoad.min,   // open: 2 to 5
-  items: ['cigarettes', 'cuffs', 'glass', 'beer', 'saw'],   // open: are the later items in from the start?
+  items: ['cigarettes', 'cuffs', 'glass', 'beer', 'saw'],   // the match passes the multiplayer pool
   damage: { live: 1, sawed: 2 },
 };
 
@@ -79,6 +87,7 @@ function emptySeat(index, rules) {
     name: '',
     hp: rules.hp,
     hpMax: rules.hpMax,
+    faded: rules.faded,
     items: [],
     seated: false,
   };
@@ -100,6 +109,7 @@ export function normaliseRules(input = {}) {
   return {
     hp: clamp(merged.hp, LIMITS.hp.min, LIMITS.hp.max, RULES.hp),
     hpMax: clamp(merged.hpMax, LIMITS.hp.min, LIMITS.hp.max, RULES.hpMax),
+    faded: clamp(merged.faded, 0, LIMITS.hp.max, RULES.faded),
     itemSlots: clamp(merged.itemSlots, 1, LIMITS.itemSlots, RULES.itemSlots),
     itemsPerLoad: clamp(
       merged.itemsPerLoad,
@@ -299,9 +309,10 @@ export function damage(state, seat, amount, now = state.updatedAt) {
   if (!isSeat(seat)) return state;
   const points = Math.max(0, Math.round(Number(amount) || 0));
   if (!points) return state;
-  const seats = state.seats.map((s) =>
-    s.index === seat ? { ...s, hp: Math.max(0, s.hp - points) } : s,
-  );
+  const me = state.seats[seat];
+  /* Only faded charges left: the next hit kills, whatever it is. */
+  const hp = me.hp <= me.faded ? 0 : Math.max(0, me.hp - points);
+  const seats = state.seats.map((s) => (s.index === seat ? { ...s, hp } : s));
   const next = { ...state, seats, updatedAt: now };
   const down = seats[seat].hp <= 0;
   return down ? endGame(next, 1 - seat, 'health', now) : next;
@@ -310,6 +321,10 @@ export function damage(state, seat, amount, now = state.updatedAt) {
 export function heal(state, seat, amount, now = state.updatedAt) {
   if (!isSeat(seat)) return state;
   const points = Math.max(0, Math.round(Number(amount) || 0));
+  const me = state.seats[seat];
+  /* Faded charges do not heal: once only faded ones are left a cigarette is
+   * spent for nothing, and the rules piece is expected to allow the use. */
+  if (me.hp <= me.faded) return { ...state, updatedAt: now };
   const seats = state.seats.map((s) =>
     s.index === seat ? { ...s, hp: Math.min(s.hpMax, s.hp + points) } : s,
   );
@@ -385,13 +400,14 @@ export function publicView(state, seat = null) {
     load: state.load,
     turn: state.turn,
     you,
-    rules: { hpMax: state.rules.hpMax, itemSlots: state.rules.itemSlots, damage: state.rules.damage },
+    rules: { hpMax: state.rules.hpMax, faded: state.rules.faded, itemSlots: state.rules.itemSlots, damage: state.rules.damage },
     seats: state.seats.map((s) => ({
       index: s.index,
       memberId: s.memberId,
       name: s.name,
       hp: s.hp,
       hpMax: s.hpMax,
+      faded: s.faded,
       items: s.items.slice(),
       seated: s.seated,
     })),

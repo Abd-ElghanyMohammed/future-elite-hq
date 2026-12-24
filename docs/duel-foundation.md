@@ -50,6 +50,7 @@ it is cheap to change now and expensive after four people have built against it.
 | `src/lib/duelProtocol.js` | the message list, the client's builders and parser | ~160 |
 | `src/lib/duelSocket.js` | the duel's socket, built the way the room socket is | ~150 |
 | `src/components/office/DuelRoom.jsx` | the room drawn: floor, walls, doorway, lamp, table, two chairs | ~200 |
+| `src/components/office/DuelProps.jsx` | every prop on the table, procedural, in the office's own materials | ~290 |
 | `tools/duel-model.test.mjs` | 21 checks on the round (`npm run test:duel`) | ~250 |
 | `tools/duel-match.test.mjs` | 13 checks on the match (`npm run test:duel`) | ~200 |
 | `tools/duel-redaction.test.mjs` | 10 checks attacking `publicView` (`npm run test:duel`) | ~200 |
@@ -307,10 +308,44 @@ use, so `checkTube` refuses a live-ahead tube. `LIMITS.tube`.
 - A cigarette at full health is allowed and consumed, the heal just clamps:
   `itemBlocked` no longer refuses it.
 
+**Health.** 2, then 4, then 4, with two faded charges: the last two points do
+not heal, and once only faded ones remain a cigarette is spent for nothing and
+the next hit kills. Round one is two health, both faded, and no items - the
+first hit ends it, which is how the original plays. `HP_BY_ROUND`,
+`RULES.faded`, `heal`, `damage`.
+
+**The pool.** A two-human match draws from the original multiplayer pool:
+cigarettes, magnifying glass, beer, handsaw and the jammer, with adrenaline, the
+burner phone and the inverter from round three. Handcuffs and expired medicine
+are out; the remote is out because it does nothing with two players.
+`MULTIPLAYER_POOL`, `MULTIPLAYER_LATER`.
+
 **The rest of the original.** No turn timeout exists in the original at all (it
 was only ever a requested feature). Single player's only rematch is the yes/no
 after three rounds and it waits forever; multiplayer offers none. There is no
 ready check, no countdown and no backfill.
+
+## The models
+
+Every prop on the table is procedural geometry built from primitives in code, in
+the office's own style and palette - the same way the members are built. No
+Blender, no imported files, nothing downloaded: that route was killed once and
+is not reopening.
+
+They live in one module, `src/components/office/DuelProps.jsx`, beside the
+character's own geometry, so proportions and materials stay shared. The pool a
+two-human match actually sees is what is modelled: shotgun, saw, beer,
+cigarettes, magnifying glass, adrenaline, burner phone, inverter, jammer, and the
+coin. No handcuffs, no expired medicine, no remote.
+
+Each prop is built to read from across a dark table, not from ten centimetres
+away: a chunky silhouette, one bright edge, and a colour that survives a single
+warm lamp. `PROP_SPOTS` puts each one on the table so the match layer never has
+to decide where the gun goes.
+
+**Still owed on the models:** a rendered screenshot at the real playing distance.
+They compile and the reference check passes, but nobody has looked at them yet,
+and that is the only proof that counts for this piece.
 
 ## Ours, and marked as ours
 

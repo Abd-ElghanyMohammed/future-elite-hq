@@ -301,7 +301,7 @@ test('every catalogued item has a name and an effect, and both modes are listed'
     assert.ok(id && item.name && item.effect, `${id} is incomplete`);
     modes.add(item.mode);
   }
-  assert.deepEqual([...modes].sort(), ['base', 'later']);
+  assert.deepEqual([...modes].sort(), ['base', 'later', 'multiplayer']);
 });
 
 test('the log keeps the order and stops at two hundred', () => {

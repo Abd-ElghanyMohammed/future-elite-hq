@@ -23,6 +23,7 @@
  */
 import {
   ITEMS,
+  RULES as DUEL_RULES,
   advanceTurn,
   appendLog,
   closeSteal,
@@ -42,14 +43,11 @@ import {
  * seat draws from the shared pool at the same moment. */
 export const ITEMS_PER_LOAD = [0, 2, 4];
 
-/* The health ladder. The original: story mode is 2, then 4, then 4, with two
- * faded charges that stop healing once only faded ones remain; the official
- * multiplayer mode lets the host pick 1 to 6, or random.
- *
- * The ladder below is the 2, 3, 4 he asked for earlier and it is PROVISIONAL:
- * he is choosing the final one himself, so this line is the only thing that
- * changes when he does. Nothing else reads the numbers directly. */
-export const HP_BY_ROUND = [2, 3, 4];
+/* The health ladder, the original's own: 2, then 4, then 4, with two faded
+ * charges that stop healing once only faded ones remain (duel.js RULES.faded).
+ * Round one is therefore two health, both of them faded, and no items: the
+ * first hit ends it, which is how the original plays. */
+export const HP_BY_ROUND = [2, 4, 4];
 
 /* The item pool. The original's base items are cigarettes, handcuffs, a
  * magnifying glass, beer and a handsaw; the later mode adds adrenaline, expired
@@ -63,6 +61,12 @@ export const BASE_ITEMS = ['cigarettes', 'cuffs', 'glass', 'beer', 'saw'];
 export const LATER_ITEMS = ['adrenaline', 'medicine', 'phone', 'inverter'];
 export const MULTIPLAYER_DROPS = ['cuffs', 'medicine'];
 export const MULTIPLAYER_EXTRA = ['jammer', 'remote'];
+
+/* What a two-human match actually draws from: the original multiplayer pool,
+ * which drops handcuffs and expired medicine and adds a jammer. The remote is
+ * out because it provably does nothing with two players. */
+export const MULTIPLAYER_POOL = ['cigarettes', 'glass', 'beer', 'saw', 'jammer'];
+export const MULTIPLAYER_LATER = ['adrenaline', 'phone', 'inverter'];
 
 /* ---- ours, not the original's ------------------------------------------- */
 
@@ -134,10 +138,13 @@ export function roundRules(match) {
   const round = Math.max(1, Math.min(MATCH.bestOf, match.round));
   const hp = MATCH.hpByRound[Math.min(round, MATCH.hpByRound.length) - 1];
   const itemsPerLoad = MATCH.itemsPerLoadByRound[Math.min(round, MATCH.itemsPerLoadByRound.length) - 1];
-  const items = round >= MATCH.advancedFromRound ? BASE_ITEMS.concat(LATER_ITEMS) : BASE_ITEMS.slice();
+  const items = round >= MATCH.advancedFromRound
+    ? MULTIPLAYER_POOL.concat(MULTIPLAYER_LATER)
+    : MULTIPLAYER_POOL.slice();
   return {
     hp,
     hpMax: hp,
+    faded: DUEL_RULES.faded,
     itemsPerLoad,
     items,
     itemSlots: MATCH.itemSlots,

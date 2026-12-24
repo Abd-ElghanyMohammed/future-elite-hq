@@ -51,12 +51,20 @@ function richMatch() {
   let m = newMatch({ id: 'match-redaction' });
   m = takeSeatInMatch(m, 0, { memberId: 'm-a', name: 'A' });
   m = takeSeatInMatch(m, 1, { memberId: 'm-b', name: 'B' });
-  const { match } = beginRound(m, {
+  /* Round one is two health with both charges faded, so one hit ends it. This
+   * fixture wants damage, items and a pause in the same state, so it plays two
+   * rounds and keeps the second one. */
+  const first = beginRound(m, {
     tube: ['live', 'blank', 'live', 'blank', 'live', 'blank'],
     rng: () => 0.1,
     now: 1000,
-  });
-  let game = match.game;
+  }).match;
+  const round2 = beginRound({ ...first, phase: 'between', roundWins: [0, 0] }, {
+    tube: ['live', 'blank', 'live', 'blank', 'live', 'blank'],
+    rng: () => 0.1,
+    now: 1000,
+  }).match;
+  let game = round2.game;
   game = giveItem(game, 0, 'beer');
   game = giveItem(game, 0, 'glass');
   game = giveItem(game, 1, 'saw');
@@ -64,7 +72,7 @@ function richMatch() {
   game = appendLog(game, { kind: 'shot', seat: 0, detail: 'live', now: 1200 });
   game = { ...game, revealedTo: 0, ejected: 'blank', sawed: true, cuffed: 1 };
   game = pause(game, 0, 'away', 1300);
-  return { ...match, game, away: [{ since: 1300, deadline: 61300 }, null] };
+  return { ...round2, game, away: [{ since: 1300, deadline: 61300 }, null] };
 }
 
 /* The attack: walk the whole object and refuse any array of shells (that is an
@@ -152,9 +160,9 @@ test('publicView has exactly the fields it is allowed to have', () => {
     'rules', 'sawed', 'seats', 'steal', 'tube', 'turn', 'updatedAt', 'winner', 'you',
   ]);
   assert.deepEqual(Object.keys(view.seats[0]).sort(), [
-    'hp', 'hpMax', 'index', 'items', 'memberId', 'name', 'seated',
+    'faded', 'hp', 'hpMax', 'index', 'items', 'memberId', 'name', 'seated',
   ]);
-  assert.deepEqual(Object.keys(view.rules).sort(), ['damage', 'hpMax', 'itemSlots']);
+  assert.deepEqual(Object.keys(view.rules).sort(), ['damage', 'faded', 'hpMax', 'itemSlots']);
 });
 
 test('matchView has exactly the fields it is allowed to have', () => {
