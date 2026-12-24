@@ -9,6 +9,7 @@ import { createRemoteStore, createLocalStore } from './store/index.js';
 import { loadConfig, configSource, onConnectionChange } from './lib/api.js';
 import { openRoomSocket } from './lib/roomSocket.js';
 import { attachTtSender, dispatchTt } from './lib/ttLink.js';
+import { useBoard } from './app/useBoard.js';
 import FirstLogin from './components/FirstLogin.jsx';
 import Icon from './components/Icon.jsx';
 import ProfileModal from './components/ProfileModal.jsx';
@@ -123,9 +124,6 @@ export default function App() {
   // which join attempt owns the voice state: an older attempt that finishes
   // late must never overwrite a newer one's result
   const voiceAttemptRef = useRef(0);
-  const [unread, setUnread] = useState(0);
-  // the board on the wall shows the real posts, so the shell keeps the list
-  const [boardPosts, setBoardPosts] = useState([]);
   const [peerPos, setPeerPosNow] = useState({});
   // Socket deltas land every 100 ms and each one used to re-render the whole
   // page, roster and panel included, ten times a second. They are merged into
@@ -351,22 +349,8 @@ export default function App() {
    * room scoped to this meeting, so every client and every late joiner reads
    * the same board, and a new meeting opens empty. Only the team leader
    * writes, and the note is the record: nothing is deleted from the history. */
-  const boardEntries = useMemo(() => extractBoard(liveMessages, meeting), [liveMessages, meeting]);
-  const addBoardEntry = useCallback(
-    async (text) => {
-      const clean = String(text || '').trim();
-      if (!clean || !meeting || !me || !me.is_admin) return;
-      const entryId = 'b' + Date.now().toString(36);
-      try {
-        await store.sendMessage(loungeRef.current, boardBody(meeting.id, entryId, me.id, clean));
-        const list = await store.listMessages(loungeRef.current);
-        applyMessages(list);
-      } catch {
-        /* the reconnecting banner already says the room is offline */
-      }
-    },
-    [meeting, me, store, applyMessages],
-  );
+  // the board: the notes from the API and the entries a meeting writes
+  const board = useBoard({ store, me, meeting, liveMessages, applyMessages, loungeRef });
   useEffect(() => {
     if (!store || !me) return undefined;
     let alive = true;
@@ -769,7 +753,7 @@ export default function App() {
       // behind it instead of holding the figures back
       if (m) metaP.then((mm) => { if (mm) setMeta(mm); }).catch(() => {});
       setNetDown(false);
-      // the unread count rides in with the post-sign-in batch below, not on its own
+      // the board.unread count rides in with the post-sign-in batch below, not on its own
     } catch (e) {
       // a token that went stale while the tab was closed is not his mistake:
       // drop it quietly and let him sign in on a clean card
@@ -824,7 +808,7 @@ export default function App() {
     const p = Promise.all([
       readRoster(s, { budget: 2500 }).catch(() => {}),
       s.meta().then((m) => { if (m) setMeta(m); }).catch(() => {}),
-      s.boardSummary().then((x) => setUnread(x.unseen)).catch(() => {}),
+      s.boardSummary().then((x) => board.setUnread(x.unseen)).catch(() => {}),
     ]).finally(() => { hydrating.current = null; });
     hydrating.current = p;
     return p;
@@ -1283,32 +1267,6 @@ export default function App() {
   // the wall is live: a post someone else writes, or a delete, lands on the
   // board and in the badge together, without him pulling to refresh. Six
   // seconds, the same cadence the chat uses, and only while the tab is visible.
-  useEffect(() => {
-    if (!store || !me) return undefined;
-    let alive = true;
-    let timer;
-    const pull = async () => {
-      try {
-        const list = await store.listPosts();
-        if (!alive) return;
-        setBoardPosts(Array.isArray(list) ? list : []);
-        const s = await store.boardSummary();
-        if (alive && s) setUnread(s.unseen);
-      } catch {
-        /* the reconnecting banner already says so */
-      }
-      if (alive) timer = setTimeout(pull, 6000);
-    };
-    pull();
-    return () => { alive = false; clearTimeout(timer); };
-  }, [store, me && me.id]);
-
-  // reading on the board clears the count, exactly like opening the panel did
-  const markBoardRead = useCallback(() => {
-    setUnread(0);
-    if (store && store.markSeen) store.markSeen().catch(() => {});
-  }, [store]);
-
   const openBoard = useCallback(() => {
     play.open();
     setBoardOpen(true);
@@ -1432,7 +1390,7 @@ export default function App() {
             title={menuOpen ? 'Close the menu' : 'Open the menu'}
           >
             <Icon name={menuOpen ? 'close' : 'menu'} size={20} />
-            {!menuOpen && unread > 0 ? <span className="menu-dot" aria-hidden="true" /> : null}
+            {!menuOpen && board.unread > 0 ? <span className="menu-dot" aria-hidden="true" /> : null}
           </button>
           <h1>Future Elite HQ</h1>
           <span className="badge">{store && store.kind === 'local' ? 'offline brain' : 'live'}</span>
@@ -1450,7 +1408,7 @@ export default function App() {
               </div>
               <div className="stat">
                 <span className="stat-label">Unread</span>
-                <span className="stat-value">{unread}</span>
+                <span className="stat-value">{board.unread}</span>
               </div>
               <div className="stat stat-wide">
                 <span className="stat-label">Department</span>
@@ -1511,9 +1469,9 @@ export default function App() {
             me={me}
             department={department}
             onOpenBoard={openBoard}
-            boardUnread={unread}
-            boardPosts={boardPosts}
-            onBoardRead={markBoardRead}
+            boardUnread={board.unread}
+            boardPosts={board.posts}
+            onBoardRead={board.markRead}
             onBoardWrite={() => setBoardOpen(true)}
             peerPos={peerPos}
             peerFallback={peerFallback}
@@ -1533,7 +1491,7 @@ export default function App() {
             online={presence.online}
             presenceKnown={presence.known}
             mics={mics}
-            board={boardEntries}
+            board={board.entries}
             levels={voice.levels}
             myUid={voice.info ? voice.info.uid : null}
             voiceLive={voice.status === 'live'}
@@ -1596,8 +1554,8 @@ export default function App() {
               onJoin={joinMeeting}
               onRejoin={rejoinMeeting}
               mics={mics}
-              board={boardEntries}
-              onBoardWrite={addBoardEntry}
+              board={board.entries}
+              onBoardWrite={board.addEntry}
               canWrite={!!me && me.is_admin}
               onToggleMic={toggleMic}
               isHost={!!me && leadId === me.id}
@@ -1657,7 +1615,7 @@ export default function App() {
           emojis={(meta && meta.emojis) || ['🔥', '👏', '😂', '🎯', '👍']}
           maxLength={(meta && meta.max_post_length) || 2000}
           onClose={() => setBoardOpen(false)}
-          onUnreadChange={setUnread}
+          onUnreadChange={board.setUnread}
         />
       )}
 
