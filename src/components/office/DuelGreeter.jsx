@@ -18,9 +18,10 @@ import * as THREE from 'three';
 import DuelRoom from './DuelRoom.jsx';
 import { GREETER } from '../../office/greeterPlan.js';
 import {
-  BRIEFING, BRIEFING_COUNT, SPOKEN_COUNT, greetingFor, isChoice, lineAt, textOf,
+  BRIEFING, BRIEFING_COUNT, SPOKEN_COUNT, greetingFor, isAsk, isCheck, isChoice, lineAt, textOf,
 } from '../../office/duelBriefing.js';
-import { speakLine, stopVoice } from '../../lib/greeterVoice.js';
+import { CHECK_QUESTION, explainAgain } from '../../office/duelExplainer.js';
+import { speakLine, speakText, stopVoice } from '../../lib/greeterVoice.js';
 
 /* Point the canvas's own camera at his hood. */
 function GreeterAim() {
@@ -37,16 +38,22 @@ export function DuelGreeterView({ onClose = null, onChoice = null, gender = null
   const [index, setIndex] = useState(0);
   const [stopped, setStopped] = useState(false);
   const [speaking, setSpeaking] = useState(false);
+  /* the checkpoint: what they typed, what he answered, and what they have been
+     told already, so the second explanation is not the first one again */
+  const [asked, setAsked] = useState('');
+  const [explain, setExplain] = useState(null);
+  const [history, setHistory] = useState([]);
   const line = lineAt(index);
   const fork = isChoice(line);
+  const check = isCheck(line);
   /* where this step sits among the spoken ones, so the counter never counts the
    * question as a line he said */
-  const step = BRIEFING.slice(0, index + 1).filter((l) => l.kind !== 'choice').length;
+  const step = BRIEFING.slice(0, index + 1).filter((l) => !isAsk(l)).length;
 
   /* one line, one voice: the clip for this player's wording if there is one,
    * the device reading the same words if there is not */
   useEffect(() => {
-    if (fork || stopped || !line) {
+    if (fork || check || stopped || !line) {
       setSpeaking(false);
       return undefined;
     }
@@ -56,7 +63,7 @@ export function DuelGreeterView({ onClose = null, onChoice = null, gender = null
       stopVoice();
       setSpeaking(false);
     };
-  }, [index, stopped, line, gender, name, fork]);
+  }, [index, stopped, line, gender, name, fork, check]);
 
   useEffect(() => () => stopVoice(), []);
 
@@ -65,8 +72,27 @@ export function DuelGreeterView({ onClose = null, onChoice = null, gender = null
       if (onClose) onClose();
       return;
     }
+    stopVoice();
+    setExplain(null);
+    setAsked('');
     setStopped(false);
     setIndex(index + 1);
+  };
+  /* "explain it another way", or the answer to what they typed: one call into
+   * the explainer, whichever it is */
+  const askAgain = () => {
+    const out = explainAgain({
+      rule: (line && line.about) || [],
+      question: asked,
+      history,
+      gender,
+      name,
+    });
+    setHistory((h) => h.concat(out.id));
+    setExplain(out);
+    setAsked('');
+    speakText(out.ar, gender, { onEnd: () => setSpeaking(false) });
+    setSpeaking(true);
   };
   const stop = () => {
     stopVoice();
@@ -126,7 +152,34 @@ export function DuelGreeterView({ onClose = null, onChoice = null, gender = null
           )}
         </div>
 
-        {fork ? (
+        {check ? (
+          <>
+            <p className="greeter-line greeter-ask">{CHECK_QUESTION}</p>
+            {explain && <p className="greeter-explain">{explain.ar}</p>}
+            <div className="greeter-row">
+              <button type="button" className="board-btn" onClick={next}>
+                فاهم، كمّل
+              </button>
+              <button type="button" className="board-btn ghost" onClick={askAgain}>
+                مش فاهم، اشرح بطريقة تانية
+              </button>
+            </div>
+            <div className="greeter-ask-row">
+              <input
+                className="greeter-input"
+                dir="rtl"
+                value={asked}
+                onChange={(e) => setAsked(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter' && asked.trim()) askAgain(); }}
+                placeholder="اكتب سؤالك عن القواعد…"
+                aria-label="سؤالك عن القواعد"
+              />
+              <button type="button" className="board-btn ghost" onClick={askAgain} disabled={!asked.trim()}>
+                اسأل
+              </button>
+            </div>
+          </>
+        ) : fork ? (
           <>
             <p className="greeter-line greeter-ask">هتكمل ولا تمشي؟</p>
             <div className="greeter-row">

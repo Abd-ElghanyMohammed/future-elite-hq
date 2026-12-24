@@ -26,9 +26,9 @@ import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import { musicEnter, musicLeave } from '../../lib/sound.js';
 import DuelTableProps from './DuelProps.jsx';
+import { Greeter } from './Greeter.jsx';
 import { CashCase } from './DuelCodeProps.jsx';
 import DuelShack from './DuelShack.jsx';
-import { Greeter } from './Greeter.jsx';
 import { DuelTable, DuelChair } from './DuelTable.jsx';
 import { preloadModels } from '../../office/duelModels.js';
 import {
@@ -258,11 +258,14 @@ export function DuelRoom({
         </group>
       ))}
 
+      {/* the man at the door. Not a member and not a prop of the match: he is
+          part of the room, so he is drawn with it in every view of it. */}
+      <Greeter onOpen={onGreet} />
+
       {/* anything a match wants inside the room: figures, props, a shell on the
           table. Local coordinates, with the room's centre at the origin. */}
       {/* the man on the porch: the room draws him, so a briefing that opens
           from the room always has him in it */}
-      <Greeter onOpen={onGreet} />
       {children}
     </group>
   );

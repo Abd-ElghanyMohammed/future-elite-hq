@@ -43,36 +43,46 @@ export const BRIEFING = [
   },
   {
     id: 'coin',
-    ar: 'في الأول بنرمي العملة. اللي تكسب، هي اللي تبدأ ماسكة البندقية. وبعد كده بنتبادل.',
+    ar: 'في الأول بنرمي العملة. اللي تكسب، هي اللي تبدأ ماسكة البندقية. بعد كده اللي ماسك البندقية بيتنقل بينكم بالتبادل مع كل تحميلة. أما الدور، فبيتحرك على حسب الطلقة.',
   },
   {
     id: 'load',
-    ar: 'كل تحميلة فيها من طلقتين لتمانية. نصهم حي والباقي فاضي، والترتيب محدش يعرفه. إحنا بنلعب بأربعة: طلقتين حي وطلقتين فاضي.',
+    ar: 'اللعبة بتسمح بتحميلة من طلقتين لتمانية. نصهم حي والباقي فاضي، والترتيب محدش يعرفه. إحنا هنا بنلعب بأربعة، وده اتفاقنا مش قاعدة اللعبة: طلقتين حي وطلقتين فاضي.',
   },
+  /* after a group of rules, the card asks whether any of it landed */
+  { id: 'check-load', kind: 'check', about: ['match', 'coin', 'load'] },
   {
     id: 'turn',
     ar: 'في دورك عندك اختيارين: تضرب نفسك، أو تضربه. الطلقة الحي بتشيل صحة من اللي اتضربت فيه. والطلقة الفاضية على نفسك بتخلّيك تلعب تاني. أما لو ضربت بيها غيره، الدور بيروح له.',
   },
   {
     id: 'health',
-    ar: 'الصحة بتزيد مع الجولات: اتنين في الأولى، تلاتة في التانية، أربعة في التالتة. اللي صِحته تخلص، يخسر الجولة.',
+    ar: 'الصحة اتنين في الأولى، وأربعة في التانية، وأربعة في التالتة. والتالتة بس فيها اتنين باهتين زيادة: وهما اللي فاضلين، السجاير مش بتنفع، وأول ضربة تخلص الجولة.',
   },
+  { id: 'check-turn', kind: 'check', about: ['turn', 'health'] },
   {
     id: 'items',
     ar: 'الأغراض بتنزل مع التحميل. مفيش أغراض في الجولة الأولى، اتنين في التانية، وأربعة من التالتة. وإيدك تشيل أربعة بس.',
   },
   {
     id: 'items-base',
-    ar: 'سجائر كليوباترا ترجّعلك صحة واحدة. الكلبش يخلي خصمك يخسر دوره، بس مش مرتين ورا بعض. الزجاجة المكبّرة توريك الطلقة اللي في الماسورة. البيرة تطلّع الطلقة وتوريها للاتنين. والمنشار يخلي الطلقة الحي الجاية تدوّي دبل.',
+    ar: 'سجائر كليوباترا ترجّعلك صحة واحدة. الزجاجة المكبّرة توريك الطلقة اللي في الماسورة. البيرة تطلّع الطلقة وتوريها للاتنين.',
+  },
+  /* the saw gets a line of its own: it is spent on the very next pull, whatever
+   * that pull is, and that is the part players get wrong */
+  {
+    id: 'items-saw',
+    ar: 'والمنشار بيتصرف على أول سحبة بعده، حي كان أو فاضي. لو طلعت فاضي، المنشار بيروح هدر، والحي اللي بعده بيدوّي واحدة بس.',
   },
   {
     id: 'items-advanced',
-    ar: 'من الجولة التالتة بينزل الأدرينالين: تاخد غرض من عنده وتستخدمه على طول. والتليفون يقولك الطلقة اللي بعد الجاية. والعاكس يقلب الطلقة: الحي يبقى فاضي، والفاضي يبقى حي.',
+    ar: 'من الجولة التالتة بينزل الأدرينالين: تاخد غرض من عنده وتستخدمه على طول. والتليفون يقولك الطلقة اللي بعد الجاية. والعاكس يقلب الطلقة. والجامر يخطّي دور اللي قصادك.',
   },
   {
     id: 'reload',
     ar: 'لما الماسورة تفضى، بنحمّل من جديد، واللي بيبدأ بيتنقل بينكم بالتبادل.',
   },
+  { id: 'check-items', kind: 'check', about: ['items', 'items-base', 'items-saw', 'items-advanced', 'reload'] },
   {
     id: 'close',
     ar: 'ده كل اللي محتاجه. العب، وربنا معاك.',
@@ -83,10 +93,14 @@ export const BRIEFING = [
 
 export const BRIEFING_COUNT = BRIEFING.length;
 
-/* The steps that are spoken. The fork is not one of them: it is a question on
- * the card, and counting it would make the counter say a line that is never
- * said. */
-export const SPOKEN_COUNT = BRIEFING.filter((line) => line.kind !== 'choice').length;
+/* A fork or a checkpoint is a question the card asks; everything else is a
+ * line he says. The nine rules carry no `kind` of their own: they are the
+ * default. */
+/* The line at a step, or null past either end: the card asks for a line and
+ * never has to know how many there are. */
+export function lineAt(index) {
+  return BRIEFING[index] || null;
+}
 
 /* The greeting: the recorded line cannot know who is standing there, so the name
  * is said first, on its own, and the clip runs on from the second sentence. */
@@ -99,11 +113,17 @@ export function isChoice(line) {
   return !!line && line.kind === 'choice';
 }
 
-/* The line at a step, or null past either end: the card asks for a line and
- * never has to know how many there are. */
-export function lineAt(index) {
-  return BRIEFING[index] || null;
+export function isCheck(line) {
+  return !!line && line.kind === 'check';
 }
+
+export function isAsk(line) {
+  return isChoice(line) || isCheck(line);
+}
+
+/* The steps that are spoken. The questions are not: counting them would make
+ * the counter say a line that is never said. */
+export const SPOKEN_COUNT = BRIEFING.filter((line) => !isAsk(line)).length;
 
 /* Which wording a line takes for this player.
  *

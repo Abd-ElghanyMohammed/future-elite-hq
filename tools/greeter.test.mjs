@@ -16,8 +16,9 @@ import {
 import { DUEL_DOOR, DUEL_ROOM, DUEL_SPOT, DUEL_SEATS } from '../src/office/duelPlan.js';
 import {
   BRIEFING, BRIEFING_COUNT, SPOKEN_COUNT, lineAt, clipName, clipOf, textOf, variantOf,
-  isChoice, fill, greetingFor,
+  isChoice, isCheck, isAsk, fill, greetingFor,
 } from '../src/office/duelBriefing.js';
+import { explainAgain, CHECK_QUESTION } from '../src/office/duelExplainer.js';
 
 let pass = 0;
 let fail = 0;
@@ -74,14 +75,14 @@ check('the camera looks at his chest and hood, not at his feet',
 
 /* ---- what he says ------------------------------------------------------- */
 
-check('there is a sequence, not a monologue', BRIEFING_COUNT >= 8 && BRIEFING_COUNT <= 16, String(BRIEFING_COUNT));
+check('there is a sequence, not a monologue', BRIEFING_COUNT >= 8 && BRIEFING_COUNT <= 18, String(BRIEFING_COUNT));
 
 const ids = new Set();
 for (const line of BRIEFING) {
   check(`step ${line.id} has a slug id`, /^[a-z][a-z0-9-]*$/.test(line.id), line.id);
   check(`step ${line.id} is unique`, !ids.has(line.id));
   ids.add(line.id);
-  if (isChoice(line)) continue;               // the question is not a spoken line
+  if (isAsk(line)) continue;                  // a question is not a spoken line
   check(`line ${line.id} is Arabic`, /[\u0600-\u06FF]/.test(line.ar || ''), line.ar);
   check(`line ${line.id} has no latin letters`, !/[A-Za-z]/.test((line.ar || '').replace(/\{name\}/g, '')), line.ar);
   const length = (line.ar || '').length;
@@ -96,11 +97,14 @@ check('lineAt returns nothing past the end', lineAt(BRIEFING_COUNT) === null && 
 const rulesText = BRIEFING.map((l) => l.ar || '').join(' ');
 check('the briefing states the two-round win', rulesText.includes('جولتين من تلاتة'));
 check('the briefing states the four-shell default', rulesText.includes('بأربعة'));
-check('the briefing states the health ladder', rulesText.includes('اتنين في الأولى') && rulesText.includes('أربعة في التالتة'));
-check('the briefing names the five base items', ['سجائر كليوباترا', 'الكلبش', 'الزجاجة المكبّرة', 'البيرة', 'المنشار']
+check('the briefing states the health ladder', rulesText.includes('اتنين في الأولى') && rulesText.includes('أربعة في التانية') && rulesText.includes('أربعة في التالتة'));
+check('the briefing explains the faded charges as two extra in the third round', rulesText.includes('باهتين زيادة'));
+check('the jammer is called الجامر, never التشويش', !rulesText.includes('التشويش'));
+check('the briefing does not mention the handcuffs', !rulesText.includes('الكلبش'));
+check('the briefing names the four base items', ['سجائر كليوباترا', 'الزجاجة المكبّرة', 'البيرة', 'المنشار']
   .every((item) => rulesText.includes(item)));
 check('the items line names the brand the recording says', rulesText.includes('سجائر كليوباترا'));
-check('the briefing names the three advanced items', ['الأدرينالين', 'التليفون', 'العاكس']
+check('the briefing names the four advanced items', ['الأدرينالين', 'التليفون', 'العاكس', 'الجامر']
   .every((item) => rulesText.includes(item)));
 
 /* the room has to draw him at all: a merge once took the render out of
@@ -131,10 +135,41 @@ check('the fork is the second step', BRIEFING[1] && isChoice(BRIEFING[1]), BRIEF
 check('the fork says nothing', BRIEFING[1] && !BRIEFING[1].ar && !BRIEFING[1].m && !BRIEFING[1].f);
 check('continue is followed by the consent line', BRIEFING[2] && BRIEFING[2].id === 'consent', BRIEFING[2] && BRIEFING[2].id);
 check('the consent line is gendered', consent && consent.m && consent.f && consent.m !== consent.f);
-check('the nine rules come after it, one wording each',
-  BRIEFING.slice(3, 12).every((l) => l.kind !== 'choice' && !l.m), String(BRIEFING.length));
+check('the rules come after it, one wording each',
+  BRIEFING.slice(3).filter((l) => l.kind === 'say' && l.id !== 'close').every((l) => !l.m),
+  String(BRIEFING.length));
 check('the close is last', BRIEFING[BRIEFING_COUNT - 1].id === 'close');
-check('the counter skips the question', SPOKEN_COUNT === BRIEFING_COUNT - 1, `${SPOKEN_COUNT} of ${BRIEFING_COUNT}`);
+check('the counter counts only what he says', SPOKEN_COUNT === BRIEFING.filter((l) => !isAsk(l)).length,
+  `${SPOKEN_COUNT} of ${BRIEFING_COUNT}`);
+
+/* ---- the checkpoints ---------------------------------------------------- */
+
+const checks = BRIEFING.filter(isCheck);
+check('there is a question after each group', checks.length === 3, String(checks.length));
+check('the first question comes after the load', BRIEFING.findIndex((l) => l.id === 'check-load') > BRIEFING.findIndex((l) => l.id === 'load'));
+check('the second comes after the health rule', BRIEFING.findIndex((l) => l.id === 'check-turn') > BRIEFING.findIndex((l) => l.id === 'health'));
+check('the third comes after the item rules', BRIEFING.findIndex((l) => l.id === 'check-items') > BRIEFING.findIndex((l) => l.id === 'reload'));
+check('a question knows what it is about', checks.every((l) => Array.isArray(l.about) && l.about.length > 0));
+check('a question is not spoken', checks.every((l) => !l.ar && !l.m));
+check('the card has a question to ask', typeof CHECK_QUESTION === 'string' && CHECK_QUESTION.length > 10);
+
+/* explaining again: different words each time, never the same twice in a row */
+const first = explainAgain({ rule: ['load'], history: [] });
+const second = explainAgain({ rule: ['load'], history: [first.id] });
+check('the first explanation is about the rule', typeof first.ar === 'string' && first.ar.length > 20, first.ar);
+check('the second explanation is not the first', second.ar !== first.ar, second.ar);
+check('the second explanation has its own id', second.id !== first.id);
+const third = explainAgain({ rule: ['load'], history: [first.id, second.id] });
+check('a third time still answers', typeof third.ar === 'string' && third.ar.length > 10);
+
+/* a typed question is answered about what it asks, not about where it was asked */
+const asked = explainAgain({ rule: ['load'], question: 'يعني إيه سجائر؟', history: [] });
+check('a question about items is answered about items', asked.id.startsWith('items'), asked.id);
+check('the answer names the question before answering', asked.ar.includes('سؤالك'), asked.ar);
+const askedHealth = explainAgain({ rule: ['items'], question: 'الصحة بتزيد إزاي؟', history: [] });
+check('a question about health is answered about health', askedHealth.id.startsWith('health'), askedHealth.id);
+const askedNothing = explainAgain({ rule: ['turn'], question: 'كلام مش مفهوم', history: [] });
+check('a question that matches nothing answers the current rule', askedNothing.id.startsWith('turn'), askedNothing.id);
 
 /* the name goes into the line, and a record with no name still reads */
 check('a girl gets the feminine opening', textOf(opening, 'girl', 'نور').startsWith('بصي في عيني'), textOf(opening, 'girl', 'نور'));
@@ -153,12 +188,20 @@ check('the close has its own pair', clipOf(close, 'girl') === 'audio/greeter/clo
 check('a rule line is one clip for everybody', clipOf(BRIEFING.find((l) => l.id === 'load'), 'girl') === 'audio/greeter/load.mp3');
 
 /* every spoken line that has no variants has its recording beside the bundle.
- * The six variant files are checked the moment they land, not before. */
+ * A line whose words just changed has no clip until it is recorded again; the
+ * list below is that debt, and it is checked to be exactly the debt. It is
+ * empty: the last four - the coin, the load, the items and the saw - were
+ * recorded after their words settled. */
+const PENDING = [];
+const missing = [];
 for (const line of BRIEFING) {
-  if (line.m || isChoice(line)) continue;
+  if (line.m || isAsk(line)) continue;
   const file = path.join(process.cwd(), 'public', clipName(line.id));
-  check(`clip for ${line.id} is in the build`, fs.existsSync(file), file);
+  if (!fs.existsSync(file)) missing.push(line.id);
 }
+check('no line is left without its clip except the ones still waiting to be recorded',
+  missing.length === PENDING.length && missing.every((id) => PENDING.includes(id)),
+  missing.join(', ') || 'none');
 
 console.log(`${pass} checks passed, ${fail} failed`);
 if (fail) process.exit(1);

@@ -136,6 +136,16 @@ function sayWords(text, gender, { onEnd = null, id = 'greeting' } = {}) {
   }
 }
 
+/* Say a line that has no recording: an explanation, or the name. */
+export function speakText(text, gender = null, { onEnd = null } = {}) {
+  stopVoice();
+  if (!text) {
+    if (onEnd) onEnd();
+    return;
+  }
+  sayWords(text, gender, { onEnd, id: 'explain' });
+}
+
 export function speakLine(line, gender = null, name = '', { onEnd = null } = {}) {
   stopVoice();
   if (!line || !line.ar) {
