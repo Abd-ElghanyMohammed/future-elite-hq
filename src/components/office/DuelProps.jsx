@@ -268,14 +268,17 @@ export function PropFor({ kind, x = 0, z = 0, ry = 0, ...rest }) {
   }
 }
 
-/* The table as the game starts: the gun, the coin, and one of each item in
- * its spot. The match layer renders this inside DuelRoom and then moves what
- * it needs to. */
-export function DuelTableProps({ items = [] }) {
+/* The table as the game starts: the gun, the coin, and one of each item in its
+ * spot. Everything is lifted to the table's top, which is the one thing that
+ * cannot be left to the caller - a prop at y = 0 is a prop on the floor, and a
+ * gun on the floor is the whole room reading wrong. */
+export function DuelTableProps({ items = [], top = 0.75 }) {
   return (
-    <group>
-      <PropFor kind="shotgun" {...PROP_SPOTS.shotgun} />
-      <PropFor kind="coin" {...PROP_SPOTS.coin} />
+    <group position={[0, top, 0]}>
+      <group scale={0.82}>
+        <PropFor kind="shotgun" {...PROP_SPOTS.shotgun} />
+      </group>
+      <PropFor kind="coin" {...PROP_SPOTS.coin} y={0.006} />
       {items.map((id) => {
         const spot = PROP_SPOTS[id];
         if (!spot) return null;

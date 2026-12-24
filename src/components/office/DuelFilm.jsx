@@ -1,0 +1,120 @@
+/*
+ * DuelFilm.jsx — the camera that films the room.
+ *
+ * This is not the game's first-person camera. That one belongs to the match
+ * piece and is driven by where a seat is; this is a presentation rig that walks
+ * a viewer in through the door, over the table and down into the near seat, so
+ * the atmosphere can be shown before any of the match exists.
+ *
+ * Mount it inside the office canvas - one line, `<DuelFilmRig />` - and it takes
+ * the camera for DUEL_FILM.seconds, then puts it back exactly where it found it.
+ * It draws nothing and decides nothing; the room and the props are the subject.
+ *
+ * The path is the shot list: the doorway, the lamp, the props on the table, and
+ * the view across at the empty chair opposite.
+ */
+import { useEffect, useRef } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
+import * as THREE from 'three';
+import { DUEL_SEATS, DUEL_SPOT } from '../../office/duelPlan.js';
+
+const SOUTH = DUEL_SPOT.z + 4.3;   // the wall the door is in
+const TABLE = DUEL_TABLE_TOP();
+
+function DUEL_TABLE_TOP() {
+  return 0.75;
+}
+
+/* Each keyframe is a moment: where the camera is and what it is looking at. The
+ * times are fractions of the clip, so changing DUEL_FILM.seconds changes the
+ * length and not the shot. */
+export const DUEL_FILM = {
+  seconds: 20,
+  shots: [
+    /* outside, on the path, the doorway ahead */
+    { at: 0.0, from: [DUEL_SPOT.x, 1.58, SOUTH + 2.6], look: [DUEL_SPOT.x, 1.15, SOUTH - 1.2] },
+    /* at the threshold */
+    { at: 0.18, from: [DUEL_SPOT.x, 1.56, SOUTH + 0.35], look: [DUEL_SPOT.x, 1.1, SOUTH - 2.2] },
+    /* inside, the lamp and the table in one frame */
+    { at: 0.38, from: [DUEL_SPOT.x, 1.5, DUEL_SPOT.z + 3.1], look: [0, DUEL_TABLE_TOP() + 0.2, DUEL_SPOT.z] },
+    /* low over the table: the props, the coin, the grain of the wood */
+    { at: 0.56, from: [DUEL_SPOT.x + 0.15, 1.22, DUEL_SPOT.z + 1.75], look: [0, DUEL_TABLE_TOP() + 0.04, DUEL_SPOT.z - 0.1] },
+    /* into the near seat, and across at the chair opposite */
+    { at: 0.78, from: DUEL_SEATS[0].camera, look: DUEL_SEATS[0].lookAt },
+    /* hold: the other chair, the lamp above it, the dark around both */
+    { at: 1.0, from: DUEL_SEATS[0].camera, look: DUEL_SEATS[0].lookAt },
+  ],
+};
+
+const ease = (t) => t * t * (3 - 2 * t);
+
+function sample(fraction) {
+  const shots = DUEL_FILM.shots;
+  let a = shots[0];
+  let b = shots[shots.length - 1];
+  for (let i = 0; i < shots.length - 1; i += 1) {
+    if (fraction >= shots[i].at && fraction <= shots[i + 1].at) {
+      a = shots[i];
+      b = shots[i + 1];
+      break;
+    }
+  }
+  const span = Math.max(0.0001, b.at - a.at);
+  const t = ease(Math.min(1, Math.max(0, (fraction - a.at) / span)));
+  const mix = (p, q) => [
+    p[0] + (q[0] - p[0]) * t,
+    p[1] + (q[1] - p[1]) * t,
+    p[2] + (q[2] - p[2]) * t,
+  ];
+  return { from: mix(a.from, b.from), look: mix(a.look, b.look) };
+}
+
+/* The rig itself. `active` lets a caller hold it still, and `onDone` fires once
+ * when the clip has played out, so a page can stop it without polling. */
+export function DuelFilmRig({ active = true, onDone = null, loop = false } = {}) {
+  const { camera } = useThree();
+  const started = useRef(null);
+  const saved = useRef(null);
+  const done = useRef(false);
+
+  useEffect(() => {
+    if (!saved.current) {
+      saved.current = { position: camera.position.clone(), quaternion: camera.quaternion.clone() };
+    }
+    return () => {
+      if (saved.current) {
+        camera.position.copy(saved.current.position);
+        camera.quaternion.copy(saved.current.quaternion);
+        saved.current = null;
+      }
+    };
+  }, [camera]);
+
+  useFrame(() => {
+    if (!active) return;
+    const now = performance.now();
+    if (started.current === null) started.current = now;
+    const elapsed = (now - started.current) / 1000;
+    let fraction = elapsed / DUEL_FILM.seconds;
+    if (fraction >= 1) {
+      if (loop) {
+        started.current = now;
+        fraction = 0;
+      } else {
+        fraction = 1;
+        if (!done.current) {
+          done.current = true;
+          onDone && onDone();
+        }
+      }
+    }
+    const { from, look } = sample(fraction);
+    camera.position.set(from[0], from[1], from[2]);
+    camera.lookAt(new THREE.Vector3(look[0], look[1], look[2]));
+    camera.updateProjectionMatrix();
+  });
+
+  return null;
+}
+
+export default DuelFilmRig;

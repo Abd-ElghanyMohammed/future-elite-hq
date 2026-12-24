@@ -91,7 +91,38 @@ export function DuelRoom({ children = null }) {
         <sphereGeometry args={[0.1, 10, 8]} />
         <meshBasicMaterial color="#ffe4b0" />
       </mesh>
-      <pointLight position={[0, h - 0.9, 0]} intensity={1.6} distance={9} decay={2} color="#ffd7a1" />
+      {/* the pool of light the room is built around: a narrow spot on the
+          table, so the walls fall away and the props are the only lit thing */}
+      <spotLight
+        position={[0, h - 0.9, 0]}
+        angle={0.72}
+        penumbra={0.65}
+        intensity={7}
+        distance={8}
+        decay={2}
+        color="#ffd9a8"
+        target-position={[0, 0, 0]}
+      />
+      <pointLight position={[0, h - 0.9, 0]} intensity={0.8} distance={7} decay={2} color="#ffcf94" />
+      {/* a cold rim from behind the far chair, so the opponent is a silhouette
+          with an edge rather than a shape lost in the dark */}
+      <pointLight position={[0, 1.5, -HALF_D + 0.5]} intensity={1.1} distance={4.5} decay={2} color="#7f9bc4" />
+      {/* the cable the lamp hangs from, and the door frame the walk comes
+          through: both are what make it read as a room and not a box */}
+      <mesh position={[0, h - 0.18, 0]}>
+        <cylinderGeometry args={[0.012, 0.012, 0.36, 6]} />
+        <meshLambertMaterial color="#14161a" />
+      </mesh>
+      {[-1, 1].map((side) => (
+        <mesh key={`jamb${side}`} position={[side * (DUEL_ROOM.door / 2), h / 2, HALF_D]} castShadow>
+          <boxGeometry args={[0.12, h, 0.36]} />
+          <meshLambertMaterial color="#0f1114" />
+        </mesh>
+      ))}
+      <mesh position={[0, h - 0.06, HALF_D]}>
+        <boxGeometry args={[DUEL_ROOM.door + 0.24, 0.12, 0.36]} />
+        <meshLambertMaterial color="#0f1114" />
+      </mesh>
 
       <DuelTable />
       {DUEL_SEATS.map((s) => (

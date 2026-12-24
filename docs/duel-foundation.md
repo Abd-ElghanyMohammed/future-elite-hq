@@ -350,6 +350,14 @@ away: a chunky silhouette, one bright edge, and a colour that survives a single
 warm lamp. `PROP_SPOTS` puts each one on the table so the match layer never has
 to decide where the gun goes.
 
+**Filming it.** `src/components/office/DuelFilm.jsx` is a presentation rig, not
+the game camera: `<DuelFilmRig />` inside the office canvas takes the camera for
+twenty seconds and walks it in through the door, over the lamp, down over the
+props on the table, and into the near seat looking across at the empty chair. It
+puts the camera back where it found it, and `DUEL_FILM.shots` is the shot list in
+one place. The game's own first-person camera belongs to the match piece and is
+not this.
+
 **Still owed on the models:** a rendered screenshot at the real playing distance.
 They compile and the reference check passes, but nobody has looked at them yet,
 and that is the only proof that counts for this piece.
