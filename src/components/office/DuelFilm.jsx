@@ -86,26 +86,52 @@ function sample(fraction) {
 /* The rig itself. `active` lets a caller hold it still, and `onDone` fires once
  * when the clip has played out, so a page can stop it without polling. */
 export function DuelFilmRig({ active = true, onDone = null, loop = false } = {}) {
-  const { camera } = useThree();
+  const { camera, set, size, gl } = useThree();
   const started = useRef(null);
-  const saved = useRef(null);
+  const shot = useRef(null);
   const done = useRef(false);
 
+  /* The office canvas is ORTHOGRAPHIC. A camera walked inside a room under an
+   * ortho frustum can leave the room outside what it shows, which is a black
+   * frame however correct the position is. So film mode swaps the default
+   * camera for a perspective one of its own for the length of the clip, and
+   * puts the ortho camera back on the way out. */
   useEffect(() => {
-    if (!saved.current) {
-      saved.current = { position: camera.position.clone(), quaternion: camera.quaternion.clone() };
+    const before = camera;
+    const persp = new THREE.PerspectiveCamera(48, 1, 0.05, 400);
+    shot.current = persp;
+    set({ camera: persp });
+    return () => {
+      shot.current = null;
+      set({ camera: before });
+      before.updateProjectionMatrix();
+    };
+  }, []);
+
+  /* And the chrome: the header, the prompts and the bottom bar are DOM around
+   * the canvas, not part of the room. Every sibling of the canvas's ancestors
+   * is hidden for the clip and restored exactly as it was, so no class name has
+   * to be guessed and nothing stays hidden if film mode ends. */
+  useEffect(() => {
+    const canvasEl = gl.domElement;
+    const hidden = [];
+    let node = canvasEl;
+    while (node && node.parentElement && node !== document.body) {
+      const parent = node.parentElement;
+      for (const child of Array.from(parent.children)) {
+        if (child === node || child.contains(canvasEl)) continue;
+        hidden.push([child, child.style.display]);
+        child.style.display = 'none';
+      }
+      node = parent;
     }
     return () => {
-      if (saved.current) {
-        camera.position.copy(saved.current.position);
-        camera.quaternion.copy(saved.current.quaternion);
-        saved.current = null;
-      }
+      for (const [el, was] of hidden) el.style.display = was;
     };
-  }, [camera]);
+  }, [gl]);
 
   useFrame(() => {
-    if (!active) return;
+    if (!active || !shot.current) return;
     const now = performance.now();
     if (started.current === null) started.current = now;
     const elapsed = (now - started.current) / 1000;
@@ -123,9 +149,11 @@ export function DuelFilmRig({ active = true, onDone = null, loop = false } = {})
       }
     }
     const { from, look } = sample(fraction);
-    camera.position.set(from[0], from[1], from[2]);
-    camera.lookAt(new THREE.Vector3(look[0], look[1], look[2]));
-    camera.updateProjectionMatrix();
+    const cam = shot.current;
+    cam.aspect = size.width / Math.max(1, size.height);
+    cam.position.set(from[0], from[1], from[2]);
+    cam.lookAt(new THREE.Vector3(look[0], look[1], look[2]));
+    cam.updateProjectionMatrix();
   });
 
   return null;
