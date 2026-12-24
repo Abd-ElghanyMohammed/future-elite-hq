@@ -39,7 +39,7 @@ import { blocked, route as planRoute, setSeats as setCollisionSeats, step as col
 import World, { WORLD, ZONES, WorldFoliage, WorldLabels } from '../../office/World.jsx';
 import { DuelFilmRig, filmMode } from './DuelFilm.jsx';
 import { DuelNear, seatAnchor } from './DuelRoom.jsx';
-import { DuelSeatCamera } from './DuelSeat.jsx';
+import { DuelSeatView } from './DuelSeat.jsx';
 import { meetingSeats, meetingRoomCentre, ROOMS } from '../../lib/meeting.js';
 import { uidForMember } from '../../lib/voice.js';
 
@@ -337,7 +337,7 @@ export default function OfficeScene({
             )}
             <TtNear me={me} posRef={posRef} onNear={setNearTable} />
             <DuelNear me={me} posRef={posRef} onNear={setDuelNear} />
-            {duelSeat !== null && <DuelSeatCamera seat={duelSeat} />}
+
             <WalkSurface enabled={!!me && !editing && (!fp || deskSit)} onPick={goTo} />
             {!editing && <WalkMarker target={walkTo} />}
 
@@ -358,9 +358,7 @@ export default function OfficeScene({
         </div>
       )}
       {!film && duelSeat !== null && (
-        <button className="board-btn duel-stand" onClick={() => setDuelSeat(null)}>
-          Stand up from the table
-        </button>
+        <DuelSeatView seat={duelSeat} onStand={() => setDuelSeat(null)} />
       )}
     </>
   );
