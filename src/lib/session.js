@@ -21,6 +21,11 @@
 const TOKEN_KEY = 'fe.token.v1';
 const CACHE_KEY = 'fe.cache.v2';
 const LEGACY_KEYS = ['fe.token.v1', 'fe.cache.v1', 'fe.cache.v2'];
+/* The demo build wrote a bearer token per person under proof.<name> - the
+ * leader's and Karim's were still sitting in browsers weeks later. Two account
+ * tokens in one profile is this file's whole complaint in another drawer, and
+ * nothing in the app reads or writes them, so they go too. */
+const LEGACY_PREFIXES = ['proof.'];
 
 let memToken = '';
 let memCache = null;
@@ -39,6 +44,12 @@ function tab() {
 export function purgeLegacy() {
   try {
     LEGACY_KEYS.forEach((k) => localStorage.removeItem(k));
+    const stale = [];
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const key = localStorage.key(i);
+      if (key && LEGACY_PREFIXES.some((prefix) => key.startsWith(prefix))) stale.push(key);
+    }
+    stale.forEach((k) => localStorage.removeItem(k));
   } catch {
     /* no storage at all: nothing to purge */
   }
