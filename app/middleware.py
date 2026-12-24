@@ -101,6 +101,49 @@ class SecurityMiddleware:
         await self.app(scope, receive, send_with_headers)
 
 
+class CachePolicyMiddleware:
+    """Cache-Control for the app the API serves at /app/, and nothing else.
+
+    The bundle is one index.html whose name never changes, and the files beside
+    it (audio/, models/) are not content-hashed either: a new build overwrites
+    them in place. With no Cache-Control at all a browser falls back to heuristic
+    freshness from Last-Modified, so it can reuse an old build for minutes
+    without asking the server - which is how two people opening the same URL
+    ended up looking at different versions of the office. Nothing under /app/ is
+    reused without a revalidation now, and the two files that name the build are
+    not stored at all.
+    """
+
+    PREFIX = "/app/"
+    # Revalidate on every load: an unchanged file costs a 304, not a download.
+    SHELL = "no-cache, must-revalidate, max-age=0"
+    # Whoever reads these is asking which build is live. The answer may not come
+    # from a cache.
+    BUILD_INFO = "no-store, no-cache, must-revalidate, max-age=0"
+    BUILD_INFO_PATHS = frozenset({"/app/version.json", "/app/config.json"})
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        path = scope.get("path", "")
+        if scope["type"] != "http" or not (path == "/app" or path.startswith(self.PREFIX)):
+            await self.app(scope, receive, send)
+            return
+
+        value = self.BUILD_INFO if path in self.BUILD_INFO_PATHS else self.SHELL
+
+        async def send_with_cache(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                out = MutableHeaders(scope=message)
+                # StaticFiles sends no cache header of its own, and this one is
+                # the whole point of the middleware, so it is set outright.
+                out["Cache-Control"] = value
+            await send(message)
+
+        await self.app(scope, receive, send_with_cache)
+
+
 class ForwardedSchemeMiddleware:
     """Take the scheme from the proxy's X-Forwarded-Proto.
 
