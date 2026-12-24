@@ -24,6 +24,7 @@ import { shortArc, insideRect, crosses, routeFor, walkable, TAG_EDGE, MEET_ROOMS
 import { WOOD_A, WOOD_B, WALL, WALL_BAND, SKIRT, CEIL, SCALE_MAX, SCALE_MIN, POS_Y_MAX } from '../office/palette.js';
 import { boardNoteLayout } from '../office/notes.js';
 import { drawBoard, Walls, Floor, Window, MeetingBoard, SceneGuard } from './office/Rooms.jsx';
+import { Desk, Whiteboard, stageSpot, pick, BOARD_W, BOARD_H, BOARD_Y, BOARD_X, BOARD_Z, BOARD_STAND, BOARD_READ_FROM, BOARD_LOOK, BOARD_CW, BOARD_CH, NOTE_PAPER, SKIN, HAIR, SHIRT } from './office/Props.jsx';
 import { Character, spreadTags, NameTag, MicBadge } from './office/Character.jsx';
 import { Bookshelf, SideTable, FloorLamp, RoomRug, DepartmentLabel } from './office/Furniture.jsx';
 import { WALL_H } from '../office/plan.js';
@@ -50,32 +51,6 @@ const CAM_R = 34;
 // Where a member steps out to when their look is being edited: forward of
 // their desk into open floor, far enough from every other seat that no desk
 // or colleague stands between the camera and the whole figure.
-function stageSpot(seat, seats, meId) {
-  // The open floor of the member's own room, in front of their desk: far
-  // enough from every other chair that no colleague and no desk stands
-  // between the camera and the whole figure.
-  const room = PLAN_ROOMS[seat && seat.room] || PLAN_ROOMS[0];
-  const aisle = aisleOf(room);
-  const clear = (x, z) => {
-    for (const id in seats) {
-      const s = seats[id];
-      if (id === meId || !s) continue;
-      if (Math.abs(s.x - x) < 1.9 && Math.abs(s.z - z) < 2.7) return false;
-    }
-    return !blocked(x, z, 0.8);
-  };
-  const tries = [
-    aisle,
-    { x: room.x, z: room.z },
-    { x: room.x, z: aisle.z + (room.in === 'south' ? -1.4 : 1.4) },
-  ];
-  for (const spot of tries) {
-    if (clear(spot.x, spot.z)) return spot;
-  }
-  return aisle;
-}
-
-
 // Where the meeting rooms stand, and where their glass has an opening. The
 // numbers match the GlassRoom in World.jsx: the opening is centred on the
 // room's front and back walls, DOOR_W wide.
@@ -88,16 +63,6 @@ const ROOM_DOOR = 2.4;
 // floor inside it. Walls, desks and chairs are not a destination, and the
 // meeting rooms are booked through the meeting flow, so a walk cannot end
 // inside one.
-const SKIN = ['#e8c39e', '#d9a97c', '#b9825a', '#8d5f3f', '#f0d3b6'];
-const HAIR = ['#2b2320', '#4a3327', '#171314', '#6b4a2f', '#8a8a8a'];
-const SHIRT = ['#4f6fa8', '#7a5c9e', '#3f8a72', '#b4685a', '#546a8c', '#a8823f'];
-
-function pick(list, seed) {
-  let h = 0;
-  for (let i = 0; i < seed.length; i += 1) h = (h * 31 + seed.charCodeAt(i)) % 9973;
-  return list[h % list.length];
-}
-
 /* A prop that is supposed to stand still, checked a few times a second.
  *
  * A mesh whose scale or position picks up a NaN, an infinity or a wild number
@@ -113,82 +78,6 @@ function pick(list, seed) {
 /* The board inside the meeting room: a canvas texture on the wall at the head
  * of the table, beside where the leader stands. Entries arrive from the hidden
  * notes in the team room, so every client draws the same board. */
-function Desk({ x, z }) {
-  // One cubicle per member: low panels on the back and both sides, open
-  // toward the aisle, so sixteen bays read as sixteen bays from above
-  // instead of one clump of desks.
-  const PART_H = 1.34;
-  const PART_T = 0.08;
-  const part = (px, pz, sx, sz) => (
-    <group key={`p${px}-${pz}`} position={[px, 0, pz]}>
-      <mesh position={[0, PART_H / 2, 0]} castShadow receiveShadow>
-        <boxGeometry args={[sx, PART_H, sz]} />
-        <meshLambertMaterial color="#cdd7e2" />
-      </mesh>
-      <mesh position={[0, PART_H + 0.03, 0]}>
-        <boxGeometry args={[sx + 0.04, 0.06, sz + 0.04]} />
-        <meshLambertMaterial color="#aebac8" />
-      </mesh>
-    </group>
-  );
-  return (
-    <group position={[x, 0, z]}>
-      {part(0, -DESK_D / 2 - 0.34, DESK_W + 0.5, PART_T)}
-      {part(-(DESK_W / 2 + 0.29), -0.06, PART_T, DESK_D + 0.62)}
-      {part(DESK_W / 2 + 0.29, -0.06, PART_T, DESK_D + 0.62)}
-      {/* top */}
-      <mesh position={[0, 1.02, 0]} castShadow receiveShadow>
-        <boxGeometry args={[DESK_W, 0.12, DESK_D]} />
-        <meshLambertMaterial color="#d8cbb6" />
-      </mesh>
-      {/* legs */}
-      {[-1, 1].map((sx) =>
-        [-1, 1].map((sz) => (
-          <mesh key={`${sx}${sz}`} position={[sx * (DESK_W / 2 - 0.16), 0.5, sz * (DESK_D / 2 - 0.16)]} castShadow>
-            <boxGeometry args={[0.12, 1.0, 0.12]} />
-            <meshLambertMaterial color="#8a8f98" />
-          </mesh>
-        )),
-      )}
-      {/* monitor */}
-      <group position={[0, 1.08, -0.28]}>
-        <mesh position={[0, 0.06, 0]}>
-          <boxGeometry args={[0.5, 0.06, 0.3]} />
-          <meshLambertMaterial color="#4a4f58" />
-        </mesh>
-        <mesh position={[0, 0.62, 0]}>
-          <boxGeometry args={[1.5, 0.9, 0.06]} />
-          <meshLambertMaterial color="#3b3f47" />
-        </mesh>
-        <mesh position={[0, 0.62, 0.04]}>
-          <planeGeometry args={[1.38, 0.78]} />
-          <meshBasicMaterial color="#8fb6d6" />
-        </mesh>
-      </group>
-      {/* keyboard */}
-      <mesh position={[0, 1.09, 0.32]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[1.0, 0.36]} />
-        <meshLambertMaterial color="#e9e6df" />
-      </mesh>
-      {/* chair */}
-      <group position={[0, 0, 1.15]}>
-        <mesh position={[0, 0.52, 0]} castShadow>
-          <boxGeometry args={[1.0, 0.12, 0.9]} />
-          <meshLambertMaterial color="#5d6470" />
-        </mesh>
-        <mesh position={[0, 0.95, 0.42]} castShadow>
-          <boxGeometry args={[1.0, 1.0, 0.12]} />
-          <meshLambertMaterial color="#5d6470" />
-        </mesh>
-        <mesh position={[0, 0.25, 0]}>
-          <cylinderGeometry args={[0.09, 0.09, 0.5, 6]} />
-          <meshLambertMaterial color="#3f434a" />
-        </mesh>
-      </group>
-    </group>
-  );
-}
-
 /* An invisible sheet over the floor: a click or a tap on the ground is where
  * the member walks to. A drag is the camera moving, so it is not a walk. */
 /* A soft ring where the member is headed, gone once they arrive. */
@@ -210,84 +99,14 @@ function Desk({ x, z }) {
  * scenery: a framed panel with real text on it, the newest post when there is
  * one, and the unread count sitting on the board itself.
  */
-const BOARD_W = 8.6;
-const BOARD_H = 4.4;
-const BOARD_Y = 2.9;
 /* The board stands in the plaza between the office and the cafe, facing the
  * building: open floor in front of it, no walkway behind it, and the lounge
  * next to it. It used to hang on the corridor wall, where it was in everybody's
  * way and nobody could stand back far enough to read it. */
-const BOARD_X = 24.5;
-const BOARD_Z = 0;
-const BOARD_STAND = { x: 21.2, z: 0 };
-const BOARD_READ_FROM = { x: 20.5, z: 0 };
-const BOARD_LOOK = { x: BOARD_X - 0.1, y: BOARD_Y - 0.1, z: BOARD_Z };
-const BOARD_CW = 1024;
-const BOARD_CH = 524;
-
 /* Where the pinned notes sit on the board, in canvas pixels. The same maths
    draws them and answers which note a tap landed on, so they cannot drift
    apart. A phone shows the two newest and says how many more there are; a
    wide frame shows six. */
-const NOTE_PAPER = ['#fffdf4', '#f6fbf4', '#fff7ec', '#f7f9ff', '#fdf6f9', '#f5fbfb'];
-function Whiteboard({ x, z, rotY, unread = 0, posts = [], reading = false, index = 0, wide = false, small = false, onPick, pickable = false }) {
-  const canvas = useMemo(() => (typeof document === 'undefined' ? null : document.createElement('canvas')), []);
-  const tex = useMemo(() => (canvas ? new THREE.CanvasTexture(canvas) : null), [canvas]);
-  useMemo(() => {
-    if (!canvas || !tex) return;
-    canvas.width = BOARD_CW;
-    canvas.height = BOARD_CH;
-    drawBoard(canvas.getContext('2d'), BOARD_CW, BOARD_CH, { unread, posts, reading, index, wide, small });
-    tex.needsUpdate = true;
-  }, [canvas, tex, unread, posts, reading, index, wide, small]);
-  return (
-    <group position={[x, BOARD_Y, z]} rotation={[0, rotY, 0]}>
-      {/* double sided: the board stands free in the plaza, so the map camera
-          is behind it half the time and a one-sided panel would show as a
-          blank grey rectangle from the default view */}
-      <mesh>
-        <planeGeometry args={[BOARD_W + 0.24, BOARD_H + 0.24]} />
-        <meshLambertMaterial color="#3d4657" side={THREE.DoubleSide} />
-      </mesh>
-      <mesh position={[0, 0, 0.03]}>
-        <planeGeometry args={[BOARD_W, BOARD_H]} />
-        {tex ? <meshBasicMaterial map={tex} toneMapped={false} /> : <meshBasicMaterial color="#f2f4f3" />}
-      </mesh>
-      {/* the same notes on the back of the board: it stands free, so the map
-          camera looks at either face depending on where the member is */}
-      <mesh position={[0, 0, -0.03]} rotation={[0, Math.PI, 0]}>
-        <planeGeometry args={[BOARD_W, BOARD_H]} />
-        {tex ? <meshBasicMaterial map={tex} toneMapped={false} /> : <meshBasicMaterial color="#f2f4f3" />}
-      </mesh>
-      {/* The notes are real buttons laid over the board's face, not a raycast
-          against the panel: a tap on paper has to be a tap on a button. Only
-          while he is at the wall, so it never eats a tap meant for walking. */}
-      {pickable && onPick && !reading && (posts || []).length > 0 ? (
-        <Html
-          position={[-BOARD_W / 2, BOARD_H / 2, 0.07]}
-          transform
-          scale={BOARD_W / BOARD_CW}
-          zIndexRange={[24, 24]}
-          style={{ pointerEvents: 'none' }}
-        >
-          <div className="board-note-layer" style={{ width: BOARD_CW, height: BOARD_CH }}>
-            {boardNoteLayout((posts || []).length, BOARD_CW, BOARD_CH, small).map((n) => (
-              <button
-                key={n.i}
-                type="button"
-                className="board-note-hit"
-                style={{ left: n.x, top: n.y, width: n.w, height: n.h }}
-                onClick={() => onPick(n.i)}
-                aria-label={`Open note ${n.i + 1}`}
-              />
-            ))}
-          </div>
-        </Html>
-      ) : null}
-    </group>
-  );
-}
-
 /*
  * FirstPerson — the member's own eyes.
  *
