@@ -151,6 +151,7 @@
       }
     ],
     "stealSeconds": 7,
+    "table": 0,
     "updatedAt": 1000,
     "winner": null,
     "you": null
@@ -298,6 +299,7 @@
       }
     ],
     "stealSeconds": 7,
+    "table": 0,
     "updatedAt": 0,
     "winner": null,
     "you": 0
@@ -454,6 +456,7 @@
       }
     ],
     "stealSeconds": 7,
+    "table": 0,
     "updatedAt": 1000,
     "winner": null,
     "you": 0
@@ -610,6 +613,7 @@
       }
     ],
     "stealSeconds": 7,
+    "table": 0,
     "updatedAt": 1000,
     "winner": null,
     "you": 1

@@ -35,12 +35,15 @@ function SeatAim({ anchor }) {
 
 export function DuelSeatView({
   seat = 0,
+  table = 0,
+  slots = [],
   over = false,
   onStand = null,
   panel = null,
   items = ['beer', 'cigarettes', 'glass', 'saw'],
 }) {
-  const anchor = useMemo(() => seatAnchor(seat), [seat]);
+  /* the anchor of the table this match claimed, not the room's middle */
+  const anchor = useMemo(() => seatAnchor(seat, table), [seat, table]);
   if (!anchor) return null;
   return (
     <div className="duel-seat-view" role="dialog" aria-label="At the table">
@@ -53,7 +56,7 @@ export function DuelSeatView({
         <SeatAim anchor={anchor} />
         <color attach="background" args={['#0b0d10']} />
         <ambientLight intensity={0.32} />
-        <DuelRoom items={items} over={over} />
+        <DuelRoom items={items} over={over} slots={slots} />
       </Canvas>
       {panel}
       {onStand && (

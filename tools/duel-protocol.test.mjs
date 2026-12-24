@@ -84,7 +84,7 @@ test('publicView has exactly the fields it is allowed to have', () => {
 test('matchView has exactly the fields it is allowed to have', () => {
   assert.deepEqual(Object.keys(VIEWS['matchView seat 0']).sort(), [
     'away', 'bestOf', 'cancelledBy', 'game', 'holdSeconds', 'id', 'inviteSeconds', 'items',
-    'phase', 'ready', 'round', 'roundWins', 'rounds', 'rules', 'seats', 'stats', 'stealSeconds', 'updatedAt',
+    'phase', 'ready', 'round', 'roundWins', 'rounds', 'rules', 'seats', 'stats', 'stealSeconds', 'table', 'updatedAt',
     'winner', 'you',
   ]);
 });

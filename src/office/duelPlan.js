@@ -41,30 +41,57 @@ const EYE = 1.31;        // eye height of a seated person, over the chair's back
 const HEAD = 0.92;       // the felt in front of the other seat: a seated player looks
                          // down at the table, and the other face is still in frame above it
 
-export const DUEL_SEATS = [
-  {
-    seat: 0,
-    x: DUEL_SPOT.x,
-    z: DUEL_SPOT.z + SEAT_GAP,
-    /* the figure's rotation.y: it faces the other seat, which is north of it */
-    facing: Math.PI,
-    camera: { x: DUEL_SPOT.x, y: EYE, z: DUEL_SPOT.z + SEAT_GAP + 0.62 },
-    lookAt: { x: DUEL_SPOT.x, y: HEAD, z: DUEL_SPOT.z - 1.2 },
-  },
-  {
-    seat: 1,
-    x: DUEL_SPOT.x,
-    z: DUEL_SPOT.z - SEAT_GAP,
-    facing: 0,
-    camera: { x: DUEL_SPOT.x, y: EYE, z: DUEL_SPOT.z - SEAT_GAP - 0.62 },
-    lookAt: { x: DUEL_SPOT.x, y: HEAD, z: DUEL_SPOT.z + 1.2 },
-  },
+/* Three tables in a row, each with its own two seats and its own camera anchor,
+ * so two pairs can play at once and neither is sitting at the other's table. A
+ * match claims one of these; the seated view takes the anchor of the table that
+ * match claimed. */
+const TABLE_GAP = 4.2;
+
+export const DUEL_TABLES = [
+  { index: 0, x: DUEL_SPOT.x - TABLE_GAP, z: DUEL_SPOT.z },
+  { index: 1, x: DUEL_SPOT.x, z: DUEL_SPOT.z },
+  { index: 2, x: DUEL_SPOT.x + TABLE_GAP, z: DUEL_SPOT.z },
 ];
+
+export const DUEL_TABLE_COUNT = DUEL_TABLES.length;
+
+export function tableAt(index) {
+  return DUEL_TABLES[index] || DUEL_TABLES[1];
+}
+
+/* The two seats at one table: seat 0 is the one nearer the door, which is the
+ * seat the member who walks in takes. */
+export function seatsAt(index = 1) {
+  const table = tableAt(index);
+  return [
+    {
+      seat: 0,
+      table: table.index,
+      x: table.x,
+      z: table.z + SEAT_GAP,
+      facing: Math.PI,
+      camera: { x: table.x, y: EYE, z: table.z + SEAT_GAP + 0.62 },
+      lookAt: { x: table.x, y: HEAD, z: table.z - 1.2 },
+    },
+    {
+      seat: 1,
+      table: table.index,
+      x: table.x,
+      z: table.z - SEAT_GAP,
+      facing: 0,
+      camera: { x: table.x, y: EYE, z: table.z - SEAT_GAP - 0.62 },
+      lookAt: { x: table.x, y: HEAD, z: table.z + 1.2 },
+    },
+  ];
+}
+
+/* The middle table's seats, kept for the callers that predate the three. */
+export const DUEL_SEATS = seatsAt(1);
 
 /* The seat a member sits in, as world numbers: the anchor for the figure, the
  * camera for the first person view, and the point the other seat looks at. */
-export function seatAnchor(seat) {
-  const s = DUEL_SEATS[seat];
+export function seatAnchor(seat, table = 1) {
+  const s = seatsAt(table)[seat];
   if (!s) return null;
   return {
     position: [s.x, 0, s.z],

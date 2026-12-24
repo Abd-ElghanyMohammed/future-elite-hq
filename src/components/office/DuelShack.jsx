@@ -203,9 +203,20 @@ export default function DuelShack({ onEnter = null, label = 'DUEL ROOM' }) {
           <planeGeometry args={[2.34, 0.38]} />
           <meshBasicMaterial color="#f4d9a8" transparent opacity={0.2} />
         </mesh>
-        <Html position={[0, 0, 0.08]} center zIndexRange={[12, 0]} style={{ pointerEvents: 'none' }}>
+        {/* the label is a click target itself, and where it does not catch the
+            pointer the board behind it does: either way a click on the sign is
+            the way in, and it never falls through to the floor */}
+        <Html position={[0, 0, 0.08]} center zIndexRange={[12, 0]}>
           <div
+            onClick={click}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') click(e);
+            }}
             style={{
+              cursor: 'pointer',
+              pointerEvents: 'auto',
               color: '#f7e4c2',
               fontSize: 12,
               letterSpacing: 3,

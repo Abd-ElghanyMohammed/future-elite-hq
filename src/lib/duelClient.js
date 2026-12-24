@@ -19,6 +19,7 @@ export const EMPTY = {
   connected: false,
   online: [],
   tables: [],       // matches with a seat free, each its own game
+  slots: [],        // every table in the room: open, or taken and by whom
   invite: null,       // { id, from, name, expires } while somebody is asking
   match: null,        // the last match_view the server sent for you
   error: null,        // { code, detail } until the next message clears it
@@ -54,6 +55,7 @@ export function reduce(state, message, { self = null } = {}) {
         connected: true,
         online: Array.isArray(message.members) ? message.members : [],
         tables: Array.isArray(message.tables) ? message.tables : [],
+        slots: Array.isArray(message.slots) ? message.slots : [],
         error: null,
       };
     case SERVER.INVITED:
