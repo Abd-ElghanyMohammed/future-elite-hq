@@ -12,7 +12,7 @@ from starlette.datastructures import Headers, MutableHeaders
 from starlette.responses import JSONResponse, RedirectResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from . import ratelimit
+from . import db, ratelimit
 from .config import _normalise_origin
 
 # The 3D front end ships as one inline module script and sets inline styles, so
@@ -81,6 +81,10 @@ class SecurityMiddleware:
                 )
                 await response(scope, receive, send)
                 return
+
+        # Tell the background work whether anyone is here: an idle app lets its
+        # database connections go, so the compute can sleep.
+        db.mark_activity()
 
         https = (
             headers.get("x-forwarded-proto", "").lower() == "https"

@@ -100,9 +100,21 @@ class SPAStaticFiles(StaticFiles):
             raise
 
 
+# The sweep is a database query, and a database query every minute is what keeps
+# the Neon compute awake - and billed - all night. While members are using the app
+# it runs at its normal cadence; after a few quiet minutes it backs off, so the
+# compute can reach the five idle minutes Neon needs before it scales to zero.
+IDLE_AFTER_SECONDS = 180
+IDLE_INTERVAL_SECONDS = 900
+
+
 async def _sweep_forever(interval_seconds: int) -> None:
     while True:
-        await asyncio.sleep(interval_seconds)
+        idle_for = db.seconds_since_activity()
+        delay = interval_seconds if idle_for < IDLE_AFTER_SECONDS else max(
+            interval_seconds, IDLE_INTERVAL_SECONDS
+        )
+        await asyncio.sleep(delay)
         await asyncio.to_thread(sweep_quietly)
 
 
