@@ -233,6 +233,37 @@ Rules the server keeps:
   A refused action comes back as `duel.error` and changes nothing.
 - One match per member. A second invite while in a match is `already_in_game`.
 
+### What the server implements now
+
+`app/api/duel_ws.py` is the route, `app/api/duel_table.py` is the conversation,
+and `tests/test_duel_socket.py` drives it with two fake sockets.
+
+- `GET /ws/duel?token=...` uses the room socket's handshake - the same `_token`,
+  `_origin_allowed` and failure limit, imported rather than copied, so there is
+  no second auth path.
+- Client kinds: `duel.invite`, `duel.accept`, `duel.decline`, `duel.ready`,
+  `duel.action`, `duel.leave`, `duel.ping`. In every client frame `game` is the
+  **match** id: the client is told the match, not the round.
+- Server kinds: `duel.online` (`members: [{id, name}]`), `duel.invited`
+  (`challenge: {id, from, name, expires}`), `duel.state` (`match: match_view`,
+  redacted for the recipient), `duel.event` (`game`, `event`), `duel.ended`
+  (`match`, `winner`), `duel.error` (`code`, `detail`), `duel.pong`.
+- The error codes are the client's list plus `invite_declined`, which the client
+  shows as a plain message. Everything else is one of the nine already in
+  `duelProtocol.js`.
+- Both seats ready starts the round: the server makes the load, tosses the coin
+  once, and sends a `toss` and a `load` event before the state. An invite lives
+  sixty seconds and then tells the host it expired.
+- A socket that drops holds its seat for sixty seconds (`away`), and the timer
+  that runs out calls `check_hold` and sends `duel.ended`.
+- The table is in process: one dict of sockets, one of matches, one of invites.
+  A restart drops live matches, which is the honest outcome - both players are
+  gone with it.
+
+Not yet done: nothing in the client is wired to any of this. `duelSocket.js`
+exists and is imported by no component, and the seated view still shows two
+buttons.
+
 ## The state, field by field
 
 A match, from `app/game/match.py`:

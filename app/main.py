@@ -202,6 +202,7 @@ def create_app() -> FastAPI:
         desktop,
         files,
         tt,
+        duel_ws,
         ws,
     )
     for module in modules:

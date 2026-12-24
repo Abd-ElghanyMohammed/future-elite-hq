@@ -1,0 +1,428 @@
+"""The duel's table: who is connected, who is playing whom, and the invites in
+the air.
+
+The handlers are plain coroutines over a dict of members and matches, so the
+websocket route is a thin loop over them and a test can drive the conversation
+with two fake sockets (see tests/test_duel_socket.py). Nothing here sends the
+order in the tube: every frame is a `match_view` or a `public_view`.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import time
+import uuid
+
+from fastapi import WebSocket
+
+from ..game import rules
+from ..game.match import (
+    INVITE_SECONDS,
+    begin_round,
+    check_hold,
+    match_view,
+    new_match,
+    round_finished,
+    seat_of_member,
+    seats_full,
+    take_seat_in_match,
+)
+
+log = logging.getLogger(__name__)
+
+# A frame is small: everything that matters is state the server already holds.
+MAX_FRAME_BYTES = 2048
+
+ERRORS = {
+    "NOT_SEATED": "not_seated",
+    "NOT_YOUR_TURN": "not_your_turn",
+    "NOT_LEGAL": "not_legal",
+    "NO_SUCH_GAME": "no_such_game",
+    "NO_SUCH_MEMBER": "no_such_member",
+    "ALREADY_IN_GAME": "already_in_game",
+    "INVITE_EXPIRED": "invite_expired",
+    "INVITE_DECLINED": "invite_declined",
+    "RATE_LIMITED": "rate_limited",
+}
+
+
+def _now_ms() -> int:
+    return int(time.time() * 1000)
+
+
+class _Table:
+    """Who is connected, who is playing whom, and the invites in the air.
+
+    One process, one table: the duel is a live session between two sockets, and
+    nothing here is worth a row in the database. A restart drops the matches,
+    which is the honest outcome - a match whose two players are gone is over.
+    """
+
+    def __init__(self) -> None:
+        self.lock = asyncio.Lock()
+        self.sockets: dict[str, WebSocket] = {}
+        self.names: dict[str, str] = {}
+        self.matches: dict[str, dict] = {}
+        self.by_member: dict[str, str] = {}
+        self.invites: dict[str, dict] = {}
+        self.tasks: set[asyncio.Task] = set()
+
+    # -- sending ----------------------------------------------------------
+    async def send(self, member_id: str, payload: dict) -> None:
+        socket = self.sockets.get(member_id)
+        if socket is None:
+            return
+        try:
+            await socket.send_json(payload)
+        except Exception:
+            log.debug("duel: could not send to %s", member_id)
+
+    async def online(self) -> None:
+        members = [{"id": mid, "name": self.names.get(mid, "")} for mid in self.sockets]
+        for mid in list(self.sockets):
+            await self.send(mid, {"type": "duel.online", "members": members})
+
+    async def send_state(self, match: dict) -> None:
+        for seat in match["seats"]:
+            mid = seat["memberId"]
+            if mid:
+                await self.send(
+                    mid, {"type": "duel.state", "match": match_view(match, seat["index"])}
+                )
+
+    async def send_events(self, match: dict, events: list[dict]) -> None:
+        for event in events:
+            for seat in match["seats"]:
+                mid = seat["memberId"]
+                if mid:
+                    await self.send(
+                        mid, {"type": "duel.event", "game": match["id"], "event": event}
+                    )
+
+    async def send_ended(self, match: dict) -> None:
+        for seat in match["seats"]:
+            mid = seat["memberId"]
+            if mid:
+                await self.send(
+                    mid,
+                    {
+                        "type": "duel.ended",
+                        "match": match_view(match, seat["index"]),
+                        "winner": match["winner"],
+                    },
+                )
+
+    def forget(self, match_id: str) -> None:
+        match = self.matches.pop(match_id, None)
+        if not match:
+            return
+        for seat in match["seats"]:
+            mid = seat["memberId"]
+            if mid and self.by_member.get(mid) == match_id:
+                self.by_member.pop(mid, None)
+
+    def later(self, seconds: float, factory) -> None:
+        """Run `factory()` in `seconds`. A factory and not a coroutine, so a
+        cancelled timer does not leave a coroutine nobody awaited."""
+
+        async def run() -> None:
+            try:
+                await asyncio.sleep(seconds)
+                await factory()
+            except asyncio.CancelledError:  # pragma: no cover - shutdown
+                raise
+            except Exception:
+                log.exception("duel: a scheduled task failed")
+
+        task = asyncio.ensure_future(run())
+        self.tasks.add(task)
+        task.add_done_callback(self.tasks.discard)
+
+
+table = _Table()
+
+
+# ---- the invite ------------------------------------------------------------
+
+
+async def _invite(member, payload: dict) -> None:
+    to = str(payload.get("to") or "")
+    me = str(member.id)
+    if to == me:
+        await table.send(
+            me,
+            {
+                "type": "duel.error",
+                "code": ERRORS["NO_SUCH_MEMBER"],
+                "detail": "You cannot invite yourself.",
+            },
+        )
+        return
+    async with table.lock:
+        if to not in table.sockets:
+            await table.send(
+                me,
+                {
+                    "type": "duel.error",
+                    "code": ERRORS["NO_SUCH_MEMBER"],
+                    "detail": "They are not online.",
+                },
+            )
+            return
+        if me in table.by_member or to in table.by_member:
+            await table.send(
+                me,
+                {
+                    "type": "duel.error",
+                    "code": ERRORS["ALREADY_IN_GAME"],
+                    "detail": "One of you is already at a table.",
+                },
+            )
+            return
+        if any(i["to"] == to and i["from"] == me for i in table.invites.values()):
+            return
+        challenge = uuid.uuid4().hex
+        expires = _now_ms() + INVITE_SECONDS * 1000
+        table.invites[challenge] = {"id": challenge, "from": me, "to": to, "expires": expires}
+    await table.send(
+        to,
+        {
+            "type": "duel.invited",
+            "challenge": {
+                "id": challenge,
+                "from": me,
+                "name": member.display_name or member.username,
+                "expires": expires,
+            },
+        },
+    )
+    table.later(INVITE_SECONDS + 1, lambda: _expire(challenge))
+
+
+async def _expire(challenge: str) -> None:
+    async with table.lock:
+        invite = table.invites.pop(challenge, None)
+    if invite:
+        await table.send(
+            invite["from"],
+            {
+                "type": "duel.error",
+                "code": ERRORS["INVITE_EXPIRED"],
+                "detail": "Nobody took the invite.",
+            },
+        )
+
+
+async def _decline(member, payload: dict) -> None:
+    challenge = str(payload.get("challenge") or "")
+    async with table.lock:
+        invite = table.invites.pop(challenge, None)
+    if not invite or invite["to"] != str(member.id):
+        return
+    await table.send(
+        invite["from"],
+        {"type": "duel.error", "code": ERRORS["INVITE_DECLINED"], "detail": "They said no."},
+    )
+
+
+async def _accept(member, payload: dict) -> None:
+    challenge = str(payload.get("challenge") or "")
+    me = str(member.id)
+    async with table.lock:
+        invite = table.invites.pop(challenge, None)
+        if not invite or invite["to"] != me:
+            await table.send(
+                me,
+                {
+                    "type": "duel.error",
+                    "code": ERRORS["INVITE_EXPIRED"],
+                    "detail": "That invite is gone.",
+                },
+            )
+            return
+        if invite["expires"] < _now_ms():
+            await table.send(
+                me,
+                {
+                    "type": "duel.error",
+                    "code": ERRORS["INVITE_EXPIRED"],
+                    "detail": "That invite has expired.",
+                },
+            )
+            return
+        host = invite["from"]
+        if host in table.by_member or me in table.by_member:
+            await table.send(
+                me,
+                {
+                    "type": "duel.error",
+                    "code": ERRORS["ALREADY_IN_GAME"],
+                    "detail": "One of you is already at a table.",
+                },
+            )
+            return
+        match_id = uuid.uuid4().hex
+        match = new_match(id=match_id, now=_now_ms())
+        match = take_seat_in_match(
+            match, 0, member_id=host, name=table.names.get(host, ""), now=_now_ms()
+        )
+        match = take_seat_in_match(
+            match, 1, member_id=me, name=member.display_name or member.username, now=_now_ms()
+        )
+        table.matches[match_id] = match
+        table.by_member[host] = match_id
+        table.by_member[me] = match_id
+    await table.send_state(table.matches[match_id])
+
+
+async def _ready(member, payload: dict) -> None:
+    match = _match_of(member)
+    if match is None:
+        await table.send(
+            str(member.id),
+            {
+                "type": "duel.error",
+                "code": ERRORS["NO_SUCH_GAME"],
+                "detail": "You are not at a table.",
+            },
+        )
+        return
+    seat = seat_of_member(match, str(member.id))
+    async with table.lock:
+        match = table.matches.get(match["id"], match)
+        ready = set(match.get("ready") or [])
+        ready.add(seat)
+        match["ready"] = sorted(ready)
+        table.matches[match["id"]] = match
+        if not seats_full(match) or len(ready) < 2:
+            await table.send_state(match)
+            return
+        tube = rules.load_tube(count=rules.DEFAULT_LOAD)
+        started, problem = begin_round(match, tube=tube, now=_now_ms())
+        if problem:
+            await table.send(
+                str(member.id),
+                {"type": "duel.error", "code": ERRORS["NOT_LEGAL"], "detail": problem},
+            )
+            return
+        table.matches[started["id"]] = started
+    await table.send_state(started)
+    await table.send_events(
+        started,
+        [
+            {"kind": "toss", "seat": started["coin"]},
+            {"kind": "load", "seat": started["game"]["turn"], "count": len(tube)},
+        ],
+    )
+
+
+def _match_of(member) -> dict | None:
+    match_id = table.by_member.get(str(member.id))
+    return table.matches.get(match_id) if match_id else None
+
+
+# ---- the game --------------------------------------------------------------
+
+
+async def _action(member, payload: dict) -> None:
+    me = str(member.id)
+    match = _match_of(member)
+    if match is None or not match.get("game"):
+        await table.send(
+            me,
+            {
+                "type": "duel.error",
+                "code": ERRORS["NO_SUCH_GAME"],
+                "detail": "There is no round to play.",
+            },
+        )
+        return
+    seat = seat_of_member(match, me)
+    action = payload.get("action")
+    if seat is None or not isinstance(action, dict):
+        return
+    game = match["game"]
+    if game["turn"] != seat or game["phase"] != "turn":
+        await table.send(
+            me,
+            {
+                "type": "duel.error",
+                "code": ERRORS["NOT_YOUR_TURN"],
+                "detail": "It is not your turn.",
+            },
+        )
+        return
+
+    if action.get("kind") == "shoot":
+        at = action.get("at")
+        if at not in ("self", "other"):
+            await table.send(
+                me,
+                {
+                    "type": "duel.error",
+                    "code": ERRORS["NOT_LEGAL"],
+                    "detail": "A shot is at self or other.",
+                },
+            )
+            return
+        next_match, next_game, events, problem = rules.resolve_shot(
+            match=match, game=game, by=seat, at=at
+        )
+    elif action.get("kind") == "item":
+        item = str(action.get("item") or "")
+        next_match, next_game, events, problem = rules.use_item(
+            match=match, game=game, by=seat, item=item
+        )
+    else:
+        await table.send(
+            me,
+            {"type": "duel.error", "code": ERRORS["NOT_LEGAL"], "detail": "That is not an action."},
+        )
+        return
+
+    if problem:
+        await table.send(me, {"type": "duel.error", "code": ERRORS["NOT_LEGAL"], "detail": problem})
+        return
+
+    async with table.lock:
+        next_match = {**next_match, "game": next_game}
+        if next_game["phase"] == "over":
+            next_match = round_finished(next_match)
+        table.matches[next_match["id"]] = next_match
+    await table.send_state(next_match)
+    await table.send_events(next_match, events)
+    if next_match["phase"] == "over":
+        await table.send_ended(next_match)
+        async with table.lock:
+            table.forget(next_match["id"])
+
+
+async def _leave(member, payload: dict) -> None:
+    match = _match_of(member)
+    if match is None:
+        return
+    seat = seat_of_member(match, str(member.id))
+    other = 1 - seat if seat is not None else None
+    async with table.lock:
+        ended = {**match, "phase": "over", "winner": other, "updatedAt": _now_ms()}
+        table.matches[ended["id"]] = ended
+    await table.send_ended(ended)
+    async with table.lock:
+        table.forget(ended["id"])
+
+
+async def hold(match_id: str, seat: int | None) -> None:
+    """The sixty seconds are up: the seat that went away forfeits."""
+    match = table.matches.get(match_id)
+    if match is None or seat is None:
+        return
+    checked = check_hold(match, _now_ms())
+    if checked is match:
+        return
+    async with table.lock:
+        table.matches[match_id] = checked
+    await table.send_state(checked)
+    await table.send_ended(checked)
+    async with table.lock:
+        table.forget(match_id)

@@ -8,6 +8,7 @@ about rounds two and three; this is the layer that counts them.
 from __future__ import annotations
 
 import copy
+import random
 
 from .duel import (
     ITEMS,
@@ -131,6 +132,7 @@ def begin_round(
     match: dict, *, tube: list, now: int | None = None, rng=None
 ) -> tuple[dict, str | None]:
     """Put a load in and begin the round. The caller supplies the tube and the toss."""
+    rng = rng or random.random
     if match["phase"] not in ("lobby", "between"):
         return match, "not between rounds"
     if not seats_full(match):
