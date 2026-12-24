@@ -18,6 +18,7 @@
     "test:refs": "node tools/check-refs.mjs",
     "test:duel": "node tools/run-suites.mjs --only duel",
     "test:duel:model": "node tools/duel-model.test.mjs",
+    "test:duel:rules": "node tools/duel-rules.test.mjs",
     "test:duel:match": "node tools/duel-match.test.mjs",
     "test:duel:redaction": "node tools/duel-redaction.test.mjs",
     "test:duel:film": "node tools/duel-film-clearance.mjs",

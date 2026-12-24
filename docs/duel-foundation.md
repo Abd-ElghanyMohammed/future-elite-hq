@@ -43,17 +43,20 @@ it is cheap to change now and expensive after four people have built against it.
 
 | File | What it is | Lines |
 | --- | --- | --- |
-| `src/office/duel.js` | one round: seats, turn, tube, items, the win, `publicView` | ~430 |
+| `src/office/duel.js` | one round: seats, turn, tube, the win, `publicView`, the reload | ~420 |
+| `src/office/duelFacts.js` | the catalogue and the limits both the model and the items read | ~45 |
+| `src/office/duelItems.js` | the inventory: what a seat carries, what it may use, the open steal | ~85 |
 | `src/office/duelMatch.js` | the match: best of three, round rules, the toss, the alternation, the hold | ~300 |
 | `src/office/duelPlan.js` | where the room, table, seats, coin and walls are, in numbers | ~130 |
-| `src/office/duelRules.js` | the rules piece's interface. **Not written: this is the piece to take** | ~140 |
+| `src/office/duelRules.js` | the rules piece: the load, the deal, the trigger pull, the items | ~300 |
 | `src/lib/duelProtocol.js` | the message list, the client's builders and parser | ~160 |
 | `src/lib/duelSocket.js` | the duel's socket, built the way the room socket is | ~150 |
 | `src/components/office/DuelRoom.jsx` | the room drawn: floor, walls, doorway, lamp, table, two chairs | ~200 |
 | `src/components/office/DuelProps.jsx` | every prop on the table, procedural, in the office's own materials | ~290 |
-| `tools/duel-model.test.mjs` | 21 checks on the round (`npm run test:duel`) | ~250 |
-| `tools/duel-match.test.mjs` | 13 checks on the match (`npm run test:duel`) | ~200 |
-| `tools/duel-redaction.test.mjs` | 10 checks attacking `publicView` (`npm run test:duel`) | ~200 |
+| `tools/duel-model.test.mjs` | 28 checks on the round (`npm run test:duel`) | ~360 |
+| `tools/duel-rules.test.mjs` | 25 checks playing whole exchanges through the rules (`npm run test:duel`) | ~300 |
+| `tools/duel-match.test.mjs` | 18 checks on the match (`npm run test:duel`) | ~260 |
+| `tools/duel-redaction.test.mjs` | 11 checks attacking `publicView` (`npm run test:duel`) | ~215 |
 
 The room sits under `src/components/office/` with the rest of the office
 components, not beside `TableTennis.jsx`. Wired in: `src/office/World.jsx`
@@ -63,8 +66,10 @@ into through its door and not through its walls.
 
 ## What is deliberately not built
 
-The five pieces below. Each one has its own files, its own exports to consume,
-and one thing it must not touch.
+Three pieces are left: the invite panel and its online list, the server that
+owns the game, and the two-page test. The rules engine, which used to be the
+fourth, is built and tested - see section 3. Each piece has its own files, its
+own exports to consume, and one thing it must not touch.
 
 ### 1. The invite panel and the online-only list
 
@@ -93,22 +98,23 @@ and one thing it must not touch.
   `duel.js`, `duelMatch.js`.
 - Our own audio and our own models: nothing copied from the original game.
 
-### 3. The rules engine
+### 3. The rules engine — built
 
-- Owns: `src/office/duelRules.js`, and nothing else. One module, as he asked.
-- Implements: `loadTube`, `dealItems`, `resolveShot`, `useItem`. Items are dealt
-  per load from a shared pool, both seats drawing at the same moment. Every
-  signature, the resolution order and the event vocabulary are already written
-  in that file; the bodies throw with a message naming the file.
-- Consumes from `duel.js`: `fire`, `damage`, `heal`, `advanceTurn`, `spendItem`,
-  `giveItem`, `endGame`, `appendLog`, `checkTube`, `chambered`, `LIMITS`,
-  `ITEMS`. From `duelMatch.js`: `roundRules`, `holderForLoad`, `loadStarted`,
-  `roundFinished`.
-- Must not touch: `duel.js` or `duelMatch.js` (if a model is wrong, say so - do
-  not edit around it), the transport, the scene.
-- Tests belong in `tools/duel-rules.test.mjs` with `npm run test:rules`, in the
-  same shape as the two that exist: a fixed `rng`, a whole load played out, no
-  browser.
+- `src/office/duelRules.js` implements `loadTube`, `dealItems`, `resolveShot`
+  and `useItem`, and `tools/duel-rules.test.mjs` plays whole exchanges through
+  it: a load, a shot that empties the tube, the reload and its holder, a round
+  that ends, and every item once.
+- It touches no model. Where the model needed something it did not have - a
+  reload that does not heal, a field for what the phone named - the model got
+  that function or field, with this document updated in the same push.
+- Three numbers in it are ours and not the original's, and each is marked in
+  the file: the size of a load (`DEFAULT_LOAD`, four), duplicates allowed when
+  the deal draws, and the thief's pick under adrenaline being random unless the
+  caller passes the item it chose. None of them is in the rules document.
+- The resolution order is the document's, in one place: fire, damage if live,
+  keep the turn only for a blank at yourself, pass the turn otherwise, and a
+  load that runs out always ends the turn and reloads with the next holder from
+  the alternation.
 
 ### 4. The server that owns the game
 
@@ -255,15 +261,15 @@ All six are settled. Change a value, never a code path.
 1. **Who holds the gun.** The toss (`match.coin`, set by `coinFor` on the
    server) decides the first load; `holderForLoad` alternates every load after
    it. `duelMatch.js`.
-2. **Health.** Equal for both seats, chosen by him and still open. The ladder in
-   the code is 2, 3, 4 (`HP_BY_ROUND` in `duelMatch.js`), and it is provisional:
-   the original is 2, 4, 4 in story mode with two faded charges, and the official
-   multiplayer mode lets the host pick 1 to 6 or random. One line changes when he
-   picks, and nothing reads the numbers directly.
+2. **Health.** Settled by the rules document: 2 in round one, 3 in round two, 4
+   in round three, equal for both seats, and no faded charges - every charge
+   heals and healing clamps at the round's maximum (`HP_BY_ROUND` in
+   `duelMatch.js`, `RULES.faded` in `duel.js`).
 3. **One round or a series.** Best of three, two rounds takes it, rematch
    offered: `MATCH.bestOf`, `roundFinished`, `rematch`.
 4. **Items.** None in round one, two per load in round two, four per load in
-   round three, the advanced items from round three, four in hand:
+   round three, the advanced items from round three, four in hand
+   (`MATCH.itemSlots`):
    `ITEMS_PER_LOAD` (`[0, 2, 4]`), `MATCH.advancedFromRound`,
    `MATCH.itemSlots`. Dealt per load, not per round, from a shared pool both
    seats draw from at the same moment.
@@ -282,7 +288,8 @@ decompiled code. Every one is a constant or a model function, and where an
 earlier brief said something different the document wins - the places where they
 disagree are listed at the end of this section.
 
-- **Hand.** Eight item slots a seat, as the original allows (`MATCH.itemSlots`).
+- **Hand.** Four item slots a seat (`MATCH.itemSlots`). The eight in this
+  document's earlier draft was superseded by the rules document.
 - **Loads.** Two to eight shells, live is `max(1, floor(total / 2))`, blanks the
   rest: never more than four live, never more live than blank (`checkTube`).
 - **Items per load.** None in round one, two in round two, four in the final
@@ -306,8 +313,8 @@ disagree are listed at the end of this section.
   still consumed.
 - **Adrenaline.** A seven-second steal window (`STEAL_SECONDS`). A timeout
   reverts the steal, no item changes hands, and the adrenaline is spent.
-- **Health.** 2, then 4, then 4, with two faded charges (`HP_BY_ROUND`,
-  `RULES.faded`).
+- **Health.** 2, then 3, then 4, equal for both seats and with no faded charges
+  (`HP_BY_ROUND`, `RULES.faded` set to zero).
 - **No turn timer.** There is none, and none may be added.
 - **Disconnect.** Sixty seconds to return, then the seat forfeits
   (`MATCH.holdSeconds`); a disconnect inside a steal reverts the steal.
@@ -323,8 +330,8 @@ Kept here so nobody re-litigates it from a stale note:
   chain. `advanceTurn({ keep: true })` is that path and it is load-bearing.
 - **The turn timer (90 s) and the rematch offer (60 s)** were both asked for
   earlier and both are gone: the document forbids the first and has no second.
-- **Four item slots** was our earlier number; he ruled eight, which is the
-  original's, and eight is what the model carries.
+- **Eight item slots** was our earlier number and this document's; the rules
+  document caps the hand at four, and four is what the model carries.
 - **A cuff or jammer on the last shell** was refused by us rather than wasted;
   the document says wasted, so it is allowed and spent.
 - **The burner phone refusing positions seven and eight** was in one brief and
@@ -463,6 +470,9 @@ judgement.
   it is spent even when the call is wasted. The tube counts the chambered shell,
   so the shortest load the phone can be used on is three; a load of two is
   refused. The floor is covered by a test in tools/duel-model.test.mjs.
+  **[J]** The call describes the tube, not the turn: it is kept while shells
+  leave the tube, moves one position closer with each, and becomes the seat's
+  view of the chambered shell when it arrives. A new load clears it.
 - **Turns** **[V]**: a server coin toss picks the first holder, then it alternates
   every load. Shooting yourself with a blank keeps the turn; with a live it costs
   health and ends it; shooting the opponent ends it either way. The turn ends

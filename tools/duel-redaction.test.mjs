@@ -153,10 +153,19 @@ test('nothing is revealed before anybody looks, in any phase', () => {
   }
 });
 
+test("the phone's call reaches the seat that paid for it and no one else", () => {
+  const state = { ...richMatch().game, called: { seat: 0, index: 2, shell: 'live' } };
+  assert.deepEqual(publicView(state, 0).called, { index: 2, shell: 'live' });
+  assert.equal(publicView(state, 1).called, null, 'the other seat is told nothing');
+  assert.equal(publicView(state, null).called, null, 'and a spectator is told nothing');
+  assert.equal(scan(publicView(state, 1)), null, 'no order leaks with it');
+});
+
 test('publicView has exactly the fields it is allowed to have', () => {
   const view = publicView(richMatch().game, 0);
   assert.deepEqual(Object.keys(view).sort(), [
-    'chamber', 'cuffed', 'ejected', 'id', 'jammed', 'legal', 'load', 'log', 'paused', 'phase',
+    'called', 'chamber', 'cuffed', 'ejected', 'id', 'jammed', 'legal', 'load', 'log', 'paused',
+    'phase',
     'rules', 'sawed', 'seats', 'steal', 'tube', 'turn', 'updatedAt', 'winner', 'you',
   ]);
   assert.deepEqual(Object.keys(view.seats[0]).sort(), [

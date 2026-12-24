@@ -26,35 +26,21 @@
  * function. See docs/duel-foundation.md, "The open questions".
  */
 
-export const SEATS = 2;
+import { ITEMS, ITEM_IDS, LIMITS, SEATS, isSeat } from './duelFacts.js';
+import { itemBlocked } from './duelItems.js';
 
-/* The original game's limits, as he stated them: a tube of two to eight shells,
- * an even load is half live and half blank, an odd one is one ahead, and there
- * is always at least one of each. Health is two to five with both seats on the
- * same maximum, a player carries at most eight items, and a load hands out two
- * to five. */
-export const LIMITS = {
-  tube: { min: 2, max: 8 },
-  hp: { min: 2, max: 5 },
-  itemSlots: 4,
-  itemsPerLoad: { min: 2, max: 5 },
-};
-
-/* Every item in the game, base and later-mode, with what it does in one line.
- * The effect itself is the rules piece; this is the catalogue both sides read,
- * so an item id is never spelled two different ways in two files. */
-export const ITEMS = {
-  cigarettes: { name: 'Cigarettes', mode: 'base', effect: 'restore one health, never past the maximum' },
-  cuffs: { name: 'Handcuffs', mode: 'base', effect: 'the other seat loses their next turn; it cannot be used on the same opponent twice in a row, and the skip dies when the tube is reloaded' },
-  glass: { name: 'Magnifying glass', mode: 'base', effect: 'reveal the chambered shell to the seat that used it' },
-  beer: { name: 'Beer', mode: 'base', effect: 'eject the chambered shell and show it to both seats' },
-  saw: { name: 'Handsaw', mode: 'base', effect: 'the next live shell does two points of damage' },
-  adrenaline: { name: 'Adrenaline', mode: 'later', effect: 'take one of the other seat items and use it at once' },
-  phone: { name: 'Burner phone', mode: 'later', effect: 'name a random shell after the chambered one, counted from the current shell; it may name the seventh or eighth - the original refusing to is a bug, not a rule' },
-  inverter: { name: 'Inverter', mode: 'later', effect: 'flip the chambered shell from live to blank, or back' },
-};
-
-export const ITEM_IDS = Object.keys(ITEMS);
+/* The catalogue, the limits and the inventory live in duelFacts.js and
+ * duelItems.js so this file stays inside the size the project allows. Every
+ * name is re-exported here: import from duel.js exactly as before. */
+export { SEATS, LIMITS, ITEMS, ITEM_IDS, isSeat } from './duelFacts.js';
+export {
+  canCarry,
+  giveItem,
+  itemBlocked,
+  spendItem,
+  openSteal,
+  closeSteal,
+} from './duelItems.js';
 
 /* A game's rules. Every value here is a decision somebody still has to make,
  * so every value here is a field: change the field, not the code. The defaults
@@ -90,8 +76,6 @@ function emptySeat(index, rules) {
     seated: false,
   };
 }
-
-const isSeat = (value) => value === 0 || value === 1;
 
 /* Rules from whatever the caller passed: clamped to what the game allows, with
  * unknown item ids dropped rather than carried around and failing later. */
@@ -132,6 +116,9 @@ export function newGame({ id = null, rules = RULES, now = 0 } = {}) {
     load: 0,             // which load we are on, 1-based once the game starts
     tube: [],            // the order, chambered shell first. Server-only: see publicView
     revealedTo: null,    // the seat that has been shown the chambered shell
+    /* What a burner phone named: { seat, index, shell }, where index counts
+     * from the chambered shell at 0. Only that seat may see it. */
+    called: null,
     ejected: null,       // the shell a beer threw out, shown to both seats
     sawed: false,        // the next live shell does the sawed damage
     cuffed: null,        // the seat that loses their next turn
@@ -217,6 +204,7 @@ export function start(state, { tube, first = 0, now = state.updatedAt } = {}) {
     seats,
     turn: isSeat(first) ? first : 0,
     revealedTo: null,
+    called: null,
     ejected: null,
     sawed: false,
     cuffed: null,
@@ -225,6 +213,34 @@ export function start(state, { tube, first = 0, now = state.updatedAt } = {}) {
     paused: null,
     winner: null,
     startedAt: state.startedAt || now,
+    updatedAt: now,
+  };
+  return { state: appendLog(next, { kind: 'load', now, detail: `${tube.length} shells` }), problem: null };
+}
+
+/* A new load in the same round. The tube is replaced and everything that
+ * belongs to one load is cleared - the private reveal, the phone's call, the
+ * ejected shell, the saw, the cuff and the jam - but health is not touched:
+ * this is the same round, and start() is the only function that heals.
+ *
+ * The caller decides the count and who holds it, as with start(). */
+export function reload(state, { tube, first = state.turn, now = state.updatedAt } = {}) {
+  const problem = checkTube(tube);
+  if (problem) return { state, problem };
+  const next = {
+    ...state,
+    phase: 'turn',
+    load: state.load + 1,
+    tube: tube.slice(),
+    turn: isSeat(first) ? first : 0,
+    revealedTo: null,
+    called: null,
+    ejected: null,
+    sawed: false,
+    cuffed: null,
+    cuffLastBy: null,
+    jammed: null,
+    paused: null,
     updatedAt: now,
   };
   return { state: appendLog(next, { kind: 'load', now, detail: `${tube.length} shells` }), problem: null };
@@ -241,80 +257,6 @@ export function fire(state, now = state.updatedAt) {
 
 export function emptyTube(state) {
   return state.tube.length === 0;
-}
-
-/* ---- items -------------------------------------------------------------- */
-
-export function canCarry(state, seat) {
-  return !!state.seats[seat] && state.seats[seat].items.length < state.rules.itemSlots;
-}
-
-export function giveItem(state, seat, itemId) {
-  if (!isSeat(seat) || !ITEMS[itemId] || !canCarry(state, seat)) return state;
-  const seats = state.seats.map((s) =>
-    s.index === seat ? { ...s, items: [...s.items, itemId] } : s,
-  );
-  return { ...state, seats };
-}
-
-/* Why this seat may not use this item right now, or null when they may. The
- * effect is the rules piece; whether the button may be pressed at all is here,
- * so the client and the server cannot disagree about it. */
-export function itemBlocked(state, seat, itemId) {
-  const me = state.seats[seat];
-  if (!me) return 'no such seat';
-  if (!ITEMS[itemId]) return 'no such item';
-  if (!me.items.includes(itemId)) return 'you do not have it';
-  if (state.phase !== 'turn') return 'the game is not running';
-  if (state.turn !== seat) return 'it is not your turn';
-  /* A cigarette at full health is allowed and consumed, the heal just clamps:
-   * that is the original's behaviour, and refusing it here would be our
-   * invention. */
-  if (itemId === 'saw' && state.sawed) return 'the barrel is already sawed';
-  /* A cuff or a jammer played with only the chambered shell left is wasted: the
-   * rules document says so in as many words, so it is allowed and spent rather
-   * than refused. */
-  if (itemId === 'cuffs' && state.cuffed === 1 - seat) return 'they are already cuffed';
-  /* Not on two of your own turns in a row. With two seats a skip hands the turn
-   * straight back, so without this a cuff on one turn could be followed by
-   * another on the next and the other seat would never act. */
-  if (itemId === 'cuffs' && state.cuffLastBy === seat) return 'not on two of your own turns in a row';
-  /* The burner phone needs two shells left after the current one. The tube
-   * holds the chambered shell too, so a load of two leaves only one behind it
-   * and is refused; three is the shortest load the phone can be used on. The
-   * original spends the phone even when the call is wasted - that is the
-   * caller's business, not this guard's. */
-  if (itemId === 'phone' && state.tube.length < 3) return 'two shells have to be left after this one';
-  if (itemId === 'beer' && !state.tube.length) return 'there is nothing to eject';
-  if (itemId === 'glass' && state.revealedTo === seat) return 'you have already looked';
-  if (itemId === 'adrenaline' && !state.seats[1 - seat].items.length) return 'they have nothing to take';
-  return null;
-}
-
-/* Spend one of an item: the inventory side only, so the rules piece applies
- * the effect and the model keeps the count. */
-export function spendItem(state, seat, itemId) {
-  if (!isSeat(seat)) return state;
-  const me = state.seats[seat];
-  const at = me.items.indexOf(itemId);
-  if (at < 0) return state;
-  const items = me.items.slice(0, at).concat(me.items.slice(at + 1));
-  const seats = state.seats.map((s) => (s.index === seat ? { ...s, items } : s));
-  return { ...state, seats };
-}
-
-/* An open adrenaline steal. The original gives the thief seven seconds to pick
- * an item; on timeout the steal reverts and the adrenaline is spent (it was
- * spent when it was used). The window itself is the match's constant; this is
- * the state it lives in. */
-export function openSteal(state, { by, item, deadline, now = state.updatedAt } = {}) {
-  if (!isSeat(by) || !ITEMS[item]) return state;
-  return { ...state, steal: { by, item, deadline }, updatedAt: now };
-}
-
-export function closeSteal(state, now = state.updatedAt) {
-  if (!state.steal) return state;
-  return { ...state, steal: null, updatedAt: now };
 }
 
 /* ---- health and the turn ------------------------------------------------ */
@@ -363,6 +305,9 @@ export function heal(state, seat, amount, now = state.updatedAt) {
  *
  * A cuffed or jammed seat loses the turn they were about to take, once. */
 export function advanceTurn(state, { keep = false, now = state.updatedAt } = {}) {
+  /* The phone's call is not cleared here: it describes the tube, not the turn,
+   * so it lives until the tube is replaced. The private reveal is cleared,
+   * because a look at the chambered shell is worth one turn. */
   const next = { ...state, revealedTo: null, ejected: null, sawed: false, updatedAt: now };
   if (keep) return next;
   const other = 1 - state.turn;
@@ -451,6 +396,9 @@ export function publicView(state, seat = null) {
     })),
     tube: { left: state.tube.length, live, blank },
     chamber: you !== null && state.revealedTo === you ? chambered(state) : null,
+    called: you !== null && state.called && state.called.seat === you
+      ? { index: state.called.index, shell: state.called.shell }
+      : null,
     ejected: state.ejected,
     sawed: state.sawed,
     cuffed: state.cuffed,
