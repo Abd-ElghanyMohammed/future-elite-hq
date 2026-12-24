@@ -182,7 +182,17 @@ def begin_round(
     round_no = match["round"] + 1 if match["phase"] == "between" else 1
     coin = coin_for(rng) if match["coin"] is None else match["coin"]
     stamp = match["updatedAt"] if now is None else now
-    base = {**match, "round": round_no, "coin": coin, "phase": "playing", "winner": None}
+    # the ready list belongs to the round that is starting, not to the one that
+    # just ended: carried over, the seats' old presses would satisfy the gate and
+    # the first press would start the round for both of them
+    base = {
+        **match,
+        "round": round_no,
+        "coin": coin,
+        "phase": "playing",
+        "winner": None,
+        "ready": [],
+    }
 
     game = new_game(id=f"{match['id'] or 'match'}:r{round_no}", rules=round_rules(base), now=stamp)
     for seat in (0, 1):

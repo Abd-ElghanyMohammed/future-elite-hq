@@ -14,6 +14,8 @@ from types import SimpleNamespace
 
 from starlette.websockets import WebSocketState
 
+from app.game import duel as duel_rules
+from app.game import match as match_rules
 from app.game.match import away
 
 from app.api import duel_table as duel_ws
@@ -117,6 +119,90 @@ def test_both_seats_ready_starts_a_round_with_a_toss_and_a_load():
         assert state["game"]["tube"]["left"] > 0
         kinds = [p["event"]["kind"] for p in a.sent if p["type"] == "duel.event"]
         assert kinds[:2] == ["toss", "load"]
+
+    run(scenario())
+
+
+def _between_rounds(a, b, match_id):
+    """Finish round one the way the rules do, leaving the match between rounds."""
+    match = duel_ws.table.matches[match_id]
+    over = duel_rules.end_game(match["game"], 0, "health")
+    duel_ws.table.matches[match_id] = match_rules.round_finished({**match, "game": over})
+    return duel_ws.table.matches[match_id]
+
+
+def test_the_second_round_waits_for_both_seats_like_the_first():
+    """Every round waits for both presses, not only the opening one.
+
+    The ready list used to be carried from the round that ended, so one press
+    satisfied the gate and started the next round for both seats.
+    """
+
+    async def scenario():
+        a, b = two_seats()
+        await duel_ws._invite(member("a", "A"), {"to": "b"})
+        challenge = b.last("duel.invited")["challenge"]["id"]
+        await duel_ws._accept(member("b", "B"), {"challenge": challenge})
+        match_id = a.last("duel.state")["match"]["id"]
+        await duel_ws._ready(member("a", "A"), {"game": match_id})
+        await duel_ws._ready(member("b", "B"), {"game": match_id})
+
+        between = _between_rounds(a, b, match_id)
+        assert between["phase"] == "between"
+
+        await duel_ws._ready(member("a", "A"), {"game": match_id})
+        state = a.last("duel.state")["match"]
+        assert state["phase"] == "between", "one press must not start the next round"
+        assert state["round"] == 1
+        assert a.last("duel.error") is None, "pressing ready is never an error"
+
+        await duel_ws._ready(member("b", "B"), {"game": match_id})
+        state = a.last("duel.state")["match"]
+        assert state["phase"] == "playing"
+        assert state["round"] == 2
+        assert state["ready"] == [], "the new round starts with nobody ready"
+        assert all(len(seat["items"]) == 2 for seat in state["game"]["seats"])
+
+    run(scenario())
+
+
+def test_a_press_while_the_round_is_running_changes_nothing_and_is_no_error():
+    async def scenario():
+        a, b = two_seats()
+        await duel_ws._invite(member("a", "A"), {"to": "b"})
+        challenge = b.last("duel.invited")["challenge"]["id"]
+        await duel_ws._accept(member("b", "B"), {"challenge": challenge})
+        match_id = a.last("duel.state")["match"]["id"]
+        await duel_ws._ready(member("a", "A"), {"game": match_id})
+        await duel_ws._ready(member("b", "B"), {"game": match_id})
+
+        await duel_ws._ready(member("b", "B"), {"game": match_id})
+        assert b.last("duel.error") is None, "a late press is not a not_legal error"
+        state = b.last("duel.state")["match"]
+        assert state["phase"] == "playing"
+        assert state["ready"] == [], "a press during the round is not banked"
+
+    run(scenario())
+
+
+def test_beginning_a_round_clears_the_ready_list():
+    async def scenario():
+        a, b = two_seats()
+        await duel_ws._invite(member("a", "A"), {"to": "b"})
+        challenge = b.last("duel.invited")["challenge"]["id"]
+        await duel_ws._accept(member("b", "B"), {"challenge": challenge})
+        match_id = a.last("duel.state")["match"]["id"]
+        await duel_ws._ready(member("a", "A"), {"game": match_id})
+        await duel_ws._ready(member("b", "B"), {"game": match_id})
+
+        between = _between_rounds(a, b, match_id)
+        assert between["ready"] == [], "a running round banks no presses"
+        # even a match that arrives with both names already on the list - the
+        # shape the carry-over used to leave - starts the new round empty
+        started, problem = match_rules.begin_round({**between, "ready": [0, 1]}, tube=["live", "blank"])
+        assert problem is None
+        assert started["round"] == 2
+        assert started["ready"] == [], "the round that starts owns the ready list"
 
     run(scenario())
 

@@ -534,6 +534,11 @@ async def _ready(member, payload: dict) -> None:
     seat = seat_of_member(match, str(member.id))
     async with table.lock:
         match = table.matches.get(match["id"], match)
+        if match.get("phase") not in ("lobby", "between"):
+            # a press for a round already under way is not a ready: it changes
+            # nothing, and it is not an error either - the seat is simply late
+            await table.send_state(match)
+            return
         ready = set(match.get("ready") or [])
         ready.add(seat)
         match["ready"] = sorted(ready)
