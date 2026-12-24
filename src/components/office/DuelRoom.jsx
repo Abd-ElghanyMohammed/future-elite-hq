@@ -6,7 +6,7 @@
  * person camera and the match overlay are somebody else's pieces, and this
  * file gives them their coordinates rather than drawing them.
  *
- * Where the room stands and what it measures lives in ../office/duelPlan.js,
+ * Where the room stands and what it measures lives in ../../office/duelPlan.js,
  * in plain numbers, so the collision walk and a test can read the same figures
  * without pulling in a renderer. This file draws them.
  *
@@ -28,7 +28,7 @@ import {
   DUEL_TABLE,
   DUEL_WALLS,
   seatAnchor,
-} from '../office/duelPlan.js';
+} from '../../office/duelPlan.js';
 
 export { DUEL_ROOM, DUEL_SEATS, DUEL_SPOT, DUEL_TABLE, DUEL_WALLS, seatAnchor };
 

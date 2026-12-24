@@ -78,6 +78,41 @@ export const build = {
   },
 };
 
+/* ---- the redaction guard ------------------------------------------------ */
+
+/* What a state frame must never carry, whatever the server does: the tube's
+ * order. This is checked by shape and not by one key name, because a server
+ * that renamed the field would still be leaking: any array of live/blank
+ * strings anywhere in a frame is an order, and so is an array under a name that
+ * means one. A `tube` object carrying counts is what a view is supposed to
+ * have, and it passes.
+ *
+ * The client refusing the frame rather than showing part of it is deliberate.
+ * A server bug then looks like a game that does not start - loud, and nobody
+ * wins anything by it - instead of a game whose shells are visible to one
+ * player and not the other. */
+const ORDER_KEYS = /^(stack|order|deck|shells|chambered)$/i;
+const SHELLS = new Set(['live', 'blank']);
+
+export function findHidden(value, path = '') {
+  if (Array.isArray(value)) {
+    if (value.length > 1 && value.every((v) => SHELLS.has(v))) return `${path}[]`;
+    for (let i = 0; i < value.length; i += 1) {
+      const hit = findHidden(value[i], `${path}[${i}]`);
+      if (hit) return hit;
+    }
+    return null;
+  }
+  if (!value || typeof value !== 'object') return null;
+  for (const [key, child] of Object.entries(value)) {
+    const here = path ? `${path}.${key}` : key;
+    if (ORDER_KEYS.test(key) && Array.isArray(child)) return here;
+    const hit = findHidden(child, here);
+    if (hit) return hit;
+  }
+  return null;
+}
+
 /* What came back. Anything that is not a well-formed message from the list
  * above is null, so a server bug or a stray frame cannot reach the UI as a
  * half-parsed object. */
@@ -96,9 +131,9 @@ export function parseServer(raw) {
   if (!known.includes(msg.type)) return null;
   if (msg.type === SERVER.ONLINE && !Array.isArray(msg.members)) return null;
   if (msg.type === SERVER.INVITED && (!msg.challenge || !isId(msg.challenge.id))) return null;
-  if (msg.type === SERVER.STATE && !msg.match) return null;
-  if (msg.type === SERVER.EVENT && (!msg.event || typeof msg.event.kind !== 'string')) return null;
-  if (msg.type === SERVER.ENDED && !msg.match) return null;
+  if (msg.type === SERVER.STATE && (!msg.match || findHidden(msg))) return null;
+  if (msg.type === SERVER.EVENT && (!msg.event || typeof msg.event.kind !== 'string' || findHidden(msg))) return null;
+  if (msg.type === SERVER.ENDED && (!msg.match || findHidden(msg))) return null;
   if (msg.type === SERVER.ERROR && typeof msg.code !== 'string') return null;
   return msg;
 }

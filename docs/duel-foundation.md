@@ -49,11 +49,14 @@ it is cheap to change now and expensive after four people have built against it.
 | `src/office/duelRules.js` | the rules piece's interface. **Not written: this is the piece to take** | ~140 |
 | `src/lib/duelProtocol.js` | the message list, the client's builders and parser | ~160 |
 | `src/lib/duelSocket.js` | the duel's socket, built the way the room socket is | ~150 |
-| `src/components/DuelRoom.jsx` | the room drawn: floor, walls, doorway, lamp, table, two chairs | ~200 |
+| `src/components/office/DuelRoom.jsx` | the room drawn: floor, walls, doorway, lamp, table, two chairs | ~200 |
 | `tools/duel-model.test.mjs` | 21 checks on the round (`npm run test:duel`) | ~250 |
 | `tools/duel-match.test.mjs` | 13 checks on the match (`npm run test:duel`) | ~200 |
+| `tools/duel-redaction.test.mjs` | 10 checks attacking `publicView` (`npm run test:duel`) | ~200 |
 
-Wired in: `src/office/World.jsx` renders `<DuelRoom />`, and
+The room sits under `src/components/office/` with the rest of the office
+components, not beside `TableTennis.jsx`. Wired in: `src/office/World.jsx`
+renders `<DuelRoom />`, and
 `src/office/collide.js` treats `DUEL_WALLS` as solid, so the room can be walked
 into through its door and not through its walls.
 
@@ -64,9 +67,9 @@ and one thing it must not touch.
 
 ### 1. The invite panel and the online-only list
 
-- Owns: a new `src/components/DuelInvite.jsx`, its CSS, and the wiring in
+- Owns: a new `src/components/office/DuelInvite.jsx`, its CSS, and the wiring in
   `ThreeOffice.jsx` (one `useState`, one `<DuelNear>` line, one overlay line).
-- Consumes: `DuelNear`, `DUEL_SPOT`, `seatAnchor` from `DuelRoom.jsx`;
+- Consumes: `DuelNear`, `DUEL_SPOT`, `seatAnchor` from `office/DuelRoom.jsx`;
   `build.invite/accept/decline` from `duelProtocol.js`; the `onOnline` and
   `onInvited` callbacks of `openDuelSocket`.
 - Must not touch: `duel.js`, `duelMatch.js`, `duelRules.js`, `duelPlan.js`.
@@ -76,7 +79,7 @@ and one thing it must not touch.
 
 ### 2. The atmosphere, the coin, the masked faces and the first-person view
 
-- Owns: a new `src/components/DuelMatch.jsx`, whatever face, mask and coin
+- Owns: a new `src/components/office/DuelMatch.jsx`, whatever face, mask and coin
   models it needs, its CSS, and the `<DuelRoom>{children}</DuelRoom>` slot.
 - Consumes: `DUEL_SEATS[i].camera` and `.lookAt` (the eye and the point it looks
   at, in world coordinates), `seatAnchor(seat).position` and `.facing` for the
@@ -136,6 +139,34 @@ and one thing it must not touch.
   when empty and the first holder alternates; a seat at zero ends the round; two
   rounds end the match and offer a rematch; a closed tab is held for sixty
   seconds and then forfeits.
+
+## Redaction: why the order cannot reach a browser
+
+This is the boundary the whole game rests on, so it is defended twice and
+attacked once.
+
+**In the model.** `publicView(state, seat)` is built field by field; the tube is
+reduced to `{ left, live, blank }` and the only shell that can appear is the
+chambered one, for the seat in `state.revealedTo`. Nothing spreads the state.
+
+**In the transport.** `duelProtocol.js` has `findHidden`, and `parseServer`
+refuses a `duel.state`, `duel.ended` or `duel.event` frame that carries one: any
+array of `live`/`blank` strings anywhere in the frame, or an array under a name
+that means an order (`stack`, `order`, `deck`, `shells`, `chambered`). A server
+bug therefore shows up as a game that will not start, which is loud and wins
+nobody anything, instead of shells one player can see.
+
+**In the test.** `tools/duel-redaction.test.mjs` builds the fullest state the
+model can be in - items in hand, a revealed shell, an ejected shell, a sawed
+barrel, a cuff, a paused seat, log entries - and runs it through every path a
+client can take: `publicView` for both seats and an onlooker, `matchView` for the
+same three, the serialised JSON, and the client's parser fed a deliberately
+leaky frame. It also pins the exact field sets of both views, so a field added
+to the state later cannot start flowing to a browser without somebody editing
+that test and saying why.
+
+Any piece that adds a field to what a browser sees has to change that test. That
+is the point.
 
 ## The socket, message by message
 
@@ -239,7 +270,7 @@ All six are settled. Change a value, never a code path.
 ## Commands
 
 ```
-npm run test:duel     # the round and the match, 34 checks, no browser
+npm run test:duel     # the round, the match and the redaction, 44 checks, no browser
 npm run build         # one index.html, as the deploy flow wants
 ```
 

@@ -16,7 +16,7 @@
     "test:net": "node tools/tt-net.test.mjs",
     "test:due": "node tools/tasks-due.test.mjs",
     "test:refs": "node tools/check-refs.mjs",
-    "test:duel": "node tools/duel-model.test.mjs && node tools/duel-match.test.mjs"
+    "test:duel": "node tools/duel-model.test.mjs && node tools/duel-match.test.mjs && node tools/duel-redaction.test.mjs"
   },
   "dependencies": {
     "@react-three/drei": "9.114.3",
