@@ -13,6 +13,8 @@ import { useBoard } from './app/useBoard.js';
 import { useVoice } from './app/useVoice.js';
 import { useLookEditor } from './app/useLookEditor.js';
 import { useMessages } from './app/useMessages.js';
+import { usePresence } from './app/usePresence.js';
+import { withinBudget } from './lib/budget.js';
 import AppChrome from './components/AppChrome.jsx';
 import FirstLogin from './components/FirstLogin.jsx';
 import Icon from './components/Icon.jsx';
@@ -33,15 +35,6 @@ import { createVoice } from './lib/voice.js';
 
 /* The host goes away about once an hour. A member should see that the office is
  * reconnecting, not a dead button or a silent hang. */
-// A caller waits this long for the roster, then carries on with what it has.
-// The request itself keeps going, so nothing is lost and nothing is doubled.
-function withinBudget(p, ms) {
-  let timer;
-  return Promise.race([
-    p,
-    new Promise((resolve) => { timer = setTimeout(() => resolve(null), ms); }),
-  ]).finally(() => clearTimeout(timer));
-}
 
 function ConnBanner({ state }) {
   if (state !== 'reconnecting') return null;
@@ -74,7 +67,6 @@ export default function App() {
     }
   }, []);
   const [me, setMe] = useState(cached ? cached.me : null);
-  const [members, setMembers] = useState(cached ? cached.members : []);
   const [meta, setMeta] = useState(null);
   const [booting, setBooting] = useState(!cached);
   const [authError, setAuthError] = useState('');
@@ -94,13 +86,18 @@ export default function App() {
   // the first second of a session is not a member without a room
   const [roomsTried, setRoomsTried] = useState(false);
   const loungeRef = useRef('');
+  // the team on the floor: the roster, who is online, and the reads that keep
+  // both fresh. The cache that seeds it stays in this file and comes in as is.
+  const rosterOnline = useCallback(() => setNetDown(false), []);
+  const { members, setMembers, presence, readRoster, refreshRoster } = usePresence({
+    store, me, cached, onOnline: rosterOnline,
+  });
   // the room's messages, and the meeting and microphone list they carry
   const {
     liveMessages, summons, meeting, setMeeting, mics, setMics,
     leftMeeting, setLeftMeeting, deadMeetings, applyMessages,
   } = useMessages();
   const [meetDraft, setMeetDraft] = useState(null);
-  const [clock, setClock] = useState(Date.now());
   const [usage, setUsage] = useState(null);
   // the microphone in the browser: joining the audio, renewing it, leaving it
   const audio = useVoice({ store, setUsage });
@@ -194,12 +191,6 @@ export default function App() {
   // so the two cannot drift apart.
   const [panelHidden, setPanelHidden] = useState(true);
 
-  // who is in the app right now: the roster only carries last_seen_at for an
-  // admin, so presence is shown when the data is there and left alone when not
-  useEffect(() => {
-    const t = setInterval(() => setClock(Date.now()), 30000);
-    return () => clearInterval(t);
-  }, []);
   /* The team leader owns the meeting: he stands at the head and opens
    * microphones, whoever started the meeting. If the leader is not in this
    * meeting, the person who started it keeps both, so a meeting never loses
@@ -239,25 +230,6 @@ export default function App() {
         ? ''
         : 'No desk assigned';
 
-  const presence = useMemo(() => {
-    // the roster carries is_online and last_seen_at for everyone now; fall back
-    // to the timestamp alone if a build only has that
-    const known = members.some((m) => m.is_online !== null && m.is_online !== undefined) ||
-      members.some((m) => m.last_seen_at !== undefined);
-    const online = new Set();
-    if (known) {
-      members.forEach((m) => {
-        if (m.is_online === true) {
-          online.add(m.id);
-          return;
-        }
-        if (m.is_online === false) return;
-        const at = Date.parse(m.last_seen_at || '');
-        if (at && clock - at < 300000) online.add(m.id);
-      });
-    }
-    return { known, online };
-  }, [members, clock]);
 
 
   /* An invitation has to reach him wherever he is looking. The meeting card
@@ -651,31 +623,6 @@ export default function App() {
     }
   }, []);
 
-  // One roster read at a time, for the whole page. Four callers used to ask at
-  // once, and behind a slow server each answer landed after the next question
-  // had already gone out: a 2.5s roster took eight seconds to reach the floor.
-  // Whoever asks joins the read already in flight.
-  const rosterReq = useRef(null);
-  const readRoster = useCallback((s, { budget = 0 } = {}) => {
-    if (!s) return Promise.resolve(null);
-    if (!rosterReq.current) {
-      rosterReq.current = Promise.resolve()
-        .then(() => s.listMembers())
-        .then((list) => {
-          const ok = Array.isArray(list) && list.length ? list : null;
-          // the answer is applied here, not by whoever asked: a caller that
-          // runs out of patience must never be the reason a roster that did
-          // arrive is thrown away
-          if (ok) setMembers(ok);
-          return ok;
-        })
-        .catch(() => null)
-        .finally(() => { rosterReq.current = null; });
-    }
-    const p = rosterReq.current;
-    return budget ? withinBudget(p, budget) : p;
-  }, []);
-
   // Everything the office needs after a sign-in, asked for in one batch and
   // never twice at once: two callers that want the same data share the request
   // instead of sending it again. Nothing here is awaited by the caller - the
@@ -697,25 +644,6 @@ export default function App() {
     boot();
   }, [boot]);
 
-  // An empty room on a signed-in client is not a state to sit in: while there
-  // is a session and no roster, ask again every few seconds instead of waiting
-  // for the once-a-minute presence refresh.
-  useEffect(() => {
-    if (!store || !me || members.length) return undefined;
-    let alive = true;
-    let tries = 0;
-    const t = setInterval(async () => {
-      if (!alive) return;
-      tries += 1;
-      const list = await readRoster(store, { budget: 2000 });
-      if (alive && list) {
-        setMembers(list);
-        setNetDown(false);
-      }
-    }, Math.min(15000, 1500 * Math.min(4, tries + 1)));
-    return () => { alive = false; clearInterval(t); };
-  }, [store, me, members.length, readRoster]);
-
   // A bootstrap that failed at the network layer is retried until it lands.
   // The page never sits on a sign-in form for a member who is already signed
   // in: only the server saying the session is invalid may show that form.
@@ -733,23 +661,6 @@ export default function App() {
     timer = setTimeout(tick, wait);
     return () => { alive = false; clearTimeout(timer); };
   }, [netDown, boot]);
-
-  const refreshRoster = useCallback(async () => {
-    if (!store) return;
-    await readRoster(store, { budget: 3000 });
-  }, [store, readRoster]);
-
-  // presence goes stale in a minute: one roster read a minute, and only while
-  // the tab is visible, so nobody looks online from a page they left open
-  useEffect(() => {
-    if (!store || !me) return undefined;
-    const t = setInterval(() => {
-      if (document.hidden) return;
-      refreshRoster();
-      setClock(Date.now());
-    }, 60000);
-    return () => clearInterval(t);
-  }, [store, me && me.id, refreshRoster]);
 
   // The live room: a socket carries a snapshot on connect and small deltas
   // after that, so a step shows up in the other window at once instead of on
