@@ -248,8 +248,25 @@ export function DuelEntrance({ onEnter, label = 'DUEL ROOM' }) {
           <meshBasicMaterial color="#f3d9a6" transparent opacity={0.22} />
         </mesh>
         <Html position={[0, 0, 0.06]} center zIndexRange={[12, 0]} style={{ pointerEvents: 'none' }}>
-          <div
+          {/* The words are the click target, not only a caption. The panel
+              behind them is a box in the room's own geometry, and the office
+              camera looks at it through the room's floor, so a click on the
+              sign landed on the floor behind it and walked the member past the
+              door. A real button always takes the click, and the click always
+              walks to the door's inside point. */}
+          <button
+            type="button"
+            className="duel-sign"
+            aria-label={label}
+            onClick={() => {
+              if (onEnter) onEnter();
+            }}
             style={{
+              pointerEvents: 'auto',
+              cursor: 'pointer',
+              background: 'transparent',
+              border: 0,
+              padding: '4px 8px',
               color: '#f6e3bd',
               fontSize: 13,
               letterSpacing: 2.8,
@@ -260,7 +277,7 @@ export function DuelEntrance({ onEnter, label = 'DUEL ROOM' }) {
             }}
           >
             {label}
-          </div>
+          </button>
         </Html>
       </group>
       {/* a warm spill on the floor under it, so the eye is drawn up the

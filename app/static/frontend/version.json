@@ -1,8 +1,8 @@
 {
-  "build": "c22d48658b7c",
-  "commit": "c22d48658b7c37f1b5c8e838248c8bd6b5979275",
-  "branch": "ship/duel-into-app",
+  "build": "e87e43f758f6",
+  "commit": "e87e43f758f62f03ec583ac7a2c0a548f54aaa6f",
+  "branch": "feat/duel-greeter",
   "dirty": true,
-  "builtAt": "2026-12-24T14:07:26.691Z",
-  "parent": "f1e7b594fc8edeedc6dd248dacc3f1ff3e7d9f63"
+  "builtAt": "2026-12-24T14:33:53.526Z",
+  "parent": "9e83c92fea7345387f8ec7bfa15e85dfa45e5235"
 }
