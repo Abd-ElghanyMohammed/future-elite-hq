@@ -80,7 +80,26 @@ class _Table:
     async def online(self) -> None:
         members = [{"id": mid, "name": self.names.get(mid, "")} for mid in self.sockets]
         for mid in list(self.sockets):
-            await self.send(mid, {"type": "duel.online", "members": members})
+            await self.send(
+                mid,
+                {"type": "duel.online", "members": members, "tables": self.open_tables()},
+            )
+
+    def open_tables(self) -> list:
+        """Every match with a seat still free, so a member walking in can tell
+        whether they are joining somebody or starting their own. Each match is
+        its own id, its own seats and its own round: two pairs play at once and
+        neither sees the other."""
+        out = []
+        for match in self.matches.values():
+            if match.get("phase") != "lobby":
+                continue
+            free = [s["index"] for s in match["seats"] if not s["memberId"]]
+            if not free:
+                continue
+            host = next((s["name"] for s in match["seats"] if s["memberId"]), "")
+            out.append({"id": match["id"], "host": host, "open": len(free)})
+        return out
 
     async def send_state(self, match: dict) -> None:
         for seat in match["seats"]:
@@ -280,6 +299,58 @@ async def _accept(member, payload: dict) -> None:
         table.by_member[host] = match_id
         table.by_member[me] = match_id
     await table.send_state(table.matches[match_id])
+
+
+async def _join(member, payload: dict) -> None:
+    """Take the free seat at a table somebody has already opened.
+
+    An invite is one way into a match; this is the other, and it is what makes
+    pairs possible: a member walks in, sees a table with a seat free, and sits
+    in it. The match it joins is the one it named, so a second pair's match is
+    untouched by anything that happens here.
+    """
+    game_id = str(payload.get("game") or "")
+    me = str(member.id)
+    async with table.lock:
+        if me in table.by_member:
+            await table.send(
+                me,
+                {
+                    "type": "duel.error",
+                    "code": ERRORS["ALREADY_IN_GAME"],
+                    "detail": "You are already at a table.",
+                },
+            )
+            return
+        match = table.matches.get(game_id)
+        if not match or match.get("phase") != "lobby":
+            await table.send(
+                me,
+                {
+                    "type": "duel.error",
+                    "code": ERRORS["NO_SUCH_GAME"],
+                    "detail": "That table is not open.",
+                },
+            )
+            return
+        seat = next((s["index"] for s in match["seats"] if not s["memberId"]), None)
+        if seat is None:
+            await table.send(
+                me,
+                {
+                    "type": "duel.error",
+                    "code": ERRORS["NOT_LEGAL"],
+                    "detail": "That table is full.",
+                },
+            )
+            return
+        joined = take_seat_in_match(
+            match, seat, member_id=me, name=table.names.get(me, ""), now=_now_ms()
+        )
+        table.matches[joined["id"]] = joined
+        table.by_member[me] = joined["id"]
+    await table.send_state(joined)
+    await table.online()
 
 
 async def _ready(member, payload: dict) -> None:

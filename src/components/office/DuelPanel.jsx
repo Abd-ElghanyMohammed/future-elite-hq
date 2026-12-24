@@ -80,6 +80,7 @@ export default function DuelPanel({ active = false, me = null, onMatch = null, o
         return ok;
       },
       onAccept: (invite) => send(build.accept(invite.id)),
+      onJoin: (openTable) => send(build.join(openTable.id)),
       onDecline: (invite) => send(build.decline(invite.id)),
       onReady: () => send(build.ready(matchId)),
       onLeave: () => send(build.leave(matchId)),
@@ -97,6 +98,7 @@ export default function DuelPanel({ active = false, me = null, onMatch = null, o
       <DuelInvite
       mode={panelMode(state, self)}
       online={state.online}
+      tables={state.tables}
       invite={state.invite}
       match={state.match}
       error={state.error}

@@ -45,6 +45,7 @@ function Load({ match }) {
 export default function DuelInvite({
   mode,
   online = [],
+  tables = [],
   invite = null,
   match = null,
   waitingFor = '',
@@ -52,6 +53,7 @@ export default function DuelInvite({
   self = null,
   onInvite = null,
   onAccept = null,
+  onJoin = null,
   onDecline = null,
   onReady = null,
   onLeave = null,
@@ -170,7 +172,21 @@ export default function DuelInvite({
               <span className="duel-invite-note">Waiting for {waitingFor} to join the table.</span>
             </Row>
           )}
-          {!waitingFor && others.length === 0 && (
+          {!waitingFor && tables.length > 0 && (
+            <>
+              {tables.map((t) => (
+                <Row key={t.id}>
+                  <span className="duel-invite-note">
+                    {(t.host || 'A member')}'s table has a seat free
+                  </span>
+                  <button type="button" className="board-btn" onClick={() => onJoin && onJoin(t)}>
+                    Join
+                  </button>
+                </Row>
+              ))}
+            </>
+          )}
+          {!waitingFor && others.length === 0 && tables.length === 0 && (
             <Row><span className="duel-invite-note">Nobody else is online.</span></Row>
           )}
           {!waitingFor && others.map((m) => (

@@ -24,6 +24,7 @@ from .duel_table import (
     _action,
     _decline,
     _invite,
+    _join,
     _leave,
     _match_of,
     _now_ms,
@@ -117,6 +118,8 @@ async def duel_socket(websocket: WebSocket, token: str | None = Query(default=No
                 await _invite(member, payload)
             elif kind == "duel.accept":
                 await _accept(member, payload)
+            elif kind == "duel.join":
+                await _join(member, payload)
             elif kind == "duel.decline":
                 await _decline(member, payload)
             elif kind == "duel.ready":

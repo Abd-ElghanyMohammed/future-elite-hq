@@ -15,6 +15,7 @@
 export const CLIENT = {
   INVITE: 'duel.invite',     // { to }            ask a member who is online
   ACCEPT: 'duel.accept',     // { challenge }     take an invite
+  JOIN: 'duel.join',         // { game }          take the free seat at an open table
   DECLINE: 'duel.decline',   // { challenge }
   READY: 'duel.ready',       // { game }          my character is at the table
   ACTION: 'duel.action',     // { game, action }  shoot, or use an item
@@ -57,6 +58,7 @@ const isId = (v) => typeof v === 'string' && v.length > 0 && v.length <= 64;
 export const build = {
   invite: (to) => (isId(to) ? { type: CLIENT.INVITE, to } : null),
   accept: (challenge) => (isId(challenge) ? { type: CLIENT.ACCEPT, challenge } : null),
+  join: (game) => (isId(game) ? { type: CLIENT.JOIN, game } : null),
   decline: (challenge) => (isId(challenge) ? { type: CLIENT.DECLINE, challenge } : null),
   ready: (game) => (isId(game) ? { type: CLIENT.READY, game } : null),
   leave: (game) => (isId(game) ? { type: CLIENT.LEAVE, game } : null),

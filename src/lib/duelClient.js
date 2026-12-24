@@ -18,6 +18,7 @@ import { SERVER } from './duelProtocol.js';
 export const EMPTY = {
   connected: false,
   online: [],
+  tables: [],       // matches with a seat free, each its own game
   invite: null,       // { id, from, name, expires } while somebody is asking
   match: null,        // the last match_view the server sent for you
   error: null,        // { code, detail } until the next message clears it
@@ -48,7 +49,13 @@ export function reduce(state, message, { self = null } = {}) {
   if (!message || typeof message.type !== 'string') return state;
   switch (message.type) {
     case SERVER.ONLINE:
-      return { ...state, connected: true, online: Array.isArray(message.members) ? message.members : [], error: null };
+      return {
+        ...state,
+        connected: true,
+        online: Array.isArray(message.members) ? message.members : [],
+        tables: Array.isArray(message.tables) ? message.tables : [],
+        error: null,
+      };
     case SERVER.INVITED:
       return { ...state, invite: message.challenge || null, error: null };
     case SERVER.STATE:
