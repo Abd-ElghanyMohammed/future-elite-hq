@@ -270,12 +270,16 @@ export function itemBlocked(state, seat, itemId) {
    * invention. */
   if (itemId === 'saw' && state.sawed) return 'the barrel is already sawed';
   /* A cuff played with only the chambered shell left is wasted in the original,
-   * silently. Ours is refused instead, so nobody loses an item to a dead turn. */
+   * silently. Ours is refused instead, for the same reason the jammer is: losing
+   * an item with nothing to show for it is invisible until it has already cost
+   * you the turn. */
   if (itemId === 'cuffs' && state.tube.length <= 1) return 'the last shell would waste it';
   if (itemId === 'cuffs' && state.cuffed === 1 - seat) return 'they are already cuffed';
   if (itemId === 'jammer' && state.jammed === 1 - seat) return 'they are already jammed';
-  /* A jammer played on the last shell dies at the reload it never survives, so
-   * it is refused rather than wasted - the same policy as the cuff. */
+  /* A jammer played on the last shell would die at a reload it never survives.
+   * It is refused rather than wasted: an item that vanishes with nothing to show
+   * for it is the one thing a player cannot see coming, so it is not allowed to
+   * happen silently. Same rule, and the same reason, as the cuff below. */
   if (itemId === 'jammer' && state.tube.length <= 1) return 'the last shell would waste it';
   if (itemId === 'beer' && !state.tube.length) return 'there is nothing to eject';
   if (itemId === 'glass' && state.revealedTo === seat) return 'you have already looked';
