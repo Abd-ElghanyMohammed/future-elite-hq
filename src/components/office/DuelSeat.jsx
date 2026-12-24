@@ -20,6 +20,7 @@ import * as THREE from 'three';
 import { DUEL_DOOR, DUEL_SPOT, seatAnchor } from '../../office/duelPlan.js';
 import DuelRoom from './DuelRoom.jsx';
 import { useDuelModel } from '../../office/duelModels.js';
+import { useHands } from '../../office/duelHands.js';
 
 /* Point the canvas's own camera at the other seat. This runs on the camera the
  * Canvas made, so there is no swap to get wrong. */
@@ -131,16 +132,33 @@ function SeatedOpponent({ x, z, facing, up = false }) {
 const SHOT_HOLD_MS = 900;
 
 function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false }) {
+  /* The hold: where a first-person weapon is actually seen. The resting hands
+   * stay on the felt at the seat's own spot; when the weapon comes up, the
+   * whole assembly goes to HOLD - down and to the player's right, the butt
+   * less than half a metre from the eye, and the barrel laid on the line to
+   * the other player's head. The gun is then seen from behind and beside
+   * itself, converging toward the middle of the frame, with the fore-end hand
+   * further along the barrel and in view. */
   return (
-    <group position={[0, up ? 1.0 : 0.755, 0]}>
-      {/* right forearm in from the dark */}
-      <mesh position={[0.15, up ? -0.02 : 0.01, 0.42]} rotation={[-0.16, 0.14, 0]} castShadow>
-        <boxGeometry args={[0.1, 0.1, 0.5]} />
+    <group position={up ? HOLD.position : [0, 0.755, 0]} rotation={up ? HOLD.rotation : [0, 0, 0]}>
+      {/* The forearms. Each comes up out of the dark from behind its own grip:
+          the right to the wrist under the stock, the left across to the wrist
+          under the fore-end. They used to run along the gun's own line, which
+          is what put an arm over the top of it. */}
+      <mesh
+        position={up ? [0.165, -0.16, 0.58] : [0.15, 0.01, 0.42]}
+        rotation={up ? [0.62, 0, 0] : [-0.16, 0.14, 0]}
+        castShadow
+      >
+        <boxGeometry args={[0.085, 0.085, up ? 0.42 : 0.5]} />
         <meshLambertMaterial color={sleeve} />
       </mesh>
-      {/* left forearm across */}
-      <mesh position={[-0.12, up ? -0.06 : 0.01, 0.56]} rotation={[-0.1, -0.5, 0]} castShadow>
-        <boxGeometry args={[0.095, 0.095, 0.46]} />
+      <mesh
+        position={up ? [-0.06, -0.14, 0.79] : [-0.12, 0.01, 0.56]}
+        rotation={up ? [0.36, -0.62, 0] : [-0.1, -0.5, 0]}
+        castShadow
+      >
+        <boxGeometry args={[0.08, 0.08, up ? 0.44 : 0.46]} />
         <meshLambertMaterial color={sleeve} />
       </mesh>
       {!up && (
@@ -168,25 +186,83 @@ function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false }) {
       )}
       {up && (
         <>
-          {/* the hands that hold it: a fist on the grip, a palm under the barrel */}
-          <mesh position={[0.1, 0.0, 0.66]} castShadow>
-            <boxGeometry args={[0.1, 0.09, 0.13]} />
-            <meshLambertMaterial color={tint} />
-          </mesh>
-          <mesh position={[0.02, -0.02, 0.82]} rotation={[0, 0, 0.1]} castShadow>
-            <boxGeometry args={[0.13, 0.075, 0.14]} />
-            <meshLambertMaterial color={tint} />
-          </mesh>
-          {[-0.035, 0.0, 0.035].map((dz, i) => (
-            <mesh key={`finger${i}`} position={[0.02, 0.035, 0.8 + dz]}>
-              <boxGeometry args={[0.115, 0.032, 0.026]} />
-              <meshLambertMaterial color={tint} />
-            </mesh>
-          ))}
+          <HeldHands tint={tint} />
           <HeldWeapon />
         </>
       )}
     </group>
+  );
+}
+
+/* The hands that hold it.
+ *
+ * Two boxes until the modelled hands arrived. Now each is a rigged hand from
+ * hands.glb, posed by the clip for the part of the gun it closes on: the right
+ * on the stock wrist, the left on the fore-end.
+ *
+ * The pose comes from the file; the placement is here, because the clips were
+ * authored in a scene where the gun is not this gun's transform. Each grip is
+ * written as a rotation and a position in the same space the weapon is placed
+ * in, and both are measured against the gun's own sections:
+ *   - stock wrist, z 0.682..0.721, 36 wide and 54 tall, its right face at
+ *     x 0.108 and its middle at y 0.029;
+ *   - fore-end, z 0.914..1.030, 48.6 wide and 62 tall, its underside at
+ *     y -0.0005 and its middle at x 0.09.
+ *
+ * The rotations are the whole of the "arm over the top" problem. As authored,
+ * each hand arrives palm up with the fingers down the gun's own length, which
+ * reads as a hand hanging under the weapon. The right hand is turned so its
+ * palm faces the stock's right face and its fingers point down and around; the
+ * left keeps its palm up under the fore-end and is turned so its fingers cross
+ * the gun instead of running along it.
+ *
+ * Until the file lands, and if it fails to load, the two code hands draw. */
+/* The hold, in the seat's own frame: +z is across the table, +y up, and the
+ * player's right is -x. The eye sits at (0, 1.31, -0.62) in this frame, so a
+ * butt at (-0.17, 1.06, -0.30) is 0.44 m from it, 0.25 m below and 0.17 m to
+ * the right - the lower right of the frame. The barrel is laid on the line
+ * from that butt to the other player's head at (0, 1.29, 3.10), which is a
+ * yaw of 0.05 and a pitch of -0.067: the muzzle lands at the middle of the
+ * frame, and the gun reads as pointed rather than parked. */
+export const HOLD = { position: [-0.30, 1.02, -0.46], rotation: [-0.067, 0.05, 0] };
+
+export const GRIP_R = { position: [0.165, -0.091, 0.701], rotation: [-Math.PI / 2, 0, Math.PI / 2] };
+export const GRIP_L = { position: [0.198, -0.07, 0.972], rotation: [0, -Math.PI / 2, 0] };
+
+function CodeHands({ tint = '#8d6a52' }) {
+  return (
+    <>
+      {/* a fist on the grip, a palm under the barrel */}
+      <mesh position={[0.1, 0.0, 0.66]} castShadow>
+        <boxGeometry args={[0.1, 0.09, 0.13]} />
+        <meshLambertMaterial color={tint} />
+      </mesh>
+      <mesh position={[0.02, -0.02, 0.82]} rotation={[0, 0, 0.1]} castShadow>
+        <boxGeometry args={[0.13, 0.075, 0.14]} />
+        <meshLambertMaterial color={tint} />
+      </mesh>
+      {[-0.035, 0.0, 0.035].map((dz, i) => (
+        <mesh key={`finger${i}`} position={[0.02, 0.035, 0.8 + dz]}>
+          <boxGeometry args={[0.115, 0.032, 0.026]} />
+          <meshLambertMaterial color={tint} />
+        </mesh>
+      ))}
+    </>
+  );
+}
+
+function HeldHands({ tint = '#8d6a52' }) {
+  const hands = useHands();
+  if (!hands) return <CodeHands tint={tint} />;
+  return (
+    <>
+      <group position={GRIP_R.position} rotation={GRIP_R.rotation}>
+        <primitive object={hands.right} />
+      </group>
+      <group position={GRIP_L.position} rotation={GRIP_L.rotation}>
+        <primitive object={hands.left} />
+      </group>
+    </>
   );
 }
 
@@ -212,7 +288,7 @@ function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false }) {
  *
  * Until the file lands, and if it fails to load, the code gun draws as it did,
  * the way every other prop in the room behaves. */
-const HELD_SHOTGUN = [0.09, -0.022, 0.7977];
+export const HELD_SHOTGUN = [0.09, -0.022, 0.7977];
 
 function CodeGun() {
   return (
@@ -252,15 +328,22 @@ function HeldWeapon() {
  * a short hold is honest; a weapon that never goes down is not. */
 function useRaisedWeapon(shot, seat) {
   const [raised, setRaised] = useState(null);
+  const timer = useRef(null);
   const seen = useRef(null);
   useEffect(() => {
     if (!shot || shot.kind !== 'shot' || shot === seen.current) return undefined;
     seen.current = shot;
     const by = Number(shot.by);
     setRaised(by === Number(seat) ? 'mine' : 'theirs');
-    const timer = setTimeout(() => setRaised(null), SHOT_HOLD_MS);
-    return () => clearTimeout(timer);
+    /* the timer of an earlier shot must not put this one down: a shot inside
+     * the hold of the one before it used to be cleared by the older timer,
+     * which is a weapon that drops while it is still being fired */
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setRaised(null), SHOT_HOLD_MS);
+    /* the hold outlives this effect run on purpose: the next shot clears it */
+    return undefined;
   }, [shot, seat]);
+  useEffect(() => () => clearTimeout(timer.current), []);
   return raised;
 }
 

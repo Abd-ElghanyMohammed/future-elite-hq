@@ -9,8 +9,12 @@
  * ?state=shack     the building, from the office camera's own azimuth and elevation
  * ?state=porch     the building at eye level, from the porch
  * ?state=standing  just inside the door, which is what walking in gives you
+ * ?state=hold      the seated view with the weapon up, held there by re-firing
+ *                  the shot event faster than its 900 ms hold expires, so the
+ *                  frame can be taken of the thing that only exists for 900 ms
+ * ?seat=1          the same view from the other seat
  */
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Canvas, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -127,11 +131,24 @@ function PorchView() {
   );
 }
 
+/* The weapon is only up for 900 ms after a shot. A screenshot needs it up for
+ * as long as it takes to take the picture, so the shot event is re-sent inside
+ * that window - the same event the match sends, not a second code path. */
+function HoldView({ seat }) {
+  const [shot, setShot] = useState(null);
+  useEffect(() => {
+    const id = setInterval(() => setShot({ kind: 'shot', by: seat, at: Date.now() }), 400);
+    return () => clearInterval(id);
+  }, [seat]);
+  return <DuelSeatView seat={seat} shot={shot} panel={null} />;
+}
+
 function Page() {
   if (state === 'shack') return <ShackView />;
   if (state === 'porch') return <PorchView />;
   if (state === 'standing') return <DuelStandingView panel={null} />;
   if (state === 'top') return <TopView />;
+  if (state === 'hold') return <HoldView seat={Number(params.get('seat') || 0)} />;
   return (
     <DuelSeatView
       seat={0}
