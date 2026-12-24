@@ -135,6 +135,7 @@ export function newGame({ id = null, rules = RULES, now = 0 } = {}) {
     ejected: null,       // the shell a beer threw out, shown to both seats
     sawed: false,        // the next live shell does the sawed damage
     cuffed: null,        // the seat that loses their next turn
+    cuffLastBy: null,    // who used the handcuffs last: the no-repeat rule reads this
     /* A jammed seat also loses their next turn, and it is a separate field on
      * purpose: a handcuff is spent by the turn it skips, while a jammer expires
      * when the tube empties. Do not merge the two - a jammer that outlived a
@@ -219,6 +220,7 @@ export function start(state, { tube, first = 0, now = state.updatedAt } = {}) {
     ejected: null,
     sawed: false,
     cuffed: null,
+    cuffLastBy: null,
     jammed: null,
     paused: null,
     winner: null,
@@ -273,6 +275,14 @@ export function itemBlocked(state, seat, itemId) {
    * rules document says so in as many words, so it is allowed and spent rather
    * than refused. */
   if (itemId === 'cuffs' && state.cuffed === 1 - seat) return 'they are already cuffed';
+  /* Not on two of your own turns in a row. With two seats a skip hands the turn
+   * straight back, so without this a cuff on one turn could be followed by
+   * another on the next and the other seat would never act. */
+  if (itemId === 'cuffs' && state.cuffLastBy === seat) return 'not on two of your own turns in a row';
+  /* The burner phone needs two shells left after the current one. Below that
+   * the call cannot name anything the tube still holds, and the original spends
+   * the phone anyway - which is the caller's business, not this guard's. */
+  if (itemId === 'phone' && state.tube.length < 2) return 'two shells have to be left after this one';
   if (itemId === 'beer' && !state.tube.length) return 'there is nothing to eject';
   if (itemId === 'glass' && state.revealedTo === seat) return 'you have already looked';
   if (itemId === 'adrenaline' && !state.seats[1 - seat].items.length) return 'they have nothing to take';
@@ -355,8 +365,21 @@ export function advanceTurn(state, { keep = false, now = state.updatedAt } = {})
   if (keep) return next;
   const other = 1 - state.turn;
   if (next.cuffed === other) return { ...next, cuffed: null, turn: state.turn };
+  /* the turn went to the other seat: the seat that cuffed last has had a turn
+   * taken away from them in between, so their next turn may cuff again */
   if (next.jammed === other) return { ...next, jammed: null, turn: state.turn };
-  return { ...next, turn: other };
+  return { ...next, turn: other, cuffLastBy: null };
+}
+
+/* Apply the handcuffs. The rules piece calls this rather than setting the two
+ * fields itself, because the no-repeat rule and the skip have to be written in
+ * the same place or one of them gets forgotten. */
+export function useCuffs(state, seat, now = state.updatedAt) {
+  if (!isSeat(seat)) return state;
+  return appendLog(
+    { ...state, cuffed: 1 - seat, cuffLastBy: seat, updatedAt: now },
+    { kind: 'item', seat, now, item: 'cuffs' },
+  );
 }
 
 export function endGame(state, seat, reason = 'health', now = state.updatedAt) {

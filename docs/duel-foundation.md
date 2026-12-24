@@ -436,3 +436,35 @@ them next to the bundle and they are fetched as files; the editable source is
   its own base, size against the manifest, length along +Z for the elongated
   props, PBR materials, transparent lens, emissive LED, no animations, cameras or
   extensions, and each file under 1 MB.
+
+
+## The settled rules (final)
+
+These supersede every provisional number earlier in this document. The spec is
+the authority; where the code disagreed, the code changed. Marked **[V]** where
+the spec says it is verified from the original, and **[J]** where it is our
+judgement.
+
+- **Health** **[V]**: 2 in round one, 3 in round two, 4 in round three, equal for
+  both seats. No faded charges: every charge heals, and healing clamps at the
+  round maximum. A cigarette at full health is spent and heals nothing.
+- **Hand** **[V]**: four items, not eight. A seat already holding four is dealt
+  nothing that load.
+- **Items per load** **[V]**: none in round one, two in round two, four in round
+  three, drawn uniformly from the round's pool, duplicates allowed.
+- **The pool** **[V]**: cigarettes, magnifying glass, beer, handsaw, handcuffs,
+  burner phone, inverter, adrenaline. Expired medicine and the remote are
+  dropped entirely, and the jammer is gone - handcuffs is the item that skips the
+  other seat's next turn.
+- **Handcuffs** **[V]** for the effect, **[J]** for the multiplayer balance:
+  it cannot be used on two of the seat's own turns in a row, and the skip dies
+  when the tube is reloaded.
+- **Burner phone** **[V]**: it needs two shells left after the current one, and
+  it is spent even when the call is wasted.
+- **Turns** **[V]**: a server coin toss picks the first holder, then it alternates
+  every load. Shooting yourself with a blank keeps the turn; with a live it costs
+  health and ends it; shooting the opponent ends it either way. The turn ends
+  when the load runs out, including a beer on the last shell.
+- **No turn timer** **[V]**. A disconnected seat is held for sixty seconds and
+  comes back to its own turn; a timeout forfeits; both gone is no winner.
+- **The match** **[V]**: best of three rounds, round wins decide.

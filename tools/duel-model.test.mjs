@@ -15,6 +15,7 @@ import {
   RULES,
   SEATS,
   advanceTurn,
+  useCuffs,
   appendLog,
   closeSteal,
   canCarry,
@@ -274,6 +275,23 @@ test('a cuffed seat loses exactly one turn', () => {
   const after = advanceTurn(skipped);
   assert.equal(after.turn, 1, 'the next pass is normal again');
 });
+
+test('handcuffs cannot be used on two of your own turns in a row', () => {
+  const g = { ...start(seated(), { tube: ['live', 'blank', 'blank'], first: 0 }).state, phase: 'turn', turn: 0 };
+  const withCuff = giveItem(g, 0, 'cuffs');
+  assert.equal(itemBlocked(withCuff, 0, 'cuffs'), null, 'the first use is allowed');
+  const used = useCuffs(withCuff, 0);
+  assert.equal(used.cuffed, 1, 'the other seat loses their next turn');
+  assert.equal(used.cuffLastBy, 0);
+  const skipped = advanceTurn(used);
+  assert.equal(skipped.turn, 0, 'the skip hands the turn back');
+  const again = giveItem(skipped, 0, 'cuffs');
+  assert.equal(itemBlocked(again, 0, 'cuffs'), 'not on two of your own turns in a row');
+  const passed = advanceTurn(again);
+  assert.equal(passed.cuffLastBy, null, 'a normal pass clears the mark');
+});
+
+
 
 test('the handcuffs skip the next turn, and the skip dies at the reload', () => {
   const g = start(seated(), { tube: ['live', 'blank', 'live', 'blank'], first: 0 }).state;
