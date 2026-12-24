@@ -31,6 +31,7 @@ export const DUEL_MODEL_IDS = [
   'saw',
   'shells',
   'counter',
+  'cuffs',
   'beer',
   'cigarettes',
   'pills',

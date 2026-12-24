@@ -119,7 +119,7 @@ const manifestPath = path.join(DIR, 'manifest.json');
 check('the manifest is beside the models', fs.existsSync(manifestPath));
 const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
 
-const WANT = ['shotgun', 'saw', 'beer', 'pills', 'cigarettes', 'shells', 'counter', 'magnifier', 'adrenaline', 'phone', 'inverter', 'jammer', 'coin'];
+const WANT = ['shotgun', 'saw', 'beer', 'pills', 'cigarettes', 'shells', 'counter', 'cuffs', 'magnifier', 'adrenaline', 'phone', 'inverter', 'jammer', 'coin'];
 /* the only extension any of them uses: the counter's LED is emissive at more
  * than 1, which is KHR_materials_emissive_strength and is supported by three */
 const ALLOWED_EXT = new Set(['KHR_materials_emissive_strength']);

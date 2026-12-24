@@ -25,11 +25,16 @@ export const PROP_SPOTS = {
   jammer: { x: -0.05, z: 0.42, ry: 0.6 },
   coin: { x: 0.2, z: 0.4, ry: 0.4 },
   inverter: { x: 0.48, z: 0.42, ry: -0.25 },
-  counter: { x: 0.78, z: 0.4, ry: 0 },
+  /* the counter is a 33 by 37 cm display: it stands at the end of the far
+   * row, angled in toward the seats, where it can be read and occludes nothing */
+  counter: { x: 0.78, z: 0.3, ry: -0.4 },
 
   /* the shells sit between the gun and the far row, where a handful would be
    * put down after loading */
   shells: { x: 0.5, z: 0.22, ry: 0.2 },
+
+  /* the cuffs lie between the gun and the far row on the other side */
+  cuffs: { x: -0.6, z: 0.2, ry: 0.35 },
 
   /* the camera side: the saw, the two cans, the phone and the syringe */
   saw: { x: -0.7, z: -0.4, ry: 0 },

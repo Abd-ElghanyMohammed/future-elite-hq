@@ -416,6 +416,7 @@ export function DuelTableProps({ items = [], top = 0.75 }) {
       <PropFor kind="beer2" {...PROP_SPOTS.beer2} />
       <PropFor kind="shells" {...PROP_SPOTS.shells} />
       <PropFor kind="counter" {...PROP_SPOTS.counter} />
+      <PropFor kind="cuffs" {...PROP_SPOTS.cuffs} />
       {items.map((id) => {
         const spot = PROP_SPOTS[id];
         if (!spot) return null;
