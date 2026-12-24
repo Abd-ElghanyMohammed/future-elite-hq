@@ -60,29 +60,94 @@ const Cyl = ({ p, rt, rb, h, c, seg = 12, r }) => (
   </mesh>
 );
 
-/* The shotgun, seen from across a table: a long barrel over a fat tube, a
- * squared receiver, a wooden stock and a pump with two ribs. Everything is
- * exaggerated in section so the silhouette holds at two and a half metres. */
+/* The shotgun, built to be recognised in one glance from the far side of a dark
+ * table. It was one pale cylinder with a block under it, which read as a mop -
+ * and it is the object the whole game is named after.
+ *
+ * So it is a real 12-gauge pump's silhouette in primitives: two stacked tubes
+ * with the barrel longer than the magazine, an open muzzle, a wooden pump forend
+ * with ribs, a squared receiver with a step where the barrel meets it, a trigger
+ * guard with a trigger inside it, and a stock with a drop and a butt plate.
+ * Overall it is about four times as long as the receiver is tall, because a
+ * stubby gun reads as a tool.
+ *
+ * The metal is a dark standard material so the lamp picks an edge out of it, and
+ * the wood is warmer and darker than the table it lies on, so the gun separates
+ * from the felt instead of blending into it. */
 export function Shotgun({ x = 0, z = 0, ry = 0, broken = 0 }) {
+  const metal = { color: '#242932', metalness: 0.85, roughness: 0.34 };
+  const metalLit = { color: '#39414d', metalness: 0.8, roughness: 0.4 };
+  const wood = { color: '#4a2c19', metalness: 0.05, roughness: 0.72 };
+  const woodDark = { color: '#37200f', metalness: 0.05, roughness: 0.8 };
   return (
     <group position={[x, 0, z]} rotation={[0, ry, 0]}>
-      {/* barrel and magazine tube */}
-      <Cyl p={[0, 0.082, -0.42]} rt={0.036} rb={0.036} h={0.72} c={M.gunmetal} r={[Math.PI / 2, 0, 0]} />
-      <Cyl p={[0, 0.03, -0.38]} rt={0.044} rb={0.044} h={0.6} c={M.gunmetalLit} r={[Math.PI / 2, 0, 0]} />
-      {/* the muzzle, bright, so the far end reads */}
-      <Cyl p={[0, 0.075, -0.79]} rt={0.038} rb={0.038} h={0.05} c={M.dark} r={[Math.PI / 2, 0, 0]} />
-      {/* receiver */}
-      <Box p={[0, 0.06, -0.02]} s={[0.15, 0.16, 0.28]} c={M.gunmetal} />
-      <Box p={[0.07, 0.05, -0.02]} s={[0.02, 0.05, 0.14]} c={M.gunmetalLit} />
-      {/* the pump */}
-      <Box p={[0, 0.02, -0.36]} s={[0.13, 0.12, 0.22]} c={M.woodDark} />
-      <Box p={[0, 0.085, -0.36]} s={[0.104, 0.012, 0.18]} c={M.wood} />
-      {/* stock and grip */}
-      <Box p={[0, 0.03, 0.24]} s={[0.1, 0.1, 0.28]} c={M.wood} />
-      <Box p={[0, -0.02, 0.42]} s={[0.11, 0.16, 0.12]} c={M.woodDark} />
+      {/* barrel: long, thin, and the top of the two stacked tubes */}
+      <mesh position={[0, 0.118, -0.2]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+        <cylinderGeometry args={[0.019, 0.019, 0.46, 12]} />
+        <meshStandardMaterial {...metal} />
+      </mesh>
+      {/* the muzzle: a bright ring with a dark hole, so the far end reads as open */}
+      <mesh position={[0, 0.118, -0.428]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.021, 0.006, 8, 14]} />
+        <meshStandardMaterial color="#5c6672" metalness={0.9} roughness={0.3} />
+      </mesh>
+      <mesh position={[0, 0.118, -0.431]} rotation={[Math.PI / 2, 0, 0]}>
+        <cylinderGeometry args={[0.017, 0.017, 0.004, 12]} />
+        <meshBasicMaterial color="#07080a" />
+      </mesh>
+      {/* magazine tube: under the barrel and shorter, so there are two tubes */}
+      <mesh position={[0, 0.074, -0.17]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+        <cylinderGeometry args={[0.024, 0.024, 0.38, 12]} />
+        <meshStandardMaterial {...metalLit} />
+      </mesh>
+      {/* the pump forend, ribbed, wrapped round the magazine tube */}
+      <mesh position={[0, 0.072, -0.26]} castShadow receiveShadow>
+        <boxGeometry args={[0.062, 0.075, 0.17]} />
+        <meshStandardMaterial {...wood} />
+      </mesh>
+      {[0, 1, 2, 3].map((i) => (
+        <mesh key={`rib${i}`} position={[0, 0.072, -0.325 + i * 0.043]}>
+          <boxGeometry args={[0.068, 0.08, 0.008]} />
+          <meshStandardMaterial {...woodDark} />
+        </mesh>
+      ))}
+      {/* receiver: squared, with a step where the barrel meets it */}
+      <mesh position={[0, 0.085, 0.055]} castShadow receiveShadow>
+        <boxGeometry args={[0.085, 0.135, 0.19]} />
+        <meshStandardMaterial {...metal} />
+      </mesh>
+      <mesh position={[0, 0.128, 0.008]} castShadow>
+        <boxGeometry args={[0.072, 0.05, 0.1]} />
+        <meshStandardMaterial {...metalLit} />
+      </mesh>
+      {/* trigger guard and the trigger inside it */}
+      <mesh position={[0, 0.028, 0.055]} rotation={[0, 0, Math.PI / 2]}>
+        <torusGeometry args={[0.033, 0.006, 8, 14, Math.PI]} />
+        <meshStandardMaterial {...metalLit} />
+      </mesh>
+      <mesh position={[0, 0.038, 0.052]} rotation={[0.35, 0, 0]}>
+        <boxGeometry args={[0.008, 0.032, 0.01]} />
+        <meshStandardMaterial color="#5c6672" metalness={0.9} roughness={0.3} />
+      </mesh>
+      {/* stock: a drop, then a butt plate rather than a square block */}
+      <mesh position={[0, 0.062, 0.2]} rotation={[0.12, 0, 0]} castShadow receiveShadow>
+        <boxGeometry args={[0.072, 0.105, 0.22]} />
+        <meshStandardMaterial {...wood} />
+      </mesh>
+      <mesh position={[0, 0.028, 0.36]} rotation={[0.2, 0, 0]} castShadow>
+        <boxGeometry args={[0.078, 0.125, 0.16]} />
+        <meshStandardMaterial {...wood} />
+      </mesh>
+      <mesh position={[0, 0.012, 0.447]} rotation={[0.2, 0, 0]} castShadow>
+        <boxGeometry args={[0.082, 0.135, 0.018]} />
+        <meshStandardMaterial {...woodDark} />
+      </mesh>
       {/* the break: the gun opens here when it is reloaded */}
-      <group rotation={[broken * -0.5, 0, 0]} position={[0, 0.06, -0.16]}>
-        <Cyl p={[0, 0.01, -0.28]} rt={0.026} rb={0.026} h={0.56} c={M.gunmetalLit} r={[Math.PI / 2, 0, 0]} />
+      <group rotation={[broken * -0.5, 0, 0]} position={[0, 0.1, -0.02]}>
+        <mesh position={[0, 0, -0.06]} rotation={[Math.PI / 2, 0, 0]}>
+          <cylinderGeometry args={[0.023, 0.023, 0.12, 10]} />
+          <meshStandardMaterial {...metalLit} />
+        </mesh>
       </group>
     </group>
   );
