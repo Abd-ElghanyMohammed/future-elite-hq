@@ -253,14 +253,16 @@ test('healing stops at the maximum', () => {
   assert.equal(back.seats[0].hp, back.seats[0].hpMax);
 });
 
-test('firing any shell ends the turn, and the saw regrows with it', () => {
+test('a blank at yourself keeps the turn; everything else ends it', () => {
   const g = start(seated(), { tube: ['blank', 'live'], first: 0 }).state;
+  const kept = advanceTurn(g, { keep: true });
+  assert.equal(kept.turn, 0, 'blanks can be chained indefinitely');
   const passed = advanceTurn(g);
-  assert.equal(passed.turn, 1, 'a blank at yourself is not a free shot');
-  const cleared = advanceTurn({ ...g, revealedTo: 0, ejected: 'live', sawed: true });
-  assert.equal(cleared.revealedTo, null);
+  assert.equal(passed.turn, 1, 'a live at yourself, or anything at them, ends it');
+  const cleared = advanceTurn({ ...g, revealedTo: 0, ejected: 'live', sawed: true }, { keep: true });
+  assert.equal(cleared.revealedTo, null, 'but the reveal still clears');
   assert.equal(cleared.ejected, null);
-  assert.equal(cleared.sawed, false, 'the barrel regrows when the turn ends');
+  assert.equal(cleared.sawed, false, 'and the barrel regrows even when the turn is kept');
 });
 
 test('a cuffed seat loses exactly one turn', () => {

@@ -51,7 +51,7 @@ export const ITEMS = {
   saw: { name: 'Handsaw', mode: 'base', effect: 'the next live shell does two points of damage' },
   adrenaline: { name: 'Adrenaline', mode: 'later', effect: 'take one of the other seat items and use it at once' },
   medicine: { name: 'Expired medicine', mode: 'later', effect: 'restore two health, or cost one; the odds are the rules piece' },
-  phone: { name: 'Burner phone', mode: 'later', effect: 'reveal one random shell after the chambered one' },
+  phone: { name: 'Burner phone', mode: 'later', effect: 'name a random shell after the chambered one, counted from the current shell; it may name the seventh or eighth - the original refusing to is a bug, not a rule' },
   inverter: { name: 'Inverter', mode: 'later', effect: 'flip the chambered shell from live to blank, or back' },
   jammer: { name: 'Jammer', mode: 'multiplayer', effect: "skip the chosen seat's next turn; the skip dies when the tube is reloaded" },
 };
@@ -336,15 +336,24 @@ export function heal(state, seat, amount, now = state.updatedAt) {
   return { ...state, seats, updatedAt: now };
 }
 
-/* Whose turn is next. Firing any shell ends the turn - a blank at yourself is
- * not a free shot in this game - so there is no way to keep it. Nothing
- * survives a turn: the saw regrows when the turn ends (it survives a beer
+/* Whose turn is next.
+ *
+ * A blank fired at yourself does NOT end the turn: you act again, and blanks can
+ * be chained indefinitely. That is the mechanic the whole game is built on and
+ * the only case that keeps it. Shooting yourself live ends it, shooting the
+ * other seat ends it whether the shell was live or blank, and being shot does
+ * not cost the victim a turn. The only way a turn ends without firing is a beer
+ * on the last shell of a load, and the end of a load always ends the turn -
+ * which is why the rules piece passes keep: false when it reloads.
+ *
+ * Nothing survives a turn: the saw regrows when the turn ends (it survives a beer
  * inside the same turn, which is a different thing), the private reveal clears,
  * and an ejected shell stops being shown.
  *
  * A cuffed or jammed seat loses the turn they were about to take, once. */
-export function advanceTurn(state, now = state.updatedAt) {
+export function advanceTurn(state, { keep = false, now = state.updatedAt } = {}) {
   const next = { ...state, revealedTo: null, ejected: null, sawed: false, updatedAt: now };
+  if (keep) return next;
   const other = 1 - state.turn;
   if (next.cuffed === other) return { ...next, cuffed: null, turn: state.turn };
   if (next.jammed === other) return { ...next, jammed: null, turn: state.turn };

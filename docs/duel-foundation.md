@@ -287,15 +287,18 @@ disagree are listed at the end of this section.
   rest: never more than four live, never more live than blank (`checkTube`).
 - **Items per load.** None in round one, two in round two, four in the final
   round (`ITEMS_PER_LOAD`).
-- **Turn.** Firing any shell ends the turn - a blank at yourself is not a free
-  shot (`advanceTurn`). A live shell at yourself costs two when the barrel is
-  sawed (`rules.damage.sawed`).
+- **Turn.** A blank fired at yourself keeps the turn and can be chained
+  indefinitely; shooting yourself live ends it, shooting the other seat ends it
+  either way, and being shot costs the victim no turn. A turn also ends without a
+  shot on a beer over the last shell, and the end of a load always ends it
+  (`advanceTurn({ keep })`). A live shell at yourself costs two when the barrel
+  is sawed (`rules.damage.sawed`).
 - **Saw.** The barrel regrows when the turn ends, survives a beer inside the
   same turn, and two saws in one turn do not stack (`advanceTurn`,
   `itemBlocked`).
 - **Burner phone.** Names a random shell after the chambered one, numbered from
-  the current shell, never the chambered one, and it will not name positions
-  seven or eight. It is consumed either way.
+  the current shell, never the chambered one. It may name the seventh or eighth:
+  the original refusing to is a bug, not a rule. It is consumed either way.
 - **Handcuffs.** Cleared on reload, exactly one turn, and wasted if played on the
   last shell of a load.
 - **Expired medicine.** Fifty percent, hard-coded. Two charges, or minus one.
@@ -315,15 +318,16 @@ disagree are listed at the end of this section.
 
 Kept here so nobody re-litigates it from a stale note:
 
-- **A blank at yourself keeping the turn** was in two earlier briefs. The
-  document says firing any shell ends the turn, so `advanceTurn` no longer has a
-  way to keep it.
+- **"Firing any shell ends the turn"** was a bad compression in one brief. The
+  document's own table is explicit: a blank at yourself keeps the turn and blanks
+  chain. `advanceTurn({ keep: true })` is that path and it is load-bearing.
 - **The turn timer (90 s) and the rematch offer (60 s)** were both asked for
   earlier and both are gone: the document forbids the first and has no second.
 - **A cuff or jammer on the last shell** was refused by us rather than wasted;
   the document says wasted, so it is allowed and spent.
-- **The burner phone refusing positions seven and eight** was called a quirk not
-  to copy; the document keeps it.
+- **The burner phone refusing positions seven and eight** was in one brief and
+  is wrong twice over: it is a bug in the original, not a rule, and the phone may
+  name either.
 
 ## Commands
 

@@ -38,6 +38,8 @@ import {
 import { blocked, route as planRoute, setSeats as setCollisionSeats, step as collideStep } from '../../office/collide.js';
 import World, { WORLD, ZONES, WorldFoliage, WorldLabels } from '../../office/World.jsx';
 import { DuelFilmRig, filmMode } from './DuelFilm.jsx';
+import { DuelNear, seatAnchor } from './DuelRoom.jsx';
+import { DuelSeatCamera } from './DuelSeat.jsx';
 import { meetingSeats, meetingRoomCentre, ROOMS } from '../../lib/meeting.js';
 import { uidForMember } from '../../lib/voice.js';
 
@@ -103,7 +105,14 @@ export default function OfficeScene({
   walkTo,
 }) {
   const film = filmMode();
+  /* The room's own trigger: stand at the table and it offers a seat; sit and the
+   * camera becomes the member's eyes across it. Who may sit opposite, and what
+   * happens once both seats are filled, is the match's business - this is the
+   * room's, so it works before any match exists. */
+  const [duelNear, setDuelNear] = useState(false);
+  const [duelSeat, setDuelSeat] = useState(null);
   return (
+    <>
           <Canvas
             shadows
             dpr={sharp ? [1, 2] : 1}
@@ -126,7 +135,7 @@ export default function OfficeScene({
             <color attach="background" args={['#0b1020']} />
             <fog attach="fog" args={['#0b1020', 120, 240]} />
             <SceneGuard />
-            {!film && <CameraRig view={view} focus={focus} meet={meetShot} resetToken={resetToken} controlsRef={controlsRef} span={span} crowdedRoom={crowded} editFocus={stage} posRef={posRef} fitToken={fitToken} />}
+            {!film && duelSeat === null && <CameraRig view={view} focus={focus} meet={meetShot} resetToken={resetToken} controlsRef={controlsRef} span={span} crowdedRoom={crowded} editFocus={stage} posRef={posRef} fitToken={fitToken} />}
             <OrbitControls
               ref={controlsRef}
               makeDefault
@@ -327,10 +336,32 @@ export default function OfficeScene({
               <DeskNear me={me} seat={mySeat} posRef={posRef} onNear={setNearDesk} fallback={walkTo || mySeat} />
             )}
             <TtNear me={me} posRef={posRef} onNear={setNearTable} />
+            <DuelNear me={me} posRef={posRef} onNear={setDuelNear} />
+            {duelSeat !== null && <DuelSeatCamera seat={duelSeat} />}
             <WalkSurface enabled={!!me && !editing && (!fp || deskSit)} onPick={goTo} />
             {!editing && <WalkMarker target={walkTo} />}
 
             <ContactShadows position={[0, 0.02, 0]} opacity={0.35} scale={HALF_W * 2 + 10} blur={2.4} far={6} />
           </Canvas>
+      {!film && duelNear && duelSeat === null && (
+        <div className="board-prompt duel-prompt">
+          <button
+            className="board-btn"
+            onClick={() => {
+              const anchor = seatAnchor(0);
+              goTo({ x: anchor.position[0], z: anchor.position[2] });
+              setDuelSeat(0);
+            }}
+          >
+            Sit at the table
+          </button>
+        </div>
+      )}
+      {!film && duelSeat !== null && (
+        <button className="board-btn duel-stand" onClick={() => setDuelSeat(null)}>
+          Stand up from the table
+        </button>
+      )}
+    </>
   );
 }
