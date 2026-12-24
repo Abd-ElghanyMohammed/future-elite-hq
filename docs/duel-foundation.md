@@ -410,3 +410,29 @@ y 1.67 by a 2.1 m wall - so the marker is a lit sign hanging over the door at
 `tools/duel-reach.test.mjs` computes all of this from the app's own framing code
 - the same `frameBox`, azimuth and elevation - and checks the marker's pixel, the
 occlusion, the walk and the prompt. It is arithmetic, not a screenshot.
+
+
+## Props as files
+
+The table props are modelled in Blender and loaded as GLBs, not built from
+primitives. `public/models/duel/<id>.glb` beside a `manifest.json`, so vite copies
+them next to the bundle and they are fetched as files; the editable source is
+`models/blender/duel-props.blend`, outside `public/`, so it never ships.
+
+- **The loader.** `src/office/duelModels.js`. One `GLTFLoader` parse per file,
+  cached by URL; each instance is `scene.clone(true)`, which shares geometry and
+  materials by reference, so eleven props are eleven objects and one upload.
+  Clones get `castShadow` and `receiveShadow`. Materials come from the GLB and
+  are never assigned to or edited in code.
+- **Never an empty slot.** `PropFor` asks for the model and draws the code prop
+  until it lands, or forever if the file fails. `USE_MODELS` in the loader is the
+  flag: every id is in it now, and taking one out puts that prop back on
+  primitives.
+- **Ids.** The table's item ids are not the file names in two places: `glass` is
+  `magnifier.glb` and the second can is `beer.glb` (`MODEL_OF` in `DuelProps.jsx`).
+- **Both cameras.** The seated view, the standing view and film mode all render
+  `DuelRoom`, so all three draw the loaded models.
+- **Measured on arrival** by `tools/duel-models.test.mjs`: base at y 0, centred on
+  its own base, size against the manifest, length along +Z for the elongated
+  props, PBR materials, transparent lens, emissive LED, no animations, cameras or
+  extensions, and each file under 1 MB.

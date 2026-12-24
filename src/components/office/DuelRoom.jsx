@@ -26,6 +26,7 @@ import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import { musicEnter, musicLeave } from '../../lib/sound.js';
 import DuelTableProps from './DuelProps.jsx';
+import { preloadModels } from '../../office/duelModels.js';
 import {
   DUEL_DOOR,
   DUEL_ROOM,
@@ -57,6 +58,14 @@ export function DuelRoom({
   children = null,
   items = ['beer', 'cigarettes', 'glass', 'saw', 'pills', 'adrenaline'],
 }) {
+  /* The props are files now. They are fetched a moment after the office has
+   * drawn, not during first paint, so the room is furnished by the time anyone
+   * has walked over to it - and the code props cover the table until they land,
+   * so there is never a hole in it. */
+  useEffect(() => {
+    const timer = setTimeout(() => preloadModels(), 1200);
+    return () => clearTimeout(timer);
+  }, []);
   const t = DUEL_ROOM.wall;
   const h = DUEL_ROOM.h;
   return (

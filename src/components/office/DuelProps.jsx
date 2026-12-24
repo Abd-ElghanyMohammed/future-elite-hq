@@ -11,7 +11,13 @@
  *
  * The props sit on the table by kind, at PROP_SPOTS, so the match layer places
  * them once and never has to think about where the gun goes.
+ *
+ * Since the models arrived these are the fallback, not the room: PropFor asks
+ * ../../office/duelModels.js for the GLB first and draws one of these until it
+ * lands (or if it never does). Nothing here is deleted, because a table with a
+ * hole in it is worse than a table with a box on it.
  */
+import { useDuelModel } from '../../office/duelModels.js';
 
 /* The office's own materials, plus the three the props need: gunmetal, brass
  * and shell red. Kept here rather than in palette.js because nothing else in
@@ -362,9 +368,16 @@ export function Coin({ x = 0, z = 0, ry = 0, y = 0, spin = 0, flip = 0 }) {
 /* Everything the game can put on the table, by the id duel.js uses for it. The
  * match layer asks for one by name and gets the right object, so a new item is
  * one entry here and one entry in the catalogue. */
-export function PropFor({ kind, x = 0, z = 0, ry = 0, ...rest }) {
+export function CodeProp({ kind, x = 0, z = 0, ry = 0, ...rest }) {
   switch (kind) {
-    case 'shotgun': return <Shotgun x={x} z={z} ry={ry} {...rest} />;
+    /* the code gun is 0.9 m long and its butt plate hangs 5.6 cm below its own
+       origin, so it is scaled and lifted to rest on the felt the way the model
+       does; the model itself needs neither */
+    case 'shotgun': return (
+      <group scale={0.85} position={[0, 0.05, 0]}>
+        <Shotgun x={x} z={z} ry={ry} {...rest} />
+      </group>
+    );
     case 'saw': return <Saw x={x} z={z} ry={ry} />;
     case 'beer': return <BeerCan x={x} z={z} ry={ry} />;
     case 'beer2': return <BeerCan x={x} z={z} ry={ry} />;
@@ -380,6 +393,29 @@ export function PropFor({ kind, x = 0, z = 0, ry = 0, ...rest }) {
   }
 }
 
+/* The item ids the rules use and the model ids on disk are not the same word in
+ * two places: the magnifier is 'glass' at the table and magnifier.glb as a file,
+ * and the second can is the same model as the first. */
+const MODEL_OF = { glass: 'magnifier', beer2: 'beer' };
+
+/* What the table asks for. The model when it has loaded - its origin is the
+ * centre of its base, so position is the spot and nothing else - and the
+ * code-built prop until then. The coin keeps its spin and flip, which the match
+ * layer drives; both are rotations about its own base. */
+export function PropFor({ kind, x = 0, z = 0, ry = 0, ...rest }) {
+  const model = useDuelModel(MODEL_OF[kind] || kind);
+  if (model) {
+    return (
+      <primitive
+        object={model}
+        position={[x, 0, z]}
+        rotation={[rest.flip || 0, ry + (rest.spin || 0), 0]}
+      />
+    );
+  }
+  return <CodeProp kind={kind} x={x} z={z} ry={ry} {...rest} />;
+}
+
 /* The table as the game starts: the gun, the coin, and one of each item in its
  * spot. Everything is lifted to the table's top, which is the one thing that
  * cannot be left to the caller - a prop at y = 0 is a prop on the floor, and a
@@ -387,12 +423,7 @@ export function PropFor({ kind, x = 0, z = 0, ry = 0, ...rest }) {
 export function DuelTableProps({ items = [], top = 0.75 }) {
   return (
     <group position={[0, top, 0]}>
-      {/* 0.85 of a 0.9 m gun is a gun on a 2.35 m table; and it is lifted by
-          0.05 because its own butt plate hangs 0.056 below its origin, which is
-          what made it look like it was sinking into the felt */}
-      <group scale={0.85} position={[0, 0.05, 0]}>
-        <PropFor kind="shotgun" {...PROP_SPOTS.shotgun} />
-      </group>
+      <PropFor kind="shotgun" {...PROP_SPOTS.shotgun} />
       <PropFor kind="coin" {...PROP_SPOTS.coin} y={0.006} />
       <PropFor kind="beer2" {...PROP_SPOTS.beer2} />
       {items.map((id) => {

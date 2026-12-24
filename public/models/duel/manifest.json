@@ -1,0 +1,112 @@
+[
+  {
+    "id": "shotgun",
+    "file": "shotgun.glb",
+    "size": [
+      0.049,
+      0.104,
+      0.782
+    ],
+    "front": "+Z"
+  },
+  {
+    "id": "saw",
+    "file": "saw.glb",
+    "size": [
+      0.03,
+      0.08,
+      0.338
+    ],
+    "front": "+Z"
+  },
+  {
+    "id": "beer",
+    "file": "beer.glb",
+    "size": [
+      0.067,
+      0.142,
+      0.069
+    ],
+    "front": "+Z"
+  },
+  {
+    "id": "pills",
+    "file": "pills.glb",
+    "size": [
+      0.058,
+      0.104,
+      0.058
+    ],
+    "front": "+Z"
+  },
+  {
+    "id": "cigarettes",
+    "file": "cigarettes.glb",
+    "size": [
+      0.075,
+      0.051,
+      0.045
+    ],
+    "front": "+Z"
+  },
+  {
+    "id": "magnifier",
+    "file": "magnifier.glb",
+    "size": [
+      0.112,
+      0.112,
+      0.118
+    ],
+    "front": "+Z"
+  },
+  {
+    "id": "adrenaline",
+    "file": "adrenaline.glb",
+    "size": [
+      0.028,
+      0.028,
+      0.138
+    ],
+    "front": "+Z"
+  },
+  {
+    "id": "phone",
+    "file": "phone.glb",
+    "size": [
+      0.07,
+      0.012,
+      0.146
+    ],
+    "front": "+Z"
+  },
+  {
+    "id": "inverter",
+    "file": "inverter.glb",
+    "size": [
+      0.1,
+      0.115,
+      0.07
+    ],
+    "front": "+Z"
+  },
+  {
+    "id": "jammer",
+    "file": "jammer.glb",
+    "size": [
+      0.09,
+      0.109,
+      0.078
+    ],
+    "front": "+Z"
+  },
+  {
+    "id": "coin",
+    "file": "coin.glb",
+    "size": [
+      0.11,
+      0.011,
+      0.11
+    ],
+    "front": "+Z"
+  }
+]
