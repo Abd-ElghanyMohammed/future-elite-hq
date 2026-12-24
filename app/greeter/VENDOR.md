@@ -15,7 +15,7 @@ shipped, and `tests/test_greeter_store.py` fails the build.
 | runtime/service.py | 47aafe361cbb6773ee0cfa305472f6a0d91967e1e2af52ff4acde86a57757dab |
 | runtime/service2.py | 510918cba928e1b57f360407586b3f6d490b5762ddb6ee2ad7fa9eb16eb20a17 |
 | runtime/slots.py | d11bd9a482e6cac4aaa2dc5b3a358007f0c6d9cf1104f50c1f1dac4c7883f982 |
-| greeter.db | adeefdc9cba6bebf3c538dcb81d5ebb27d9d66f14c1290515ca90505d4522f41 |
+| greeter.db | 395872e6ce9fea004884cb91713c2a97f69923b5f559202dced227e6d6740147 |
 
 The clips are not hashed here: `index.tsv` carries a sha256 for every one of
 them, and the test checks each file against its row.

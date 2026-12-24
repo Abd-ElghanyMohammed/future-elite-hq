@@ -29,3 +29,6 @@ uploads-test/
 dist/
 dist-app/
 *.log
+
+# the greeter's store is data the app ships, not a local database
+!app/greeter/greeter.db

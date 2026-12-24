@@ -101,10 +101,19 @@ export function DuelGreeterView({ onClose = null, onChoice = null, gender = null
     });
     setWaiting(false);
   };
+  /* قف silences him and leaves the card where it is, and كمّل picks the same
+   * line up again. Before this the button only disabled itself: it fired, the
+   * voice stopped, and nothing on the card said so, which reads as a dead
+   * button. The state is now visible and reversible. */
   const stop = () => {
     stopVoice();
     setSpeaking(false);
     setStopped(true);
+  };
+  const resume = () => {
+    setStopped(false);
+    setSpeaking(true);
+    if (line && !isAsk(line)) speakLine(line, gender, name, { onEnd: () => setSpeaking(false) });
   };
   const replay = () => {
     stopVoice();
@@ -205,12 +214,13 @@ export function DuelGreeterView({ onClose = null, onChoice = null, gender = null
               <p className="greeter-hello" dir="rtl">{greetingFor(name)}</p>
             )}
             <p className="greeter-line">{line ? textOf(line, gender, name) : ''}</p>
+            {stopped && <p className="greeter-note">وقفت الكلام. كمّل لو تحب تسمع السطر تاني.</p>}
             <div className="greeter-row">
               <button type="button" className="board-btn" onClick={next}>
                 {index >= BRIEFING_COUNT - 1 ? 'خلصنا' : 'التالي'}
               </button>
-              <button type="button" className="board-btn ghost" onClick={stop} disabled={stopped}>
-                قف
+              <button type="button" className="board-btn ghost" onClick={stopped ? resume : stop}>
+                {stopped ? 'كمّل' : 'قف'}
               </button>
               <button type="button" className="board-btn ghost" onClick={replay}>
                 من الأول
