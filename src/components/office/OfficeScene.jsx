@@ -41,6 +41,7 @@ import { meetingSeats, meetingRoomCentre, ROOMS } from '../../lib/meeting.js';
 import { uidForMember } from '../../lib/voice.js';
 
 export default function OfficeScene({
+  editLook,
   board,
   boardPosts,
   boardUnread,

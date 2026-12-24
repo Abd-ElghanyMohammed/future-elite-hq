@@ -210,12 +210,6 @@ export default function ThreeOffice({
     return () => ro.disconnect();
   }, []);
 
-  useEffect(() => {
-    const onChange = () => setIsFull(!!document.fullscreenElement);
-    document.addEventListener('fullscreenchange', onChange);
-    return () => document.removeEventListener('fullscreenchange', onChange);
-  }, []);
-
   // A crowded room needs smaller tags, not bigger ones: sixteen heads in a
   // phone-sized frame turn two lines of big pills into one unreadable run.
   const crowded = members.length > 8;
@@ -440,7 +434,7 @@ export default function ThreeOffice({
       <div className="office-vignette" aria-hidden="true" />
       <div className="office-canvas" ref={canvasRef}>
       {size.w > 0 && (
-        <OfficeScene {...{ board, boardPosts, boardUnread, camProps, controlsRef, crowded, department, deskSit, editing, fitToken, focus, fp, fpEye, fpSpot, goTo, levelOf, me, meetShot, meeting, mics, mine, mySeat, narrow, nearBoard, onBoardRead, onSelfPos, onStartLookEdit, online, paused, peerFallback, peerPos, places, posRef, presenceKnown, readIndex, reading, resetToken, rows, seats, setNearBoard, setNearDesk, setNearTable, setReadIndex, setReading, sharp, size, snapNonce, span, speakerId, speakerSpot, stage, tagOwner, tagScale, ttLoaded, ttResults, ttResultsError, view, walkTo }} />
+        <OfficeScene {...{ board, boardPosts, boardUnread, camProps, controlsRef, crowded, department, deskSit, editing, fitToken, focus, fp, fpEye, fpSpot, goTo, levelOf, me, meetShot, meeting, mics, mine, mySeat, narrow, nearBoard, onBoardRead, onSelfPos, onStartLookEdit, online, paused, peerFallback, peerPos, places, posRef, presenceKnown, readIndex, reading, resetToken, rows, seats, setNearBoard, setNearDesk, setNearTable, editLook, setReadIndex, setReading, sharp, size, snapNonce, span, speakerId, speakerSpot, stage, tagOwner, tagScale, ttLoaded, ttResults, ttResultsError, view, walkTo }} />
       )}
       </div>
       <OfficeHud {...{ board, boardPosts, boardUnread, deskSit, editLook, editing, fp, goTo, lookBusy, lookError, me, meeting, members, mySeat, nearBoard, nearDesk, nearTable, onBoardRead, onBoardWrite, onCancelLook, onLookChange, onOpenTasks, onSaveLook, reading, refreshTtResults, setDeskSit, setFocus, setFp, setMeetOff, setReadIndex, setReading, setResetToken, setTtInvite, setTtLobby, setTtMatch, setTtReading, setTtWaiting, setView, span, ttInvite, ttLoaded, ttLobby, ttMatch, ttReading, ttResults, ttResultsError, ttWaiting, view, walkHint }} />

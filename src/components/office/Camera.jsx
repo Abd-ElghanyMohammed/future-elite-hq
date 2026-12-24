@@ -435,7 +435,7 @@ export function CameraRig({ view, focus, meet, resetToken, controlsRef, span, cr
           want.current.pos = null;
         }
       }
-      if (TRACE) window.__posLog.push({ id: member.id, t: Math.round(performance.now()), x: +st.x.toFixed(3), z: +st.z.toFixed(3), vis: !!ref.current && ref.current.visible, net: 0 });
+      if (TRACE) window.__posLog.push({ t: Math.round(performance.now()), cam: [+camera.position.x.toFixed(2), +camera.position.y.toFixed(2), +camera.position.z.toFixed(2)], zoom: +camera.zoom.toFixed(2) });
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
