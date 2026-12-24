@@ -33,7 +33,7 @@ function GreeterAim() {
   return null;
 }
 
-export function DuelGreeterView({ onClose = null, gender = null, name = '' }) {
+export function DuelGreeterView({ onClose = null, onChoice = null, gender = null, name = '' }) {
   const [index, setIndex] = useState(0);
   const [stopped, setStopped] = useState(false);
   const [speaking, setSpeaking] = useState(false);
@@ -84,8 +84,11 @@ export function DuelGreeterView({ onClose = null, gender = null, name = '' }) {
     setStopped(false);
     setIndex(Math.min(index + 1, BRIEFING_COUNT - 1));
   };
+  /* امشي at the fork is not a private decision: the pair is broken, so the
+   * table is told before the card closes */
   const leave = () => {
     stopVoice();
+    if (onChoice) onChoice('leave');
     if (onClose) onClose();
   };
 

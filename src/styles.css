@@ -1406,7 +1406,9 @@ main { height: 100%; }
    is Arabic on its own: RTL and an Arabic stack, while the rest of the app
    stays LTR in its own font. */
 .greeter-brief { z-index: 46; }
-.greeter-open { direction: rtl; }
+.greeter-open, .greeter-skip { direction: rtl; }
+/* the line a member gets when the other one walks out of the briefing */
+.greeter-notice { z-index: 48; direction: rtl; }
 .greeter-card {
   position: fixed; left: 50%; transform: translateX(-50%);
   bottom: calc(22px + env(safe-area-inset-bottom, 0px));

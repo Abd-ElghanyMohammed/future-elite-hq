@@ -6,6 +6,7 @@
  *   ?state=door    the room from his own camera, him at the door
  *   ?state=wide    the room from the doorway, him and the table in one frame
  *   ?state=brief   the briefing as a member sees it: him, and the Arabic card
+ *   ?state=offer   standing at the door: hear the rules, or skip them
  */
 import React, { useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -13,6 +14,7 @@ import { Canvas, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import DuelRoom from '../../src/components/office/DuelRoom.jsx';
 import DuelGreeterView from '../../src/components/office/DuelGreeter.jsx';
+import { DuelStandingView } from '../../src/components/office/DuelSeat.jsx';
 import { GREETER } from '../../src/office/greeterPlan.js';
 import { DUEL_DOOR } from '../../src/office/duelPlan.js';
 import '../../src/styles.css';
@@ -60,5 +62,7 @@ function Room({ shot }) {
 const shot = SHOTS[state] || SHOTS.door;
 
 createRoot(document.getElementById('root')).render(
-  state === 'brief' ? <DuelGreeterView onClose={() => {}} gender={gender} name={who} /> : <Room shot={shot} />,
+  state === 'brief' ? <DuelGreeterView onClose={() => {}} gender={gender} name={who} />
+    : state === 'offer' ? <DuelStandingView greeterNear onBrief={() => {}} onSkip={() => {}} onSit={() => {}} onLeave={() => {}} />
+      : <Room shot={shot} />,
 );

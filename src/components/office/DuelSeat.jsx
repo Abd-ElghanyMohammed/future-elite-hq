@@ -81,6 +81,7 @@ export function DuelStandingView({
   items = ['beer', 'cigarettes', 'glass', 'saw'],
   greeterNear = false,
   onBrief = null,
+  onSkip = null,
 }) {
   const anchor = useMemo(
     () => ({ camera: [DUEL_DOOR.eye.x, DUEL_DOOR.eye.y, DUEL_DOOR.eye.z], lookAt: [DUEL_DOOR.lookAt.x, DUEL_DOOR.lookAt.y, DUEL_DOOR.lookAt.z] }),
@@ -102,13 +103,19 @@ export function DuelStandingView({
       {panel}
       <div className="duel-seat-actions">
         {/* the man by the door offers himself only to somebody standing in
-            front of him, the way the desk and the board offer themselves */}
+            front of him. Two answers, because a member who already knows the
+            rules must not be walked through twelve lines to reach the table. */}
         {greeterNear && onBrief && (
           <button type="button" className="board-btn greeter-open" onClick={onBrief} dir="rtl">
             اسمع شرح اللعبة من البوّاب
           </button>
         )}
-        {onSit && (
+        {greeterNear && onSkip && (
+          <button type="button" className="board-btn ghost greeter-skip" onClick={onSkip} dir="rtl">
+            تخطّي الشرح
+          </button>
+        )}
+        {!greeterNear && onSit && (
           <button type="button" className="board-btn" onClick={onSit}>
             Sit at the table
           </button>
