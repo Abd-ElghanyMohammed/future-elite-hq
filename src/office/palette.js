@@ -14,3 +14,8 @@ export const CEIL = '#efeae0';
 export const SCALE_MAX = 2;
 export const SCALE_MIN = 0.05;
 export const POS_Y_MAX = 20;
+
+/* the shell camera and the meeting-room opening */
+export const ELEV = 35 * (Math.PI / 180);
+export const CAM_R = 34;
+export const ROOM_DOOR = 2.4;

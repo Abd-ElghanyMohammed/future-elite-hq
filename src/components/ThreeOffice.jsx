@@ -21,7 +21,7 @@ import { WalkSurface, WalkMarker, BoardNear, TtNear, DeskNear } from './office/N
 import { CameraRig, FirstPerson } from './office/Camera.jsx';
 import { TRACE } from '../office/trace.js';
 import { shortArc, insideRect, crosses, routeFor, walkable, TAG_EDGE, MEET_ROOMS } from '../office/walk.js';
-import { WOOD_A, WOOD_B, WALL, WALL_BAND, SKIRT, CEIL, SCALE_MAX, SCALE_MIN, POS_Y_MAX } from '../office/palette.js';
+import { WOOD_A, WOOD_B, WALL, WALL_BAND, SKIRT, CEIL, SCALE_MAX, SCALE_MIN, POS_Y_MAX, ELEV, CAM_R, ROOM_DOOR } from '../office/palette.js';
 import { boardNoteLayout } from '../office/notes.js';
 import { drawBoard, Walls, Floor, Window, MeetingBoard, SceneGuard } from './office/Rooms.jsx';
 import { Desk, Whiteboard, stageSpot, pick, BOARD_W, BOARD_H, BOARD_Y, BOARD_X, BOARD_Z, BOARD_STAND, BOARD_READ_FROM, BOARD_LOOK, BOARD_CW, BOARD_CH, NOTE_PAPER, SKIN, HAIR, SHIRT } from './office/Props.jsx';
@@ -42,29 +42,12 @@ import World, { WORLD, ZONES, WorldFoliage, WorldLabels } from '../office/World.
 import { meetingSeats, meetingRoomCentre, ROOMS } from '../lib/meeting.js';
 import { uidForMember } from '../lib/voice.js';
 
-const ELEV = 35 * (Math.PI / 180);
-const CAM_R = 34;
-
-// The meeting shot: a three-quarter view from the room's open corner, low
-// enough that the seated figures read as people at a table rather than as
-// plan-view blobs.
-
-// the shortest way round from one heading to another
 // Where a member steps out to when their look is being edited: forward of
 // their desk into open floor, far enough from every other seat that no desk
 // or colleague stands between the camera and the whole figure.
 // Where the meeting rooms stand, and where their glass has an opening. The
 // numbers match the GlassRoom in World.jsx: the opening is centred on the
 // room's front and back walls, DOOR_W wide.
-const ROOM_DOOR = 2.4;
-// does the straight line from a to b pass through the rectangle?
-// A walk across the office goes out of the door, down the corridor and in
-// through the other door; a meeting room is entered through its opening,
-// never through the glass.
-// Where a member may ask to walk: campus floor outside the building, open
-// floor inside it. Walls, desks and chairs are not a destination, and the
-// meeting rooms are booked through the meeting flow, so a walk cannot end
-// inside one.
 /* A prop that is supposed to stand still, checked a few times a second.
  *
  * A mesh whose scale or position picks up a NaN, an infinity or a wild number
