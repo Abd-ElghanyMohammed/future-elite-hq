@@ -28,6 +28,7 @@ import { musicEnter, musicLeave } from '../../lib/sound.js';
 import DuelTableProps from './DuelProps.jsx';
 import { CashCase } from './DuelCodeProps.jsx';
 import DuelShack from './DuelShack.jsx';
+import { Greeter } from './Greeter.jsx';
 import { DuelTable, DuelChair } from './DuelTable.jsx';
 import { preloadModels } from '../../office/duelModels.js';
 import {
@@ -59,6 +60,7 @@ function Slab({ p, s, c }) {
  * fact that the only light in here hangs over the table. */
 export function DuelRoom({
   children = null,
+  onGreet = null,
   over = false,
   items = ['beer', 'cigarettes', 'glass', 'saw', 'pills', 'adrenaline'],
 }) {
@@ -207,6 +209,9 @@ export function DuelRoom({
 
       {/* anything a match wants inside the room: figures, props, a shell on the
           table. Local coordinates, with the room's centre at the origin. */}
+      {/* the man on the porch: the room draws him, so a briefing that opens
+          from the room always has him in it */}
+      <Greeter onOpen={onGreet} />
       {children}
     </group>
   );
