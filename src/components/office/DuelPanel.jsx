@@ -29,6 +29,9 @@ export default function DuelPanel({ active = false, me = null, onMatch = null, o
       onOpen: () => setState((prev) => ({ ...prev, connected: true })),
       onOnline: (members) => setState((prev) => reduce(prev, { type: 'duel.online', members })),
       onInvited: (challenge) => setState((prev) => reduce(prev, { type: 'duel.invited', challenge })),
+      /* the inviter took it back: without this the invite stayed on screen with
+       * a live-looking Accept on an invite the server had already dropped */
+      onWithdrawn: (challenge) => setState((prev) => reduce(prev, { type: 'duel.withdrawn', challenge })),
       onState: (match) => setState((prev) => reduce(prev, { type: 'duel.state', match })),
       /* the things that happened inside a round - a shot, a toss, a load, an
        * item - arrive as their own message and were being dropped here: the
@@ -52,10 +55,33 @@ export default function DuelPanel({ active = false, me = null, onMatch = null, o
     };
   }, [active]);
 
+  /* A press that cannot go out must say so. send() returning false used to be
+   * invisible: the button looked live, nothing happened, and nothing said why -
+   * which is what a dead Accept looks like from the outside. */
   const send = (message) => {
-    if (!message || !socket.current) return false;
-    return socket.current.send(message);
+    if (!message || !socket.current) {
+      setState((prev) => ({ ...prev, error: { code: 'not_connected', detail: 'Not connected to the table. Reconnecting - try again in a moment.' } }));
+      if (socket.current && socket.current.retryNow) socket.current.retryNow();
+      return false;
+    }
+    const ok = socket.current.send(message);
+    if (!ok) {
+      setState((prev) => ({ ...prev, error: { code: 'not_connected', detail: 'Not connected to the table. Reconnecting - try again in a moment.' } }));
+      if (socket.current.retryNow) socket.current.retryNow();
+    }
+    return ok;
   };
+
+  /* An accept is the one press worth holding on to: the member has already
+   * decided, and losing the press to a reconnect makes them press again at a
+   * button that looks broken. It goes out as soon as the socket is back. */
+  const heldAccept = useRef(null);
+  useEffect(() => {
+    if (!state.connected || !heldAccept.current) return;
+    const challenge = heldAccept.current;
+    heldAccept.current = null;
+    if (socket.current && socket.current.send) socket.current.send(build.accept(challenge));
+  }, [state.connected]);
 
   /* The room draws the case a match ends on, and the room is a different
    * canvas, so the match's phase goes up to whoever mounts both. */
@@ -106,7 +132,11 @@ export default function DuelPanel({ active = false, me = null, onMatch = null, o
         if (waiting) send(build.cancel(waiting.id));
         setWaiting(null);
       },
-      onAccept: (invite) => send(build.accept(invite.id)),
+      onAccept: (invite) => {
+        const ok = send(build.accept(invite.id));
+        if (!ok && invite && invite.id) heldAccept.current = invite.id;
+        return ok;
+      },
       onJoin: (openTable) => send(build.join(openTable.id)),
       onDecline: (invite) => send(build.decline(invite.id)),
       onReady: () => {

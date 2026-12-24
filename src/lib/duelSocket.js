@@ -18,7 +18,7 @@ const BACKOFF_MS = [400, 900, 1800, 3600, 8000, 15000];
 const PING_MS = 2000;
 
 export function openDuelSocket({
-  onOnline, onInvited, onState, onEvent, onEnded, onError, onOpen, onClose,
+  onOnline, onInvited, onWithdrawn, onState, onEvent, onEnded, onError, onOpen, onClose,
 } = {}) {
   let ws = null;
   let closedByUs = false;
@@ -47,6 +47,7 @@ export function openDuelSocket({
     switch (msg.type) {
       case SERVER.ONLINE: onOnline && onOnline(msg.members); break;
       case SERVER.INVITED: onInvited && onInvited(msg.challenge); break;
+      case SERVER.WITHDRAWN: onWithdrawn && onWithdrawn(msg.challenge); break;
       case SERVER.STATE: onState && onState(msg.match); break;
       case SERVER.EVENT: onEvent && onEvent(msg.event, msg.match); break;
       case SERVER.ENDED: onEnded && onEnded(msg.match, msg.winner); break;
