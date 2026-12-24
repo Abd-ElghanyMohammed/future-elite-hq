@@ -18,6 +18,7 @@
  * hole in it is worse than a table with a box on it.
  */
 import { useDuelModel } from '../../office/duelModels.js';
+import { PROP_SPOTS } from '../../office/duelSpots.js';
 
 /* The office's own materials, plus the three the props need: gunmetal, brass
  * and shell red. Kept here rather than in palette.js because nothing else in
@@ -39,23 +40,8 @@ const M = {
 /* Where each prop stands on the table, in the table's own coordinates: the gun
  * in the middle, the items in two rows either side of it, the coin beside the
  * gun where a coin would be. */
-export const PROP_SPOTS = {
-  /* across the table, not down it: seen from the film camera a gun pointing at
-   * the lens reads as a wedge with a block on top, and its length has to be
-   * visible from the only camera that films it */
-  shotgun: { x: -0.02, z: 0.02, ry: Math.PI / 2 - 0.2 },
-  coin: { x: 0.62, z: 0.12, ry: 0.4 },
-  beer: { x: -0.46, z: -0.28, ry: 0.35 },
-  beer2: { x: -0.34, z: -0.06, ry: -0.6 },
-  cigarettes: { x: -0.44, z: 0.24, ry: 0.55 },
-  glass: { x: 0.44, z: -0.3, ry: -0.45 },
-  saw: { x: -0.16, z: 0.33, ry: 0.22 },
-  pills: { x: 0.46, z: 0.3, ry: 0.9 },
-  adrenaline: { x: 0.26, z: 0.34, ry: -0.62 },
-  phone: { x: -0.28, z: 0.02, ry: 0.28 },
-  inverter: { x: 0.3, z: 0.04, ry: -0.2 },
-  jammer: { x: 0.44, z: 0.16, ry: 0.75 },
-};
+export { PROP_SPOTS };
+
 
 const Box = ({ p, s, c, r }) => (
   <mesh position={p} rotation={r} castShadow receiveShadow>
