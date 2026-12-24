@@ -27,6 +27,7 @@ import path from 'path';
 const PORT = Number(process.env.PORT || 8080);
 const DIST = path.resolve(process.cwd(), 'dist');
 
+const POSTS = [];
 const names = ['Mohamed hamdi', 'Nour', 'Sara', 'Ali', 'Hana', 'Youssef', 'Mariam', 'Omar',
   'Layla', 'Karim', 'Dina', 'Tarek', 'Salma', 'Hesham', 'Rana', 'Amr'];
 const users = ['mohamed', 'nour', 'sara', 'ali', 'hana', 'youssef', 'mariam', 'omar',
@@ -191,6 +192,22 @@ const server = http.createServer(async (q, r) => {
   }
   if (/\/positions$/.test(p)) return json(r, { positions: [], stale_after_seconds: 3 });
   if (/\/position$/.test(p)) return json(r, { ok: true });
+  if (p === '/api/posts' && q.method === 'POST') {
+    // a posted note is kept in memory so a QA run sees its own write come back,
+    // which is the only way to check the board's write path end to end
+    const b = parse();
+    const m = who(q);
+    const item = {
+      id: 'p' + (POSTS.length + 100),
+      text: String(b.text || ''),
+      color: b.color || 'NORMAL',
+      author: { id: m.id, display_name: m.display_name },
+      created_at: new Date().toISOString(),
+      reactions: [],
+    };
+    POSTS.push(item);
+    return json(r, item);
+  }
   if (p === '/api/posts') {
     // seeded notes in all three colours, so a QA run sees the board the way a
     // team's board looks: an ordinary note, something worth attention, and one
@@ -211,7 +228,7 @@ const server = http.createServer(async (q, r) => {
       created_at: new Date(Date.now() - i * 3600e3).toISOString(),
       reactions: [],
     }));
-    return json(r, { items, total: items.length });
+    return json(r, { items: POSTS.concat(items), total: POSTS.length + items.length });
   }
   if (p === '/api/board/summary') return json(r, { unseen_posts: 0, total_posts: 0 });
   if (p === '/api/meetings/usage') return json(r, { used: 0, limit: 0 });
