@@ -67,6 +67,11 @@ export function loadHands() {
   return promise;
 }
 
+/* How far each finger's first joint turns toward the middle of the hand, in
+ * radians: the index comes in hardest, the pinky the other way, so four rods
+ * close into one wrapped shape. */
+const SPREAD = { index: 0.13, middle: 0.03, ring: -0.06, pinky: -0.16 };
+
 /* A posed instance: { right, left } as two groups ready to place, or null. */
 export function handsInstance() {
   if (!parsed) return null;
@@ -93,6 +98,25 @@ export function handsInstance() {
     /* The clips close the fingers themselves - every key of every clip holds
      * the grip, so any sample time gives a closed hand. Nothing is posed here
      * beyond the clip: a hand closed by code could never be animated later. */
+    const findBone = (n) => {
+      let hit = null;
+      rig.traverse((o) => {
+        if (hit || !o.isBone) return;
+        if (o.name === n || o.name === `${n}_1` || o.name === `${n}_2`) hit = o;
+      });
+      return hit;
+    };
+    /* The fingers arrive as four separate rods with daylight between them. A
+     * wrapped grip reads as one mass, so the first joint of each finger turns a
+     * few degrees toward the middle of the hand and the gaps close. Only the
+     * spread changes - the curl is still the clip's, joint for joint. */
+    for (const [finger, spread] of Object.entries(SPREAD)) {
+      const bone = findBone(`${finger}_1`);
+      if (!bone) continue;
+      const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), spread);
+      bone.quaternion.multiply(q);
+    }
+
     rig.traverse((o) => {
       if (o.isMesh) {
         o.castShadow = true;

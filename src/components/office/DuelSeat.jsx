@@ -131,6 +131,10 @@ function SeatedOpponent({ x, z, facing, up = false }) {
  * member's own out of the near edge, and neither needs a second code path. */
 const SHOT_HOLD_MS = 900;
 
+/* The glove's own tone. The forearm is a limb, so it wears the glove, not the
+ * warm code-hand tint (#9a7558) that made it read as a table leg. */
+const GLOVE = '#c6c4bd';
+
 function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false }) {
   /* The hold: where a first-person weapon is actually seen. The resting hands
    * stay on the felt at the seat's own spot; when the weapon comes up, the
@@ -161,9 +165,13 @@ function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false }) {
         </>
       )}
       {up && (
-        <mesh position={[0.09, -0.24, 0.60]} rotation={[0.12, 0, 0]} castShadow>
-          <boxGeometry args={[0.088, 0.34, 0.088]} />
-          <meshLambertMaterial color={sleeve} />
+        /* A limb, not a slab: tapered from the wrist down to the cut, in the
+           glove's own pale tone rather than the dark sleeve, so the two lights
+           on the hold give it a lit edge and a shaded side. The old forearm was
+           a black box and read as a table leg. */
+        <mesh position={[0.095, -0.175, 0.60]} rotation={[0.10, 0, 0.06]} castShadow>
+          <cylinderGeometry args={[0.034, 0.048, 0.36, 16]} />
+          <meshLambertMaterial color={GLOVE} />
         </mesh>
       )}
       {!up && (
