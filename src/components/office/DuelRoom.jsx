@@ -73,7 +73,7 @@ export function DuelRoom({
       {/* floor */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.025, 0]} receiveShadow>
         <planeGeometry args={[DUEL_ROOM.w, DUEL_ROOM.d]} />
-        <meshLambertMaterial color="#23252b" />
+        <meshLambertMaterial color="#33373f" />
       </mesh>
       {/* a rug under the table, so the eye has somewhere to land */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]} receiveShadow>
@@ -82,19 +82,34 @@ export function DuelRoom({
       </mesh>
 
       {/* walls: north, west, east, and the south wall split by the doorway */}
-      <Slab p={[0, h / 2, -HALF_D]} s={[DUEL_ROOM.w + t, h, t]} c="#262a31" />
-      <Slab p={[-HALF_W, h / 2, 0]} s={[t, h, DUEL_ROOM.d]} c="#24282e" />
-      <Slab p={[HALF_W, h / 2, 0]} s={[t, h, DUEL_ROOM.d]} c="#24282e" />
+      <Slab p={[0, h / 2, -HALF_D]} s={[DUEL_ROOM.w + t, h, t]} c="#3b4048" />
+      <Slab p={[-HALF_W, h / 2, 0]} s={[t, h, DUEL_ROOM.d]} c="#3a3f47" />
+      <Slab p={[HALF_W, h / 2, 0]} s={[t, h, DUEL_ROOM.d]} c="#3a3f47" />
       <Slab
         p={[-(HALF_W + DUEL_ROOM.door / 2) / 2, h / 2, HALF_D]}
         s={[HALF_W - DUEL_ROOM.door / 2, h, t]}
-        c="#1d1f24"
+        c="#2a2e35"
       />
       <Slab
         p={[(HALF_W + DUEL_ROOM.door / 2) / 2, h / 2, HALF_D]}
         s={[HALF_W - DUEL_ROOM.door / 2, h, t]}
-        c="#1d1f24"
+        c="#2a2e35"
       />
+
+      {/* the outside of the room is the building's, not the room's: the office
+          camera looks straight at this wall, and a dark slab there reads as a
+          hole in the building. Same wall colour and same grey frame the glass
+          rooms use, so the entrance belongs to the office it is off. */}
+      {[-1, 1].map((side) => (
+        <mesh key={`skin${side}`} position={[side * (HALF_W + DUEL_ROOM.door / 2) / 2, h / 2, HALF_D + t / 2 + 0.02]}>
+          <boxGeometry args={[HALF_W - DUEL_ROOM.door / 2, h, 0.04]} />
+          <meshLambertMaterial color="#e3e6ea" />
+        </mesh>
+      ))}
+      <mesh position={[0, 2.7, HALF_D + t / 2 + 0.02]}>
+        <boxGeometry args={[DUEL_ROOM.door + 0.24, 1, 0.04]} />
+        <meshLambertMaterial color="#e3e6ea" />
+      </mesh>
 
       {/* the lamp over the table: the only light in the room */}
       <mesh position={[0, h - 0.5, 0]}>
@@ -146,15 +161,33 @@ export function DuelRoom({
         <meshLambertMaterial color="#14161a" />
       </mesh>
       {[-1, 1].map((side) => (
-        <mesh key={`jamb${side}`} position={[side * (DUEL_ROOM.door / 2), h / 2, HALF_D]} castShadow>
-          <boxGeometry args={[0.12, h, 0.36]} />
-          <meshLambertMaterial color="#0f1114" />
+        <mesh key={`jamb${side}`} position={[side * (DUEL_ROOM.door / 2), 1.1, HALF_D]} castShadow>
+          <boxGeometry args={[0.12, 2.2, 0.36]} />
+          <meshLambertMaterial color="#59606b" />
         </mesh>
       ))}
-      <mesh position={[0, h - 0.06, HALF_D]}>
-        <boxGeometry args={[DUEL_ROOM.door + 0.24, 0.12, 0.36]} />
-        <meshLambertMaterial color="#0f1114" />
+      <mesh position={[0, 2.26, HALF_D]}>
+        <boxGeometry args={[DUEL_ROOM.door + 0.12, 0.14, 0.36]} />
+        <meshLambertMaterial color="#59606b" />
       </mesh>
+      {/* the room is dark and stays dark, but the doorway is where its light
+          shows: a warm panel across the opening, so from the office you look
+          into somewhere lit rather than at a black rectangle */}
+      <mesh position={[0, 1.05, HALF_D + 0.02]}>
+        <planeGeometry args={[DUEL_ROOM.door - 0.1, 2.1]} />
+        <meshBasicMaterial color="#4a3722" />
+      </mesh>
+      <mesh position={[0, 0.95, HALF_D + 0.03]}>
+        <planeGeometry args={[DUEL_ROOM.door - 0.5, 1.6]} />
+        <meshBasicMaterial color="#ffca85" transparent opacity={0.22} />
+      </mesh>
+      {/* and the light it throws on the path outside */}
+      <pointLight position={[0, 1.5, HALF_D + 1.1]} intensity={1.6} distance={4.5} decay={2} color="#ffc98a" />
+
+      {/* the dollhouse view has no roof, so the office camera looks straight
+          down into this room. Without a fill the floor and walls are a black
+          volume; with one they are a dark room you can see into. */}
+      <pointLight position={[0, 2.3, 0]} intensity={1.6} distance={11} decay={2} color="#b9c6dc" />
 
       <DuelTable />
       {/* the tools laid out on the felt: the gun, the coin and the items. The
