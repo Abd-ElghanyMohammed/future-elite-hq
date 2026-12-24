@@ -11,6 +11,7 @@ import { openRoomSocket } from './lib/roomSocket.js';
 import { attachTtSender, dispatchTt } from './lib/ttLink.js';
 import { useBoard } from './app/useBoard.js';
 import { useVoice } from './app/useVoice.js';
+import { useLookEditor } from './app/useLookEditor.js';
 import FirstLogin from './components/FirstLogin.jsx';
 import Icon from './components/Icon.jsx';
 import ProfileModal from './components/ProfileModal.jsx';
@@ -85,10 +86,6 @@ export default function App() {
   const [tasksOpen, setTasksOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
-  const [editLook, setEditLook] = useState(null);
-  const [lookBusy, setLookBusy] = useState(false);
-  const [lookError, setLookError] = useState('');
-  const [lookSkipped, setLookSkipped] = useState(false);
   const [onboarding, setOnboarding] = useState(false);
   const [callDraft, setCallDraft] = useState('');
   const [liveMessages, setLiveMessages] = useState(null);
@@ -1095,6 +1092,9 @@ export default function App() {
     return m;
   }, [store, refreshRoster]);
 
+  // the look editor: what he is wearing, and saving a change to it
+  const look = useLookEditor({ me, store, refreshMe });
+
   // When the host drops out, say so and keep probing until it answers, then
   // pull the office's data again so nothing stale is left on screen.
   useEffect(() => onConnectionChange((ok) => setConn(ok ? 'ok' : 'reconnecting')), []);
@@ -1161,35 +1161,11 @@ export default function App() {
 
   // Changing the look happens in place, on the map: the camera goes to the
   // member, the panel opens over the office, and Save puts the camera back.
-  const startLookEdit = useCallback(() => {
-    if (!me) return;
-    play.open();
-    setLookError('');
-    setEditLook(lookOf(me));
-  }, [me]);
-
-  const saveLook = async (look) => {
-    const avatar = toAvatar(look);
-    setLookBusy(true);
-    setLookError('');
-    // close the panel and give the camera back at once; the save finishes behind it
-    setEditLook(null);
-    try {
-      await store.saveAvatar(avatar);
-      refreshMe().catch(() => {});
-    } catch (e) {
-      setEditLook(look);
-      setLookError(e.message || 'That did not save. Try again.');
-    } finally {
-      setLookBusy(false);
-    }
-  };
-
   const logout = () => {
     store.logout();
     setMe(null);
     setOnboarding(false);
-    setLookSkipped(false);
+    look.setLookSkipped(false);
   };
 
   // the board on the wall carries the newest post and the count, so it reads
@@ -1287,7 +1263,7 @@ export default function App() {
     ? 'password'
     : me.profile_completed === false
       ? 'profile'
-      : !hasPickedLook(me.avatar) && !lookSkipped && onboarding
+      : !hasPickedLook(me.avatar) && !look.lookSkipped && onboarding
         ? 'look'
         : null;
   if (gateStep) {
@@ -1375,7 +1351,7 @@ export default function App() {
                 <Icon name="board" />
                 <span className="btn-label">Board</span>
               </button>
-              <button className="header-btn" onClick={startLookEdit} aria-label="My look" title="My look">
+              <button className="header-btn" onClick={look.startLookEdit} aria-label="My look" title="My look">
                 <Icon name="look" />
                 <span className="btn-label">Look</span>
               </button>
@@ -1407,14 +1383,14 @@ export default function App() {
             peerFallback={peerFallback}
             snapNonce={snapNonce}
             onSelfPos={sendPosition}
-            editing={!!editLook}
-            editLook={editLook || undefined}
-            onLookChange={setEditLook}
-            onSaveLook={saveLook}
-            onCancelLook={() => setEditLook(null)}
-            lookBusy={lookBusy}
-            lookError={lookError}
-            onStartLookEdit={startLookEdit}
+            editing={!!look.editLook}
+            editLook={look.editLook || undefined}
+            onLookChange={look.setEditLook}
+            onSaveLook={look.saveLook}
+            onCancelLook={() => look.setEditLook(null)}
+            lookBusy={look.lookBusy}
+            lookError={look.lookError}
+            onStartLookEdit={look.startLookEdit}
             paused={boardOpen || adminOpen || profileOpen || tasksOpen}
             summons={summons}
             meeting={officeMeeting}
@@ -1571,7 +1547,7 @@ export default function App() {
           onChanged={refreshMe}
           onEditLook={() => {
             setProfileOpen(false);
-            startLookEdit();
+            look.startLookEdit();
           }}
         />
       )}
