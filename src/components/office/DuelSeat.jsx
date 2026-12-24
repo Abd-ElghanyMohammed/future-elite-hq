@@ -248,7 +248,7 @@ function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false }) {
  * butt's end cap in the middle of the frame as the largest shape in it. */
 export const HOLD = { position: [-0.72, 0.78, 0.22], rotation: [-0.235, 0.355, 0] };
 
-export const GRIP_R = { position: [0.09, 0.075, 0.618], rotation: [Math.PI / 2, 0, 0] };
+export const GRIP_R = { position: [0.09, 0.062, 0.628], rotation: [Math.PI / 2, 0, 0] };
 /* The support hand, on the fore-end. Same rotation as the lead hand so both
  * backs face the player and both read the same way; the left rig is the mirror
  * of the right, so the same turn gives a mirrored grip - fingers over the top
@@ -413,17 +413,20 @@ function GripSolve({ rig, grip, section }) {
         for (const joint of [j1, j2, j3]) {
           let bestAngle = 0;
           let best = cost();
-          for (let a = -1.1; a <= 1.101; a += 0.1) {
-            const q = new THREE.Quaternion().setFromAxisAngle(axis, a);
-            joint.quaternion.multiply(q);
-            settle();
-            const c = cost();
-            joint.quaternion.multiply(q.clone().invert());
-            settle();
-            if (c < best - 1e-5) { best = c; bestAngle = a; }
+          let bestAxis = axis;
+          for (const a0 of [axis, new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0)]) {
+            for (let a = -1.2; a <= 1.201; a += 0.1) {
+              const q = new THREE.Quaternion().setFromAxisAngle(a0, a);
+              joint.quaternion.multiply(q);
+              settle();
+              const c = cost();
+              joint.quaternion.multiply(q.clone().invert());
+              settle();
+              if (c < best - 1e-5) { best = c; bestAngle = a; bestAxis = a0; }
+            }
           }
           if (bestAngle !== 0) {
-            joint.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(axis, bestAngle));
+            joint.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(bestAxis, bestAngle));
             settle();
           }
         }
