@@ -25,7 +25,8 @@
     "test:duel:models": "node tools/duel-models.test.mjs",
     "test:duel:placement": "node tools/duel-placement.test.mjs",
     "test:duel:seating": "node tools/duel-seating.mjs",
-    "test:duel:greeter": "node tools/greeter.test.mjs"
+    "test:duel:greeter": "node tools/greeter.test.mjs",
+    "prebuild": "node tools/assert-clean.mjs"
   },
   "dependencies": {
     "@react-three/drei": "9.114.3",
