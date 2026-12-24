@@ -1,0 +1,326 @@
+/*
+ * OfficeScene.jsx — the three-dimensional office and everything in it.
+ *
+ * The room, the desks, the members, the camera, and the near-detection that
+ * decides which action to offer. It owns no state: it is given everything and
+ * reports back through the callbacks it is handed.
+ */
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Canvas, useThree, useFrame } from '@react-three/fiber';
+import { OrbitControls, ContactShadows, Html } from '@react-three/drei';
+import * as THREE from 'three';
+import Figure from '../Figure.jsx';
+import { play } from '../../lib/sound.js';
+import { summonPlaces } from '../../lib/summons.js';
+import { lookOf } from '../../office/look.js';
+import { postText, postTitle, postAuthorName } from '../../lib/posts.js';
+import { toneOf } from '../../lib/notes.js';
+import LookPanel from '../LookPanel.jsx';
+import TableTennis, { TtTable, TtLobby, TtBoard, TtWinners, TT_SPOT } from '../TableTennis.jsx';
+import { WalkSurface, WalkMarker, BoardNear, TtNear, DeskNear } from './Nearby.jsx';
+import { CameraRig, FirstPerson } from './Camera.jsx';
+import { TRACE } from '../../office/trace.js';
+import { shortArc, insideRect, crosses, routeFor, walkable, TAG_EDGE, MEET_ROOMS } from '../../office/walk.js';
+import { WOOD_A, WOOD_B, WALL, WALL_BAND, SKIRT, CEIL, SCALE_MAX, SCALE_MIN, POS_Y_MAX } from '../../office/palette.js';
+import { boardNoteLayout } from '../../office/notes.js';
+import { drawBoard, Walls, Floor, Window, MeetingBoard, SceneGuard } from './Rooms.jsx';
+import { Desk, Whiteboard, stageSpot, pick, BOARD_W, BOARD_H, BOARD_Y, BOARD_X, BOARD_Z, BOARD_STAND, BOARD_READ_FROM, BOARD_LOOK, BOARD_CW, BOARD_CH, NOTE_PAPER, SKIN, HAIR, SHIRT } from './Props.jsx';
+import { Character, spreadTags, NameTag, MicBadge } from './Character.jsx';
+import { Bookshelf, SideTable, FloorLamp, RoomRug, DepartmentLabel } from './Furniture.jsx';
+import { WALL_H } from '../../office/plan.js';
+import DeskComputer from '../DeskComputer.jsx';
+import { sendTt, onTtMessage } from '../../lib/ttLink.js';
+import { api } from '../../lib/api.js';
+import { layOut, frameBox, cameraOffset, azimuthFor, DESK_W, DESK_D } from '../../office/layout.js';
+import {
+  BUILDING, CORRIDOR, FLOORS, HALF_D, HALF_W, ROOM_D, ROOM_W, ROOMS as PLAN_ROOMS, WALLS, aisleOf,
+} from '../../office/plan.js';
+import { blocked, route as planRoute, setSeats as setCollisionSeats, step as collideStep } from '../../office/collide.js';
+import World, { WORLD, ZONES, WorldFoliage, WorldLabels } from '../../office/World.jsx';
+import { meetingSeats, meetingRoomCentre, ROOMS } from '../../lib/meeting.js';
+import { uidForMember } from '../../lib/voice.js';
+
+export default function OfficeScene({
+  board,
+  boardPosts,
+  boardUnread,
+  camProps,
+  controlsRef,
+  crowded,
+  department,
+  deskSit,
+  editing,
+  fitToken,
+  focus,
+  fp,
+  fpEye,
+  fpSpot,
+  goTo,
+  levelOf,
+  me,
+  meetShot,
+  meeting,
+  mics,
+  mine,
+  mySeat,
+  narrow,
+  nearBoard,
+  onBoardRead,
+  onSelfPos,
+  onStartLookEdit,
+  online,
+  paused,
+  peerFallback,
+  peerPos,
+  places,
+  posRef,
+  presenceKnown,
+  readIndex,
+  reading,
+  resetToken,
+  rows,
+  seats,
+  setNearBoard,
+  setNearDesk,
+  setNearTable,
+  setReadIndex,
+  setReading,
+  sharp,
+  size,
+  snapNonce,
+  span,
+  speakerId,
+  speakerSpot,
+  stage,
+  tagOwner,
+  tagScale,
+  ttLoaded,
+  ttResults,
+  ttResultsError,
+  view,
+  walkTo,
+}) {
+  return (
+          <Canvas
+            shadows
+            dpr={sharp ? [1, 2] : 1}
+            frameloop={paused ? 'never' : 'always'}
+            orthographic
+            camera={camProps}
+            gl={{ antialias: true }}
+            onCreated={({ gl }) => {
+              gl.shadowMap.type = THREE.PCFSoftShadowMap;
+              // filmic tone mapping: the single biggest step from "flat primitives" to
+              // "rendered scene", because highlights roll off instead of clipping
+              gl.toneMapping = THREE.ACESFilmicToneMapping;
+              gl.toneMappingExposure = 1.25;
+              // react-three writes touch-action:auto inline; without this a finger
+              // drag on the room scrolls the page instead of orbiting it
+              gl.domElement.style.setProperty('touch-action', 'none', 'important');
+            }}
+            style={{ width: '100%', height: '100%', touchAction: 'none' }}
+          >
+            <color attach="background" args={['#0b1020']} />
+            <fog attach="fog" args={['#0b1020', 120, 240]} />
+            <SceneGuard />
+            <CameraRig view={view} focus={focus} meet={meetShot} resetToken={resetToken} controlsRef={controlsRef} span={span} crowdedRoom={crowded} editFocus={stage} posRef={posRef} fitToken={fitToken} />
+            <OrbitControls
+              ref={controlsRef}
+              makeDefault
+              enabled={!editing && !fp}
+              enableDamping
+              dampingFactor={0.09}
+              rotateSpeed={0.55}
+              zoomSpeed={0.7}
+              panSpeed={0.6}
+              minZoom={3}
+              maxZoom={260}
+              maxPolarAngle={1.35}
+              minPolarAngle={0.5}
+              enablePan
+              touches={{ ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN }}
+            />
+
+            <ambientLight intensity={0.5} />
+            <hemisphereLight args={['#dcebff', '#5f7a48', 0.6]} />
+            <directionalLight
+              position={[-12, 22, 14]}
+              color="#fff2dd"
+              intensity={1.95}
+              castShadow
+              shadow-mapSize-width={narrow ? 2048 : 4096}
+              shadow-mapSize-height={narrow ? 2048 : 4096}
+              shadow-camera-left={-48}
+              shadow-camera-right={48}
+              shadow-camera-top={48}
+              shadow-camera-bottom={-48}
+              shadow-camera-far={160}
+            />
+            <directionalLight position={[10, 12, -8]} color="#cfe0ff" intensity={0.55} />
+
+            <WorldFoliage.Provider value={!stage}>
+              {/* reading up close: the floor captions are DOM and would print
+                  over the board, so they step out while the member reads */}
+              <WorldLabels.Provider value={!reading && !(size.w < 520 && view !== 'world')}>
+                <World meetOpen={!!meeting} />
+              </WorldLabels.Provider>
+            </WorldFoliage.Provider>
+            <Floor />
+            <Walls />
+            {PLAN_ROOMS.slice(0, 2).map((r) => (
+              <Window key={`win${r.id}`} x={r.x} />
+            ))}
+            {PLAN_ROOMS.map((r) => (
+              <RoomRug key={`rug${r.id}`} room={r} />
+            ))}
+            <DepartmentLabel department={department} tagScale={Math.min(tagScale, 1.5)} />
+
+            {/* furnishing: what makes it read as an office rather than a diagram,
+                the same four pieces in every room */}
+            {PLAN_ROOMS.map((r) => (
+              <group key={`fur${r.id}`}>
+                <Bookshelf x={r.x - 4.4} z={r.z - ROOM_D / 2 + 0.5} />
+                <Bookshelf x={r.x + 4.4} z={r.z - ROOM_D / 2 + 0.5} />
+                <FloorLamp x={r.x - ROOM_W / 2 + 1.2} z={r.z - ROOM_D / 2 + 2.2} />
+                <FloorLamp x={r.x + ROOM_W / 2 - 1.2} z={r.z - ROOM_D / 2 + 2.2} />
+              </group>
+            ))}
+            {/* an easel: the board stands on two legs with a bar between them and
+                a foot behind, out in the plaza, so it reads as an object you walk
+                up to rather than as a wall or a panel hung on one */}
+            {[-1, 1].map((side) => (
+              <mesh
+                key={`leg${side}`}
+                position={[BOARD_X + 0.5, (BOARD_Y + BOARD_H / 2) / 2, BOARD_Z + side * (BOARD_W / 2 - 0.7)]}
+                rotation={[0, 0, -0.14]}
+                castShadow
+              >
+                <boxGeometry args={[0.16, BOARD_Y + BOARD_H / 2, 0.16]} />
+                <meshLambertMaterial color="#8a6a45" />
+              </mesh>
+            ))}
+            {[-1, 1].map((side) => (
+              <mesh
+                key={`back${side}`}
+                position={[BOARD_X + 1.5, 1.0, BOARD_Z + side * (BOARD_W / 2 - 0.7)]}
+                rotation={[0, 0, 0.5]}
+                castShadow
+              >
+                <boxGeometry args={[0.12, 2.2, 0.12]} />
+                <meshLambertMaterial color="#8a6a45" />
+              </mesh>
+            ))}
+            <mesh position={[BOARD_X + 0.5, 0.55, BOARD_Z]} castShadow>
+              <boxGeometry args={[0.12, 0.12, BOARD_W - 1.2]} />
+              <meshLambertMaterial color="#8a6a45" />
+            </mesh>
+            <TtTable x={TT_SPOT.x} z={TT_SPOT.z} />
+            <TtBoard x={TT_SPOT.x + 3.6} z={TT_SPOT.z} results={ttResults} error={ttResultsError} loading={!ttLoaded} />
+            <Whiteboard
+              x={BOARD_X}
+              z={BOARD_Z}
+              rotY={-Math.PI / 2}
+              unread={boardUnread}
+              posts={boardPosts}
+              reading={reading}
+              index={readIndex}
+              wide={size.w / Math.max(1, size.h) > 1.1}
+              small={size.w < 620}
+              pickable={nearBoard && !editing && !fp}
+              onPick={(i) => {
+                setReadIndex(i);
+                setReading(true);
+                if (onBoardRead) onBoardRead();
+              }}
+            />
+
+            {!(editing && narrow) &&
+              rows.map((row) =>
+                row.members.map((m) => {
+                  const seat = seats[m.id] || { x: 0, z: 0, row: 0, index: 0 };
+                  if (!seat) return null;
+                  return <Desk key={`d-${m.id}`} x={seat.x} z={seat.z} />;
+                }),
+              )}
+            {rows.map((row, ri) =>
+              row.members.map((m, ci) => {
+                const seat = seats[m.id] || { x: 0, z: 0, row: 0, index: 0 };
+                if (!seat) return null;
+                return (
+                  <Character
+                    key={`c-${m.id}`}
+                    member={m}
+                    seat={seat}
+                    showTag={
+                      !reading &&
+                      !(editing && me && m.id !== me.id) &&
+                      !!tagOwner[m.id] &&
+                      // On a phone the map shows the whole world in a few hundred
+                      // pixels: sixteen pills cannot sit by their own figures
+                      // there, so the map carries only your own name. The office
+                      // view keeps every name, and so does the map on a desktop.
+                      (view !== 'world' || size.w >= 600 || !!(me && m.id === me.id)) &&
+                      // In a meeting only the people who have been unmuted carry a
+                      // name: a room of sixteen tags is unreadable, and the leader
+                      // opening a microphone is the moment a name matters. Your own
+                      // tag stays, so you can always find yourself.
+                      (!meeting ||
+                        !meeting.people.includes(m.id) ||
+                        (me && m.id === me.id) ||
+                        mics[m.id] === 'open')
+                    }
+                    tagScale={tagScale}
+                    shortTag={crowded}
+                    lift={(ri % 2) * 1.25 + (ci % 2) * 0.62}
+                    overrideLook={editing && me && m.id === me.id ? editLook : undefined}
+                    /* his own seat comes first: the walking target used to win, so the
+                       leader on his own screen never took the head spot */
+                    place={me && m.id === me.id ? places[m.id] || stage || walkTo || undefined : places[m.id] || undefined}
+                    dim={presenceKnown && !!online && !online.has(m.id)}
+                    mic={meeting && meeting.people.includes(m.id) ? (mics[m.id] === 'open' ? 'open' : 'muted') : null}
+                    level={levelOf(m.id)}
+                    posRef={posRef}
+                    lookAt={speakerSpot && meeting && meeting.people.includes(m.id) && m.id !== speakerId ? speakerSpot : null}
+                    hide={(fp || reading) && me && m.id === me.id}
+                    eyeRef={fp || reading ? fpEye : null}
+                    isSelf={!!(me && m.id === me.id)}
+                    netPos={peerPos ? peerPos[m.id] : null}
+                    netKnown={!!(peerPos && peerPos[m.id])}
+                    netFallback={peerFallback}
+                    snapNonce={snapNonce}
+                    netOffline={(!presenceKnown || (!!online && !online.has(m.id))) && !(me && m.id === me.id)}
+                    seated={!!seats[m.id]}
+                    onSelfPos={onSelfPos}
+                    faceCamera={!!(editing && me && m.id === me.id)}
+                    onClick={me && m.id === me.id && onStartLookEdit && !editing && !fp ? onStartLookEdit : undefined}
+                  />
+                );
+              }),
+            )}
+
+            <FirstPerson
+              active={(fp || reading) && !!me}
+              me={me}
+              posRef={posRef}
+              seat={mySeat}
+              place={mine}
+              spot={reading ? null : fpSpot}
+              controlsRef={controlsRef}
+              seated={deskSit}
+              from={reading ? { x: BOARD_READ_FROM.x, y: 3.0, z: BOARD_READ_FROM.z } : null}
+              lookAtPoint={reading ? BOARD_LOOK : null}
+              eyeRef={fpEye}
+            />
+            <BoardNear me={me} seat={mySeat} posRef={posRef} onNear={setNearBoard} />
+            {meeting && <MeetingBoard entries={board} room={MEET_ROOMS[0]} />}
+            {!meeting && (
+              <DeskNear me={me} seat={mySeat} posRef={posRef} onNear={setNearDesk} fallback={walkTo || mySeat} />
+            )}
+            <TtNear me={me} posRef={posRef} onNear={setNearTable} />
+            <WalkSurface enabled={!!me && !editing && (!fp || deskSit)} onPick={goTo} />
+            {!editing && <WalkMarker target={walkTo} />}
+
+            <ContactShadows position={[0, 0.02, 0]} opacity={0.35} scale={HALF_W * 2 + 10} blur={2.4} far={6} />
+          </Canvas>
+  );
+}
