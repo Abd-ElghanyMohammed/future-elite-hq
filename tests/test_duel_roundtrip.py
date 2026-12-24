@@ -20,7 +20,7 @@ from fastapi.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app.api import duel_table, duel_ws  # noqa: E402
+from app.api import duel_table, duel_ws
 
 
 def _member(token: str):
