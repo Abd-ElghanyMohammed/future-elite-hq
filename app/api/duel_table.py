@@ -113,6 +113,12 @@ class _Table:
                     },
                 )
 
+    def cancel_timers(self) -> None:
+        """Nothing is worth timing when nobody is connected: an invite cannot be
+        taken and a held seat cannot come back."""
+        for task in list(self.tasks):
+            task.cancel()
+
     def forget(self, match_id: str) -> None:
         match = self.matches.pop(match_id, None)
         if not match:
@@ -122,7 +128,7 @@ class _Table:
             if mid and self.by_member.get(mid) == match_id:
                 self.by_member.pop(mid, None)
 
-    def later(self, seconds: float, factory) -> None:
+    def later(self, seconds: float, factory):
         """Run `factory()` in `seconds`. A factory and not a coroutine, so a
         cancelled timer does not leave a coroutine nobody awaited."""
 
@@ -138,6 +144,7 @@ class _Table:
         task = asyncio.ensure_future(run())
         self.tasks.add(task)
         task.add_done_callback(self.tasks.discard)
+        return task
 
 
 table = _Table()

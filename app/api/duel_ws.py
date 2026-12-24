@@ -143,6 +143,8 @@ async def duel_socket(websocket: WebSocket, token: str | None = Query(default=No
                 )
             else:
                 match, deadline = None, None
+        if not table.sockets:
+            table.cancel_timers()
         await table.online()
         if match is not None:
             await table.send_state(match)

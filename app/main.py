@@ -23,6 +23,7 @@ from .api import (
     auth,
     board,
     desktop,
+    duel_ws,
     files,
     health,
     live_meetings,
