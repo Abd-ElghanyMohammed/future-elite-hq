@@ -47,7 +47,7 @@ export const ITEMS_PER_LOAD = [0, 2, 4];
  * charges that stop healing once only faded ones remain (duel.js RULES.faded).
  * Round one is therefore two health, both of them faded, and no items: the
  * first hit ends it, which is how the original plays. */
-export const HP_BY_ROUND = [2, 4, 4];
+export const HP_BY_ROUND = [2, 3, 4];
 
 /* The item pool. The original's base items are cigarettes, handcuffs, a
  * magnifying glass, beer and a handsaw; the later mode adds adrenaline, expired
@@ -96,7 +96,7 @@ export const MATCH = {
   advancedFromRound: 3,
   /* Eight, not four: the original allows eight in hand and his ruling is that
    * everything follows the original. */
-  itemSlots: 8,
+  itemSlots: 4,
   holdSeconds: 60,
 };
 

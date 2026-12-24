@@ -36,7 +36,7 @@ export const SEATS = 2;
 export const LIMITS = {
   tube: { min: 2, max: 8 },
   hp: { min: 2, max: 5 },
-  itemSlots: 8,
+  itemSlots: 4,
   itemsPerLoad: { min: 2, max: 5 },
 };
 
@@ -68,7 +68,9 @@ export const RULES = {
    * charges remain, a cigarette does nothing and the next hit kills. That is
    * the original's rule, and it is why round one - two health, both faded, no
    * items - is decided by a single hit. */
-  faded: 2,
+  /* No faded charges: the rules spec settles that every charge heals, so the
+   * fade that stopped the last two from healing is gone. */
+  faded: 0,
   itemSlots: LIMITS.itemSlots,
   itemsPerLoad: LIMITS.itemsPerLoad.min,   // open: 2 to 5
   items: ['cigarettes', 'cuffs', 'glass', 'beer', 'saw'],   // the match passes the multiplayer pool
