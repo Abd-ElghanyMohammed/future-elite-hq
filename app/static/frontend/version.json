@@ -1,8 +1,8 @@
 {
-  "build": "8fbb8bcb6152",
-  "commit": "8fbb8bcb61523efd46cec6523c5a1c27b3d97939",
-  "branch": "feature/buckshot-room",
+  "build": "3d68da88272a",
+  "commit": "3d68da88272a2f5ee0d3a20e28b3d687fdc9f7b0",
+  "branch": "ship/duel-into-app",
   "dirty": false,
-  "builtAt": "2026-12-24T13:07:46.092Z",
-  "parent": "6ccf2c0ccbb1f9c9d036e5096ad09cd906ca1bed"
+  "builtAt": "2026-12-24T13:09:58.896Z",
+  "parent": "4d3813612638d4b808d73a212dcc09296e87641f"
 }
