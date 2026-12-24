@@ -169,9 +169,8 @@ test('matchView has exactly the fields it is allowed to have', () => {
   const view = matchView(richMatch(), 1);
   assert.deepEqual(Object.keys(view).sort(), [
     'away', 'bestOf', 'cancelledBy', 'game', 'holdSeconds', 'id', 'inviteSeconds', 'items',
-    'medicineHealChance', 'phase', 'rematchOffered', 'rematchSeconds', 'round', 'roundWins',
-    'rounds', 'rules', 'seats', 'stealSeconds', 'turnSeconds', 'turnStartedAt', 'updatedAt',
-    'winner', 'you',
+    'medicineHealChance', 'phase', 'round', 'roundWins', 'rounds', 'rules', 'seats',
+    'stealSeconds', 'updatedAt', 'winner', 'you',
   ]);
 });
 

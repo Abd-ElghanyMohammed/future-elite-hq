@@ -275,109 +275,55 @@ All six are settled. Change a value, never a code path.
    object on the table (`DUEL_COIN`), our own model and sound, presenting the
    server's result (`duelMatch.coinFor`, the `toss` event in `duelRules.js`).
 
-## Where the numbers came from
+## The settled rules
 
-Six of these come from a public decompilation of the build, and every one is a
-named constant with the original's behaviour in the comment beside it.
+These come from the twelve-page rules document built off the game's own
+decompiled code. Every one is a constant or a model function, and where an
+earlier brief said something different the document wins - the places where they
+disagree are listed at the end of this section.
 
-**The load.** A generated load is 2 to 8 shells; live is `max(1, total / 2)` in
-integer division and blank takes the rest, so on an odd count the extra shell is
-always a **blank** and live is capped at four. A load is never live-ahead. The
-3-live/2-blank case is story mode's fixed preset table, which this game does not
-use, so `checkTube` refuses a live-ahead tube. `LIMITS.tube`.
+- **Hand.** Four item slots a seat (`MATCH.itemSlots`).
+- **Loads.** Two to eight shells, live is `max(1, floor(total / 2))`, blanks the
+  rest: never more than four live, never more live than blank (`checkTube`).
+- **Items per load.** None in round one, two in round two, four in the final
+  round (`ITEMS_PER_LOAD`).
+- **Turn.** Firing any shell ends the turn - a blank at yourself is not a free
+  shot (`advanceTurn`). A live shell at yourself costs two when the barrel is
+  sawed (`rules.damage.sawed`).
+- **Saw.** The barrel regrows when the turn ends, survives a beer inside the
+  same turn, and two saws in one turn do not stack (`advanceTurn`,
+  `itemBlocked`).
+- **Burner phone.** Names a random shell after the chambered one, numbered from
+  the current shell, never the chambered one, and it will not name positions
+  seven or eight. It is consumed either way.
+- **Handcuffs.** Cleared on reload, exactly one turn, and wasted if played on the
+  last shell of a load.
+- **Expired medicine.** Fifty percent, hard-coded. Two charges, or minus one.
+- **Cigarette.** Applied and clamped: at full health it heals nothing and is
+  still consumed.
+- **Adrenaline.** A seven-second steal window (`STEAL_SECONDS`). A timeout
+  reverts the steal, no item changes hands, and the adrenaline is spent.
+- **Health.** 2, then 4, then 4, with two faded charges (`HP_BY_ROUND`,
+  `RULES.faded`).
+- **No turn timer.** There is none, and none may be added.
+- **Disconnect.** Sixty seconds to return, then the seat forfeits
+  (`MATCH.holdSeconds`); a disconnect inside a steal reverts the steal.
+- **No rematch.** The match ends, the winner goes to the board, both back to the
+  lobby.
 
-**The items.**
+### Where this document overruled an earlier brief
 
-- Expired medicine is a float roll under 0.5, exactly 50 percent; the 40 percent
-  in older guides is an old build. `MEDICINE_HEAL_CHANCE`.
-- The burner phone reveals a random shell **after** the chambered one, counting
-  the current shell as the first. The use is spent even when it finds nothing,
-  and the original's refusal to name positions seven and eight is a quirk we do
-  not copy.
-- Handcuffs do not survive a reload: both seats' cuffs are cleared before items
-  are dealt, so a cuff on the last shell is wasted in the original. Ours is
-  **refused** instead, so nobody loses an item to a dead turn: `itemBlocked`.
-  A cuff costs exactly one turn: `advanceTurn`.
-- Adrenaline's steal window is seven seconds; on timeout the steal reverts and
-  the adrenaline is spent. A disconnect inside the window gets the same
-  treatment: `STEAL_SECONDS`, `openSteal`/`closeSteal`, and `away()` in
-  `duelMatch.js` reverts an open steal.
-- The saw carries: it is a turn-scoped flag, so a beer that ejects the sawed
-  shell leaves the next live shot that turn still doubled. `advanceTurn` does
-  not clear it; only a live shot does.
-- A cigarette at full health is allowed and consumed, the heal just clamps:
-  `itemBlocked` no longer refuses it.
+Kept here so nobody re-litigates it from a stale note:
 
-**Health.** 2, then 4, then 4, with two faded charges: the last two points do
-not heal, and once only faded ones remain a cigarette is spent for nothing and
-the next hit kills. Round one is two health, both faded, and no items - the
-first hit ends it, which is how the original plays. `HP_BY_ROUND`,
-`RULES.faded`, `heal`, `damage`.
-
-**The jammer.** It skips the chosen seat's next turn, and the skip dies when the
-tube is reloaded. It is a separate field from the handcuff on purpose: a cuff is
-spent by the turn it skips, a jammer expires with the tube, so a jammer played on
-the last shell is wasted - and is refused for that reason - losing an item with
-nothing to show for it is invisible until it has already cost a turn, so it is
-not allowed to happen silently. The same rule, and the same reason, as the cuff. `RULES.jammed` is the field, `advanceTurn` spends it, `start` clears it.
-
-**The pool.** A two-human match draws from the original multiplayer pool:
-cigarettes, magnifying glass, beer, handsaw and the jammer, with adrenaline, the
-burner phone and the inverter from round three. Handcuffs and expired medicine
-are out; the remote is out because it does nothing with two players.
-`MULTIPLAYER_POOL`, `MULTIPLAYER_LATER`.
-
-**The rest of the original.** No turn timeout exists in the original at all (it
-was only ever a requested feature). Single player's only rematch is the yes/no
-after three rounds and it waits forever; multiplayer offers none. There is no
-ready check, no countdown and no backfill.
-
-## The models
-
-Every prop on the table is procedural geometry built from primitives in code, in
-the office's own style and palette - the same way the members are built. No
-Blender, no imported files, nothing downloaded: that route was killed once and
-is not reopening.
-
-They live in one module, `src/components/office/DuelProps.jsx`, beside the
-character's own geometry, so proportions and materials stay shared. The pool a
-two-human match actually sees is what is modelled: shotgun, saw, beer,
-cigarettes, magnifying glass, adrenaline, burner phone, inverter, jammer, and the
-coin. No handcuffs, no expired medicine, no remote.
-
-Each prop is built to read from across a dark table, not from ten centimetres
-away: a chunky silhouette, one bright edge, and a colour that survives a single
-warm lamp. `PROP_SPOTS` puts each one on the table so the match layer never has
-to decide where the gun goes.
-
-**Filming it.** `src/components/office/DuelFilm.jsx` is a presentation rig, not
-the game camera. It is mounted in `OfficeScene.jsx` beside `<World />` and it
-only runs when the page was opened with `?duel=film`, so a member in a normal
-session can never lose the camera to it. With that flag it takes the camera for
-twenty seconds and walks it in through the door, over the lamp, down over the
-props on the table, and into the near seat looking across at the empty chair. It
-puts the camera back where it found it, and `DUEL_FILM.shots` is the shot list in
-one place. The game's own first-person camera belongs to the match piece and is
-not this.
-
-**Still owed on the models:** a rendered screenshot at the real playing distance.
-They compile and the reference check passes, but nobody has looked at them yet,
-and that is the only proof that counts for this piece.
-
-## Ours, and marked as ours
-
-These are his choices, not the original's, and each is a constant:
-
-| Constant | Value | What it does |
-| --- | --- | --- |
-| `TURN_SECONDS` | 90 | the turn passes without firing on expiry, so nobody loses health to a distraction |
-| `REMATCH_SECONDS` | 60 | the rematch offer closes and defaults to declined |
-| `INVITE_SECONDS` | 60 | an invite expires; the host may cancel before both are seated (`cancelInvite`) |
-| `STEAL_SECONDS` | 7 | the original's adrenaline window, kept |
-| `MEDICINE_HEAL_CHANCE` | 0.5 | the original's own roll, kept |
-
-The coin toss is ours too: there is no coin toss in the original game at all,
-and it is never described as a rule of the game.
+- **A blank at yourself keeping the turn** was in two earlier briefs. The
+  document says firing any shell ends the turn, so `advanceTurn` no longer has a
+  way to keep it.
+- **The turn timer (90 s) and the rematch offer (60 s)** were both asked for
+  earlier and both are gone: the document forbids the first and has no second.
+- **A cuff or jammer on the last shell** was refused by us rather than wasted;
+  the document says wasted, so it is allowed and spent.
+- **The burner phone refusing positions seven and eight** was called a quirk not
+  to copy; the document keeps it.
 
 ## Commands
 

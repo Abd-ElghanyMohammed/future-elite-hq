@@ -269,18 +269,11 @@ export function itemBlocked(state, seat, itemId) {
    * that is the original's behaviour, and refusing it here would be our
    * invention. */
   if (itemId === 'saw' && state.sawed) return 'the barrel is already sawed';
-  /* A cuff played with only the chambered shell left is wasted in the original,
-   * silently. Ours is refused instead, for the same reason the jammer is: losing
-   * an item with nothing to show for it is invisible until it has already cost
-   * you the turn. */
-  if (itemId === 'cuffs' && state.tube.length <= 1) return 'the last shell would waste it';
+  /* A cuff or a jammer played with only the chambered shell left is wasted: the
+   * rules document says so in as many words, so it is allowed and spent rather
+   * than refused. */
   if (itemId === 'cuffs' && state.cuffed === 1 - seat) return 'they are already cuffed';
   if (itemId === 'jammer' && state.jammed === 1 - seat) return 'they are already jammed';
-  /* A jammer played on the last shell would die at a reload it never survives.
-   * It is refused rather than wasted: an item that vanishes with nothing to show
-   * for it is the one thing a player cannot see coming, so it is not allowed to
-   * happen silently. Same rule, and the same reason, as the cuff below. */
-  if (itemId === 'jammer' && state.tube.length <= 1) return 'the last shell would waste it';
   if (itemId === 'beer' && !state.tube.length) return 'there is nothing to eject';
   if (itemId === 'glass' && state.revealedTo === seat) return 'you have already looked';
   if (itemId === 'adrenaline' && !state.seats[1 - seat].items.length) return 'they have nothing to take';
@@ -343,16 +336,15 @@ export function heal(state, seat, amount, now = state.updatedAt) {
   return { ...state, seats, updatedAt: now };
 }
 
-/* Whose turn is next. A blank fired at yourself keeps it (the caller passes
- * keep: true); otherwise it passes, and a cuffed seat loses the turn they were
- * about to take - once.
+/* Whose turn is next. Firing any shell ends the turn - a blank at yourself is
+ * not a free shot in this game - so there is no way to keep it. Nothing
+ * survives a turn: the saw regrows when the turn ends (it survives a beer
+ * inside the same turn, which is a different thing), the private reveal clears,
+ * and an ejected shell stops being shown.
  *
- * The saw is deliberately NOT cleared here: in the original it is a turn-scoped
- * flag, so a beer that ejects the sawed shell leaves the next live shot that
- * turn still doubled. Only a live shot clears it. */
-export function advanceTurn(state, { keep = false, now = state.updatedAt } = {}) {
-  const next = { ...state, revealedTo: null, ejected: null, updatedAt: now };
-  if (keep) return next;
+ * A cuffed or jammed seat loses the turn they were about to take, once. */
+export function advanceTurn(state, now = state.updatedAt) {
+  const next = { ...state, revealedTo: null, ejected: null, sawed: false, updatedAt: now };
   const other = 1 - state.turn;
   if (next.cuffed === other) return { ...next, cuffed: null, turn: state.turn };
   if (next.jammed === other) return { ...next, jammed: null, turn: state.turn };

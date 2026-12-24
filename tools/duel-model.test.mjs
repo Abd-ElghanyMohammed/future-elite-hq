@@ -207,20 +207,20 @@ test('a legal item shows up in the legal actions and an illegal one does not', (
   assert.ok(kinds.includes('item:cigarettes'), 'and it is still offered at full health');
 });
 
-test('a cuff with only the chambered shell left is refused, not wasted', () => {
+test('a cuff on the last shell is allowed and wasted, as the document says', () => {
   let g = start(seated(), { tube: ['live', 'blank'], first: 0 }).state;
   g = giveItem(g, 0, 'cuffs');
-  assert.equal(itemBlocked(g, 0, 'cuffs'), null, 'two shells left: the cuff is worth playing');
   const { state } = fire(g);
   assert.equal(state.tube.length, 1);
-  assert.equal(itemBlocked(state, 0, 'cuffs'), 'the last shell would waste it');
+  assert.equal(itemBlocked(state, 0, 'cuffs'), null, 'it may be played and lost');
 });
 
-test('the saw is turn-scoped: a shell thrown out does not clear it', () => {
+test('the saw survives a beer inside the turn and dies with the turn', () => {
   const g = start(seated(), { tube: ['blank', 'live'], first: 0 }).state;
   const sawed = { ...g, sawed: true };
   const { state } = fire(sawed);
   assert.equal(state.sawed, true, 'a beer that ejects the sawed shell leaves the saw on');
+  assert.equal(advanceTurn(state).sawed, false, 'and the turn ends it');
 });
 
 test('an open steal can be closed without moving anything', () => {
@@ -253,15 +253,14 @@ test('healing stops at the maximum', () => {
   assert.equal(back.seats[0].hp, back.seats[0].hpMax);
 });
 
-test('a blank at yourself keeps the turn; anything else passes it', () => {
+test('firing any shell ends the turn, and the saw regrows with it', () => {
   const g = start(seated(), { tube: ['blank', 'live'], first: 0 }).state;
-  const kept = advanceTurn(g, { keep: true });
-  assert.equal(kept.turn, 0);
   const passed = advanceTurn(g);
-  assert.equal(passed.turn, 1);
-  const cleared = advanceTurn({ ...g, revealedTo: 0, ejected: 'live' }, { keep: true });
+  assert.equal(passed.turn, 1, 'a blank at yourself is not a free shot');
+  const cleared = advanceTurn({ ...g, revealedTo: 0, ejected: 'live', sawed: true });
   assert.equal(cleared.revealedTo, null);
   assert.equal(cleared.ejected, null);
+  assert.equal(cleared.sawed, false, 'the barrel regrows when the turn ends');
 });
 
 test('a cuffed seat loses exactly one turn', () => {
@@ -282,9 +281,7 @@ test('a jammer skips the next turn, and the skip dies at the reload', () => {
   assert.equal(skipped.jammed, null, 'and the jammer is spent');
   const reloaded = start({ ...jammed, phase: 'seated' }, { tube: ['live', 'blank'], first: 0 }).state;
   assert.equal(reloaded.jammed, null, 'a reload clears the jam');
-  const armed = giveItem(g, 0, 'jammer');
-  assert.equal(itemBlocked(armed, 0, 'jammer'), null, 'four shells left: worth playing');
-  assert.equal(itemBlocked({ ...armed, tube: ['live'] }, 0, 'jammer'), 'the last shell would waste it');
+
 });
 
 test('a seat that goes away can be paused and brought back', () => {

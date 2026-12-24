@@ -70,15 +70,9 @@ export const MULTIPLAYER_LATER = ['adrenaline', 'phone', 'inverter'];
 
 /* ---- ours, not the original's ------------------------------------------- */
 
-/* A turn timer. The original has none at all - it was only ever a requested
- * feature - so this is our choice: 90 seconds, and on expiry the turn passes
- * without a shot, so nobody loses health to a distraction. */
-export const TURN_SECONDS = 90;
-
-/* The rematch. The original's only one is single player's yes/no after three
- * rounds and it waits forever; multiplayer offers none at all. Ours is offered
- * for 60 seconds and defaults to declined. */
-export const REMATCH_SECONDS = 60;
+/* There is no turn timer and there is no rematch: the rules document is explicit
+ * on both. A match ends, the winner goes to the board, and both seats are back
+ * in the lobby. Nothing here may reintroduce either. */
 
 /* The invite. The original has no invite, no ready check and no countdown. Ours
  * expires after 60 seconds, and the host may cancel it before both are seated. */
@@ -123,11 +117,8 @@ export function newMatch({ id = null, now = 0 } = {}) {
     game: null,              // the current round, a duel.js state
     away: [null, null],      // per seat: { since, deadline } while it is held
     invitedAt: null,         // when the first seat was taken: the invite's clock
-    turnStartedAt: null,     // when the seat holding the gun got it: the turn's clock
-    offerAt: null,           // when the rematch was offered: its clock
     cancelledBy: null,       // the seat that cancelled an invite, if one did
     winner: null,
-    rematchOffered: false,
     updatedAt: now,
   };
 }
@@ -207,7 +198,7 @@ export function beginRound(match, { tube, now = match.updatedAt, rng = Math.rand
   if (!seatsFull(match)) return { match, problem: 'both seats are not taken' };
   const round = match.phase === 'between' ? match.round + 1 : 1;
   const coin = match.coin === null ? coinFor(rng) : match.coin;
-  const base = { ...match, round, coin, phase: 'playing', winner: null, rematchOffered: false };
+  const base = { ...match, round, coin, phase: 'playing', winner: null };
 
   let game = newGame({ id: `${match.id || 'match'}:r${round}`, rules: roundRules(base), now });
   game = takeSeat(game, 0, match.seats[0]);
@@ -217,7 +208,7 @@ export function beginRound(match, { tube, now = match.updatedAt, rng = Math.rand
   const first = holderForLoad(base);
   const { state, problem } = start(game, { tube, first, now });
   if (problem) return { match, problem };
-  const next = loadStarted({ ...base, game: state, turnStartedAt: now }, now);
+  const next = loadStarted({ ...base, game: state }, now);
   return { match: next, problem: null };
 }
 
@@ -237,55 +228,12 @@ export function roundFinished(match, now = match.updatedAt) {
     rounds,
     phase: done ? 'over' : 'between',
     winner: done ? w : null,
-    rematchOffered: done,
-    offerAt: done ? now : null,
     updatedAt: now,
   };
 }
 
 export function matchWinner(match) {
   return match.winner;
-}
-
-/* A rematch keeps the two seats and the table, and starts again at round one
- * with a fresh toss. Offered, never automatic: somebody has to say yes. */
-export function rematch(match, now = match.updatedAt) {
-  if (match.phase !== 'over') return match;
-  return {
-    ...newMatch({ id: match.id, now }),
-    seats: match.seats.map((s) => ({ ...s })),
-    phase: 'playing',
-    updatedAt: now,
-  };
-}
-
-/* ---- the clocks --------------------------------------------------------- */
-
-export function turnDeadline(match) {
-  return match.turnStartedAt === null ? null : match.turnStartedAt + TURN_SECONDS * 1000;
-}
-
-export function noteTurn(match, now = match.updatedAt) {
-  return { ...match, turnStartedAt: now, updatedAt: now };
-}
-
-/* The turn timer ran out: the turn passes and nothing is fired, so a distracted
- * seat loses the gun and not a point of health. Returns the match unchanged
- * when there is nothing to time out. */
-export function timeoutTurn(match, now) {
-  if (match.phase !== 'playing' || !match.game || match.game.phase !== 'turn') return match;
-  const deadline = turnDeadline(match);
-  if (deadline === null || now < deadline) return match;
-  const game = advanceTurn(match.game, { keep: false, now });
-  const next = noteTurn({ ...match, game }, now);
-  return { ...next, game: appendLog(next.game, { kind: 'timeout', now, detail: 'the turn passed' }) };
-}
-
-/* The rematch offer runs out and is treated as declined. */
-export function checkRematch(match, now) {
-  if (match.phase !== 'over' || !match.rematchOffered || match.offerAt === null) return match;
-  if (now < match.offerAt + REMATCH_SECONDS * 1000) return match;
-  return { ...match, rematchOffered: false, updatedAt: now };
 }
 
 /* An invite that nobody took inside its minute is withdrawn, and the host may
@@ -367,14 +315,10 @@ export function matchView(match, seat = null) {
     roundWins: match.roundWins.slice(),
     rounds: match.rounds.map((r) => ({ ...r })),
     winner: match.winner,
-    rematchOffered: match.rematchOffered,
     you,
     seats: match.seats.map((s) => ({ ...s })),
     holdSeconds: MATCH.holdSeconds,
-    turnSeconds: TURN_SECONDS,
-    turnStartedAt: match.turnStartedAt,
     inviteSeconds: INVITE_SECONDS,
-    rematchSeconds: REMATCH_SECONDS,
     stealSeconds: STEAL_SECONDS,
     medicineHealChance: MEDICINE_HEAL_CHANCE,
     cancelledBy: match.cancelledBy,
