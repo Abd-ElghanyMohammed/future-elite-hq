@@ -12,6 +12,7 @@ import { attachTtSender, dispatchTt } from './lib/ttLink.js';
 import { useBoard } from './app/useBoard.js';
 import { useVoice } from './app/useVoice.js';
 import { useLookEditor } from './app/useLookEditor.js';
+import { useMessages } from './app/useMessages.js';
 import AppChrome from './components/AppChrome.jsx';
 import FirstLogin from './components/FirstLogin.jsx';
 import Icon from './components/Icon.jsx';
@@ -26,8 +27,7 @@ import Board from './components/Board.jsx';
 import TasksPanel from './components/TasksPanel.jsx';
 import AdminPanel from './components/AdminPanel.jsx';
 import MeetingRoom from './components/MeetingRoom.jsx';
-import { extractSummons } from './lib/summons.js';
-import { meetingBody, endBody, extractMeeting, ROOM_NAMES, micBody, extractMics, boardBody, extractBoard } from './lib/meeting.js';
+import { meetingBody, endBody, ROOM_NAMES, micBody } from './lib/meeting.js';
 import { StartMeeting, MeetingCard } from './components/MeetingPanel.jsx';
 import { createVoice } from './lib/voice.js';
 
@@ -89,35 +89,27 @@ export default function App() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [onboarding, setOnboarding] = useState(false);
   const [callDraft, setCallDraft] = useState('');
-  const [liveMessages, setLiveMessages] = useState(null);
   const [loungeId, setLoungeId] = useState('');
   // false until the room list has actually answered once: an empty room id for
   // the first second of a session is not a member without a room
   const [roomsTried, setRoomsTried] = useState(false);
-  const seenSummons = useRef(null);
   const loungeRef = useRef('');
-  const [summons, setSummons] = useState([]);
-  const [meeting, setMeeting] = useState(null);
+  // the room's messages, and the meeting and microphone list they carry
+  const {
+    liveMessages, summons, meeting, setMeeting, mics, setMics,
+    leftMeeting, setLeftMeeting, deadMeetings, applyMessages,
+  } = useMessages();
   const [meetDraft, setMeetDraft] = useState(null);
   const [clock, setClock] = useState(Date.now());
-  const [mics, setMics] = useState({});
   const [usage, setUsage] = useState(null);
   // the microphone in the browser: joining the audio, renewing it, leaving it
   const audio = useVoice({ store, setUsage });
   const [meetError, setMeetError] = useState('');
-  const [leftMeeting, setLeftMeeting] = useState('');
   // The meeting this client has actually pressed Join for. A meeting is an
   // invitation until then: no seat, no camera move, no microphone.
   const [joinedId, setJoinedId] = useState('');
-  // which meeting the microphone list belongs to, so a new meeting starts from
-  // everyone muted instead of inheriting the last meeting's open microphones
-  const micMeeting = useRef('');
   // an invite he has waved away: the card in the panel still holds it
   const [inviteHidden, setInviteHidden] = useState('');
-  /* Meeting ids the server has said are over. The room message that describes
-   * a meeting outlives the meeting itself, so the next poll would otherwise
-   * bring the card back a few seconds after it was dropped. */
-  const deadMeetings = useRef(new Set());
   const voiceTriedRef = useRef('');
   // which join attempt owns the voice state: an older attempt that finishes
   // late must never overwrite a newer one's result
@@ -300,47 +292,6 @@ export default function App() {
       alive = false;
     };
   }, [store, me && me.id]);
-
-  // the team room is read every few seconds; a call in it sends both people to the meeting room
-  const applyMessages = useCallback((list) => {
-    const found = extractSummons(list);
-    setLiveMessages(list);
-    setSummons(found);
-    const next = extractMeeting(list);
-    const gone = next && (deadMeetings.current.has(next.id) || (next.serverId && deadMeetings.current.has(next.serverId)));
-    setMeeting(gone ? null : next);
-    // who may speak travels in hidden notes in the room, so every client and
-    // every joiner reads the same list; the newest note for a member wins
-    const live = gone ? null : next;
-    if (live && micMeeting.current !== live.id) {
-      micMeeting.current = live.id;
-      setMics(extractMics(list, live));
-    } else if (live) {
-      const notes = extractMics(list, live);
-      setMics((cur) => {
-        let changed = false;
-        const out = { ...cur };
-        Object.keys(notes).forEach((id) => {
-          if (out[id] !== notes[id]) {
-            out[id] = notes[id];
-            changed = true;
-          }
-        });
-        return changed ? out : cur;
-      });
-    } else if (micMeeting.current) {
-      micMeeting.current = '';
-      setMics({});
-    }
-    setLeftMeeting((cur) => (cur && !(list || []).some((m) => /mtg:/.test(m.body || '') && (m.body || '').includes(cur)) ? '' : cur));
-    if (seenSummons.current === null) {
-      seenSummons.current = new Set(found.map((s) => s.id));
-    } else {
-      const fresh = found.filter((s) => !seenSummons.current.has(s.id));
-      fresh.forEach((s) => seenSummons.current.add(s.id));
-      if (fresh.length) play.join();
-    }
-  }, []);
 
 
   /* The board inside the meeting room. Entries are hidden notes in the team
