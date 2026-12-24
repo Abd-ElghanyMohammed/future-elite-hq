@@ -20,6 +20,7 @@ import TableTennis, { TtTable, TtLobby, TtBoard, TtWinners, TT_SPOT } from './Ta
 import { WalkSurface, WalkMarker, BoardNear, TtNear, DeskNear } from './office/Nearby.jsx';
 import { CameraRig, FirstPerson } from './office/Camera.jsx';
 import { TRACE } from '../office/trace.js';
+import { shortArc, insideRect, crosses, routeFor, walkable, TAG_EDGE, MEET_ROOMS } from '../office/walk.js';
 import { Bookshelf, SideTable, FloorLamp, RoomRug, DepartmentLabel } from './office/Furniture.jsx';
 import { WALL_H } from '../office/plan.js';
 import DeskComputer from './DeskComputer.jsx';
@@ -42,13 +43,6 @@ const CAM_R = 34;
 // plan-view blobs.
 
 // the shortest way round from one heading to another
-function shortArc(a) {
-  let d = a;
-  while (d > Math.PI) d -= Math.PI * 2;
-  while (d < -Math.PI) d += Math.PI * 2;
-  return d;
-}
-
 const WOOD_A = '#e0c9a6';
 const WOOD_B = '#d6bd97';
 const WALL = '#f1ece2';
@@ -89,51 +83,14 @@ function stageSpot(seat, seats, meId) {
 // numbers match the GlassRoom in World.jsx: the opening is centred on the
 // room's front and back walls, DOOR_W wide.
 const ROOM_DOOR = 2.4;
-const MEET_ROOMS = ROOMS.map((r) => ({ x: ZONES.meeting.x + r.x, z: ZONES.meeting.z + r.z, w: r.w, d: r.d }));
-
-function insideRect(x, z, r) {
-  return x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1;
-}
-
 // does the straight line from a to b pass through the rectangle?
-function crosses(a, b, r) {
-  const d = Math.hypot(b.x - a.x, b.z - a.z);
-  const n = Math.max(2, Math.ceil(d / 0.2));
-  for (let i = 1; i < n; i += 1) {
-    const t = i / n;
-    if (insideRect(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t, r)) return true;
-  }
-  return false;
-}
-
 // A walk across the office goes out of the door, down the corridor and in
 // through the other door; a meeting room is entered through its opening,
 // never through the glass.
-function routeFor(from, to) {
-  const legs = planRoute(from, to);
-  for (const r of MEET_ROOMS) {
-    const box = { x0: r.x - r.w / 2, x1: r.x + r.w / 2, z0: r.z - r.d / 2, z1: r.z + r.d / 2 };
-    const a = insideRect(from.x, from.z, box);
-    const b = insideRect(to.x, to.z, box);
-    if (a === b) continue;
-    const door = { x: r.x, z: r.z - r.d / 2 - 0.35 };
-    if (b) legs.splice(Math.max(0, legs.length - 1), 0, door);
-    else legs.unshift(door);
-  }
-  return legs;
-}
-
 // Where a member may ask to walk: campus floor outside the building, open
 // floor inside it. Walls, desks and chairs are not a destination, and the
 // meeting rooms are booked through the meeting flow, so a walk cannot end
 // inside one.
-function walkable(x, z) {
-  if (x < WORLD.x0 + 1.5 || x > WORLD.x1 - 1.5 || z < WORLD.z0 + 1.5 || z > WORLD.z1 - 1.5) return false;
-  const m = ZONES.meeting;
-  if (Math.abs(x - m.x) < m.w / 2 + 0.8 && Math.abs(z - m.z) < m.d / 2 + 0.8) return false;
-  return !blocked(x, z);
-}
-
 const SKIN = ['#e8c39e', '#d9a97c', '#b9825a', '#8d5f3f', '#f0d3b6'];
 const HAIR = ['#2b2320', '#4a3327', '#171314', '#6b4a2f', '#8a8a8a'];
 const SHIRT = ['#4f6fa8', '#7a5c9e', '#3f8a72', '#b4685a', '#546a8c', '#a8823f'];
@@ -860,7 +817,6 @@ function Character({
 // unreadable, and a pill near the edge is cut mid-word. A few times a second
 // every pill is measured, lifted clear of the ones already placed, and slid
 // back inside the viewport. The text is never shortened or scaled down.
-const TAG_EDGE = 8;
 function spreadTags() {
   if (typeof document === 'undefined') return;
   const els = Array.from(document.querySelectorAll('.name-tag'));
