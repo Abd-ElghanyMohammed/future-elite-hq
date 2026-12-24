@@ -16,6 +16,7 @@ import {
   SEATS,
   advanceTurn,
   appendLog,
+  closeSteal,
   canCarry,
   chambered,
   checkTube,
@@ -30,6 +31,7 @@ import {
   markSeated,
   newGame,
   normaliseRules,
+  openSteal,
   pause,
   publicView,
   resume,
@@ -96,16 +98,22 @@ test('a load outside the game is refused', () => {
   assert.ok(checkTube(['live', 'live', 'bang']), 'a shell that is neither');
 });
 
-test('an odd load may have either type ahead by one', () => {
-  assert.equal(checkTube(['live', 'live', 'blank']), null, 'two live, one blank');
-  assert.equal(checkTube(['blank', 'blank', 'live']), null, 'two blank, one live');
-  assert.ok(checkTube(['live', 'live', 'live', 'live', 'blank']), 'four against one is not a load');
+test('a generated load is never live-ahead', () => {
+  for (let total = 2; total <= 8; total += 1) {
+    const live = Math.max(1, Math.floor(total / 2));
+    const tube = new Array(live).fill('live').concat(new Array(total - live).fill('blank'));
+    assert.equal(checkTube(tube), null, `${total} shells is ${live} live and ${total - live} blank`);
+    assert.equal(checkTube(tube.slice().reverse()), null, 'the order does not matter');
+  }
+  assert.ok(checkTube(['live', 'live', 'blank']), 'two live and one blank is live-ahead');
+  assert.ok(checkTube(['live', 'live', 'live', 'blank', 'blank']), 'three live and two blank is story mode');
+  assert.ok(checkTube(['live', 'live', 'live', 'live', 'blank', 'blank']), 'more live than blank');
 });
 
 test('a load the game allows is accepted', () => {
   assert.equal(checkTube(['live', 'blank']), null);
   assert.equal(checkTube(['live', 'blank', 'live', 'blank']), null);
-  assert.equal(checkTube(['live', 'live', 'blank']), null);
+  assert.equal(checkTube(['live', 'blank', 'blank']), null);
   assert.equal(checkTube(['live', 'blank', 'live', 'blank', 'live', 'blank', 'live', 'blank']), null);
 });
 
@@ -176,7 +184,7 @@ test('items: given, capped, spent, and refused for the right reasons', () => {
   assert.equal(itemBlocked(g, 0, 'saw'), 'you do not have it');
   g = giveItem(g, 0, 'saw');
   g = giveItem(g, 0, 'cigarettes');
-  assert.equal(itemBlocked(g, 0, 'cigarettes'), 'you are already at full health');
+  assert.equal(itemBlocked(g, 0, 'cigarettes'), null, 'a cigarette at full health is allowed');
   g = { ...g, sawed: true };
   assert.equal(itemBlocked(g, 0, 'saw'), 'the barrel is already sawed');
   g = { ...g, revealedTo: 0 };
@@ -196,7 +204,34 @@ test('a legal item shows up in the legal actions and an illegal one does not', (
   g = giveItem(g, 0, 'cigarettes');
   const kinds = legalActions(g, 0).map((a) => `${a.kind}:${a.item || a.at}`);
   assert.ok(kinds.includes('item:beer'));
-  assert.ok(!kinds.includes('item:cigarettes'));
+  assert.ok(kinds.includes('item:cigarettes'), 'and it is still offered at full health');
+});
+
+test('a cuff with only the chambered shell left is refused, not wasted', () => {
+  let g = start(seated(), { tube: ['live', 'blank'], first: 0 }).state;
+  g = giveItem(g, 0, 'cuffs');
+  assert.equal(itemBlocked(g, 0, 'cuffs'), null, 'two shells left: the cuff is worth playing');
+  const { state } = fire(g);
+  assert.equal(state.tube.length, 1);
+  assert.equal(itemBlocked(state, 0, 'cuffs'), 'the last shell would waste it');
+});
+
+test('the saw is turn-scoped: a shell thrown out does not clear it', () => {
+  const g = start(seated(), { tube: ['blank', 'live'], first: 0 }).state;
+  const sawed = { ...g, sawed: true };
+  const { state } = fire(sawed);
+  assert.equal(state.sawed, true, 'a beer that ejects the sawed shell leaves the saw on');
+});
+
+test('an open steal can be closed without moving anything', () => {
+  let g = start(seated(), { tube: ['live', 'blank'], first: 0 }).state;
+  g = giveItem(g, 1, 'beer');
+  const open = openSteal(g, { by: 0, item: 'beer', deadline: 5000, now: 1000 });
+  assert.deepEqual(open.steal, { by: 0, item: 'beer', deadline: 5000 });
+  assert.deepEqual(open.seats[1].items, ['beer'], 'nothing has moved yet');
+  const closed = closeSteal(open, 2000);
+  assert.equal(closed.steal, null);
+  assert.deepEqual(closed.seats[1].items, ['beer'], 'a reverted steal leaves the item where it was');
 });
 
 test('health comes off, stops at nothing, and the other seat wins', () => {

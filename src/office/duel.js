@@ -127,6 +127,7 @@ export function newGame({ id = null, rules = RULES, now = 0 } = {}) {
     ejected: null,       // the shell a beer threw out, shown to both seats
     sawed: false,        // the next live shell does the sawed damage
     cuffed: null,        // the seat that loses their next turn
+    steal: null,         // an open adrenaline steal: { by, item, deadline }
     paused: null,        // { seat, reason, at } while a seat is away
     log: [],
     winner: null,
@@ -158,10 +159,16 @@ export function markSeated(state, seat, now = state.updatedAt) {
 
 /* ---- the tube ----------------------------------------------------------- */
 
-/* Is this a legal load? Two to eight shells, at least one live and one blank,
- * an even load split evenly and an odd one a single shell apart. The generation
- * is the rules piece's job; refusing a bad load is the model's, so a server
- * bug cannot start a game nobody can win. */
+/* Is this a legal load? A generated load is two to eight shells, and the live
+ * count is max(1, total / 2) in integer division with blank taking the rest: on
+ * an odd count the extra shell is always a blank, and live is capped at four.
+ * A load is therefore never live-ahead.
+ *
+ * The only live-ahead load in the original game is story mode's fixed preset
+ * table, and this game does not use presets, so a live-ahead tube is refused
+ * here rather than quietly allowed. The generation is the rules piece's job;
+ * refusing a bad load is the model's, so a server bug cannot start a game
+ * nobody can win. */
 export function checkTube(tube) {
   if (!Array.isArray(tube)) return 'the tube is not a list';
   if (tube.length < LIMITS.tube.min || tube.length > LIMITS.tube.max) {
@@ -170,10 +177,9 @@ export function checkTube(tube) {
   const live = tube.filter((s) => s === 'live').length;
   const blank = tube.filter((s) => s === 'blank').length;
   if (live + blank !== tube.length) return 'a shell is live or blank, nothing else';
-  if (live < 1 || blank < 1) return 'every load holds at least one live and one blank';
-  if (tube.length % 2 === 0 && live !== blank) return 'an even load is half live and half blank';
-  if (tube.length % 2 === 1 && Math.abs(live - blank) !== 1) {
-    return 'an odd load is one shell apart';
+  const wantLive = Math.max(1, Math.floor(tube.length / 2));
+  if (live !== wantLive) {
+    return `a generated load is ${wantLive} live and ${tube.length - wantLive} blank`;
   }
   return null;
 }
@@ -245,8 +251,13 @@ export function itemBlocked(state, seat, itemId) {
   if (!me.items.includes(itemId)) return 'you do not have it';
   if (state.phase !== 'turn') return 'the game is not running';
   if (state.turn !== seat) return 'it is not your turn';
-  if (itemId === 'cigarettes' && me.hp >= me.hpMax) return 'you are already at full health';
+  /* A cigarette at full health is allowed and consumed, the heal just clamps:
+   * that is the original's behaviour, and refusing it here would be our
+   * invention. */
   if (itemId === 'saw' && state.sawed) return 'the barrel is already sawed';
+  /* A cuff played with only the chambered shell left is wasted in the original,
+   * silently. Ours is refused instead, so nobody loses an item to a dead turn. */
+  if (itemId === 'cuffs' && state.tube.length <= 1) return 'the last shell would waste it';
   if (itemId === 'cuffs' && state.cuffed === 1 - seat) return 'they are already cuffed';
   if (itemId === 'beer' && !state.tube.length) return 'there is nothing to eject';
   if (itemId === 'glass' && state.revealedTo === seat) return 'you have already looked';
@@ -264,6 +275,20 @@ export function spendItem(state, seat, itemId) {
   const items = me.items.slice(0, at).concat(me.items.slice(at + 1));
   const seats = state.seats.map((s) => (s.index === seat ? { ...s, items } : s));
   return { ...state, seats };
+}
+
+/* An open adrenaline steal. The original gives the thief seven seconds to pick
+ * an item; on timeout the steal reverts and the adrenaline is spent (it was
+ * spent when it was used). The window itself is the match's constant; this is
+ * the state it lives in. */
+export function openSteal(state, { by, item, deadline, now = state.updatedAt } = {}) {
+  if (!isSeat(by) || !ITEMS[item]) return state;
+  return { ...state, steal: { by, item, deadline }, updatedAt: now };
+}
+
+export function closeSteal(state, now = state.updatedAt) {
+  if (!state.steal) return state;
+  return { ...state, steal: null, updatedAt: now };
 }
 
 /* ---- health and the turn ------------------------------------------------ */
@@ -293,7 +318,11 @@ export function heal(state, seat, amount, now = state.updatedAt) {
 
 /* Whose turn is next. A blank fired at yourself keeps it (the caller passes
  * keep: true); otherwise it passes, and a cuffed seat loses the turn they were
- * about to take - once. */
+ * about to take - once.
+ *
+ * The saw is deliberately NOT cleared here: in the original it is a turn-scoped
+ * flag, so a beer that ejects the sawed shell leaves the next live shot that
+ * turn still doubled. Only a live shot clears it. */
 export function advanceTurn(state, { keep = false, now = state.updatedAt } = {}) {
   const next = { ...state, revealedTo: null, ejected: null, updatedAt: now };
   if (keep) return next;
@@ -371,6 +400,7 @@ export function publicView(state, seat = null) {
     ejected: state.ejected,
     sawed: state.sawed,
     cuffed: state.cuffed,
+    steal: state.steal ? { by: state.steal.by, item: state.steal.item, deadline: state.steal.deadline } : null,
     paused: state.paused,
     legal: you === null ? [] : legalActions(state, you),
     log: state.log.slice(-20),

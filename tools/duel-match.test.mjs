@@ -8,14 +8,23 @@
 import assert from 'node:assert/strict';
 import {
   HP_BY_ROUND,
+  INVITE_SECONDS,
+  MEDICINE_HEAL_CHANCE,
+  REMATCH_SECONDS,
+  STEAL_SECONDS,
+  TURN_SECONDS,
   ITEMS_PER_LOAD,
   MATCH,
   MULTIPLAYER_DROPS,
   MULTIPLAYER_EXTRA,
+  away,
   beginRound,
+  cancelInvite,
   checkHold,
+  checkRematch,
   coinFor,
   holderForLoad,
+  inviteExpired,
   loadStarted,
   matchView,
   newMatch,
@@ -24,8 +33,10 @@ import {
   roundRules,
   seatOfMember,
   takeSeatInMatch,
+  timeoutTurn,
+  turnDeadline,
 } from '../src/office/duelMatch.js';
-import { advanceTurn, damage } from '../src/office/duel.js';
+import { advanceTurn, damage, giveItem, openSteal } from '../src/office/duel.js';
 
 let passed = 0;
 function test(name, fn) {
@@ -183,6 +194,54 @@ test('a rematch keeps the seats and starts again at round one', () => {
   assert.equal(m.seats[0].memberId, 'm-a');
   assert.equal(m.seats[1].memberId, 'm-b');
   assert.equal(m.coin, null, 'the rematch tosses again');
+});
+
+test('the turn timer passes the turn and fires nothing', () => {
+  const { match } = beginRound(ready(), { tube: TUBE, rng: fixed(0.9), now: 1000 });
+  assert.equal(turnDeadline(match), 1000 + TURN_SECONDS * 1000);
+  assert.equal(timeoutTurn(match, 1000 + 1000).game.turn, match.game.turn, 'nothing before the deadline');
+  const late = timeoutTurn(match, 1000 + TURN_SECONDS * 1000);
+  assert.equal(late.game.turn, 1 - match.game.turn, 'the turn passed');
+  assert.equal(late.game.tube.length, match.game.tube.length, 'no shell was fired');
+  assert.equal(late.game.seats[0].hp, match.game.seats[0].hp, 'and nobody lost health');
+});
+
+test('the rematch offer is treated as declined when its minute runs out', () => {
+  const done = { ...ready(), phase: 'over', winner: 0, rematchOffered: true, offerAt: 1000 };
+  assert.equal(checkRematch(done, 1000 + 59 * 1000).rematchOffered, true);
+  assert.equal(checkRematch(done, 1000 + REMATCH_SECONDS * 1000).rematchOffered, false);
+});
+
+test('an invite expires after a minute and the host may withdraw it first', () => {
+  let m = newMatch({ id: 'invite-1' });
+  m = takeSeatInMatch(m, 0, { memberId: 'm-a', name: 'A' });
+  const at = m.invitedAt;
+  assert.ok(at > 0, 'taking the first seat starts the invite clock');
+  assert.equal(inviteExpired(m, at + 1000).phase, 'lobby');
+  assert.equal(inviteExpired(m, at + INVITE_SECONDS * 1000).phase, 'cancelled');
+  const withdrawn = cancelInvite(m, 0, at + 500);
+  assert.equal(withdrawn.phase, 'cancelled');
+  assert.equal(withdrawn.cancelledBy, 0);
+  assert.equal(cancelInvite(ready(), 0, 500).phase, 'lobby', 'both seated: nothing to cancel');
+});
+
+test('a disconnect inside a steal window reverts the steal', () => {
+  const { match } = beginRound(ready(), { tube: TUBE, rng: fixed(0.9), now: 1000 });
+  const stealing = {
+    ...match,
+    game: openSteal(giveItem(match.game, 1, 'beer'), { by: 0, item: 'beer', deadline: 8000, now: 1000 }),
+  };
+  const gone = away(stealing, 1, 2000);
+  assert.equal(gone.game.steal, null, 'the steal reverted');
+  assert.deepEqual(gone.game.seats[1].items, ['beer'], 'and the item never left its owner');
+});
+
+test('the clocks are the numbers he chose, and the original is beside them', () => {
+  assert.equal(TURN_SECONDS, 90);
+  assert.equal(REMATCH_SECONDS, 60);
+  assert.equal(INVITE_SECONDS, 60);
+  assert.equal(STEAL_SECONDS, 7);
+  assert.equal(MEDICINE_HEAL_CHANCE, 0.5);
 });
 
 test('the view carries the score, the hold and a redacted round', () => {

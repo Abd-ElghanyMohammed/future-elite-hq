@@ -149,7 +149,7 @@ test('publicView has exactly the fields it is allowed to have', () => {
   const view = publicView(richMatch().game, 0);
   assert.deepEqual(Object.keys(view).sort(), [
     'chamber', 'cuffed', 'ejected', 'id', 'legal', 'load', 'log', 'paused', 'phase',
-    'rules', 'sawed', 'seats', 'tube', 'turn', 'updatedAt', 'winner', 'you',
+    'rules', 'sawed', 'seats', 'steal', 'tube', 'turn', 'updatedAt', 'winner', 'you',
   ]);
   assert.deepEqual(Object.keys(view.seats[0]).sort(), [
     'hp', 'hpMax', 'index', 'items', 'memberId', 'name', 'seated',
@@ -160,8 +160,10 @@ test('publicView has exactly the fields it is allowed to have', () => {
 test('matchView has exactly the fields it is allowed to have', () => {
   const view = matchView(richMatch(), 1);
   assert.deepEqual(Object.keys(view).sort(), [
-    'away', 'bestOf', 'game', 'holdSeconds', 'id', 'items', 'phase', 'rematchOffered',
-    'round', 'roundWins', 'rounds', 'rules', 'seats', 'updatedAt', 'winner', 'you',
+    'away', 'bestOf', 'cancelledBy', 'game', 'holdSeconds', 'id', 'inviteSeconds', 'items',
+    'medicineHealChance', 'phase', 'rematchOffered', 'rematchSeconds', 'round', 'roundWins',
+    'rounds', 'rules', 'seats', 'stealSeconds', 'turnSeconds', 'turnStartedAt', 'updatedAt',
+    'winner', 'you',
   ]);
 });
 

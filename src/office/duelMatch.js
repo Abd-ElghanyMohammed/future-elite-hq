@@ -23,6 +23,9 @@
  */
 import {
   ITEMS,
+  advanceTurn,
+  appendLog,
+  closeSteal,
   markSeated,
   newGame,
   pause,
@@ -61,6 +64,33 @@ export const LATER_ITEMS = ['adrenaline', 'medicine', 'phone', 'inverter'];
 export const MULTIPLAYER_DROPS = ['cuffs', 'medicine'];
 export const MULTIPLAYER_EXTRA = ['jammer', 'remote'];
 
+/* ---- ours, not the original's ------------------------------------------- */
+
+/* A turn timer. The original has none at all - it was only ever a requested
+ * feature - so this is our choice: 90 seconds, and on expiry the turn passes
+ * without a shot, so nobody loses health to a distraction. */
+export const TURN_SECONDS = 90;
+
+/* The rematch. The original's only one is single player's yes/no after three
+ * rounds and it waits forever; multiplayer offers none at all. Ours is offered
+ * for 60 seconds and defaults to declined. */
+export const REMATCH_SECONDS = 60;
+
+/* The invite. The original has no invite, no ready check and no countdown. Ours
+ * expires after 60 seconds, and the host may cancel it before both are seated. */
+export const INVITE_SECONDS = 60;
+
+/* ---- the original's own numbers ----------------------------------------- */
+
+/* Adrenaline's steal window: seven seconds, then the steal reverts and the
+ * adrenaline is spent. A seat that disconnects inside the window gets the same
+ * treatment. */
+export const STEAL_SECONDS = 7;
+
+/* Expired medicine: a float roll under 0.5, so exactly 50 percent. The 40
+ * percent in older guides is an old build. */
+export const MEDICINE_HEAL_CHANCE = 0.5;
+
 export const MATCH = {
   bestOf: 3,
   hpByRound: HP_BY_ROUND,
@@ -88,6 +118,10 @@ export function newMatch({ id = null, now = 0 } = {}) {
     loadsPlayed: 0,          // how many loads this match has started
     game: null,              // the current round, a duel.js state
     away: [null, null],      // per seat: { since, deadline } while it is held
+    invitedAt: null,         // when the first seat was taken: the invite's clock
+    turnStartedAt: null,     // when the seat holding the gun got it: the turn's clock
+    offerAt: null,           // when the rematch was offered: its clock
+    cancelledBy: null,       // the seat that cancelled an invite, if one did
     winner: null,
     rematchOffered: false,
     updatedAt: now,
@@ -143,7 +177,8 @@ export function takeSeatInMatch(match, seat, { memberId, name = '' } = {}) {
   if (!memberId) return match;
   if (match.seats.some((s) => s.memberId === memberId && s.index !== seat)) return match;
   const seats = match.seats.map((s) => (s.index === seat ? { ...s, memberId, name } : s));
-  return { ...match, seats };
+  const first = match.invitedAt === null && seats.some((s) => s.memberId);
+  return { ...match, seats, invitedAt: first ? Date.now() : match.invitedAt };
 }
 
 export function seatsFull(match) {
@@ -175,7 +210,7 @@ export function beginRound(match, { tube, now = match.updatedAt, rng = Math.rand
   const first = holderForLoad(base);
   const { state, problem } = start(game, { tube, first, now });
   if (problem) return { match, problem };
-  const next = loadStarted({ ...base, game: state }, now);
+  const next = loadStarted({ ...base, game: state, turnStartedAt: now }, now);
   return { match: next, problem: null };
 }
 
@@ -196,6 +231,7 @@ export function roundFinished(match, now = match.updatedAt) {
     phase: done ? 'over' : 'between',
     winner: done ? w : null,
     rematchOffered: done,
+    offerAt: done ? now : null,
     updatedAt: now,
   };
 }
@@ -216,6 +252,49 @@ export function rematch(match, now = match.updatedAt) {
   };
 }
 
+/* ---- the clocks --------------------------------------------------------- */
+
+export function turnDeadline(match) {
+  return match.turnStartedAt === null ? null : match.turnStartedAt + TURN_SECONDS * 1000;
+}
+
+export function noteTurn(match, now = match.updatedAt) {
+  return { ...match, turnStartedAt: now, updatedAt: now };
+}
+
+/* The turn timer ran out: the turn passes and nothing is fired, so a distracted
+ * seat loses the gun and not a point of health. Returns the match unchanged
+ * when there is nothing to time out. */
+export function timeoutTurn(match, now) {
+  if (match.phase !== 'playing' || !match.game || match.game.phase !== 'turn') return match;
+  const deadline = turnDeadline(match);
+  if (deadline === null || now < deadline) return match;
+  const game = advanceTurn(match.game, { keep: false, now });
+  const next = noteTurn({ ...match, game }, now);
+  return { ...next, game: appendLog(next.game, { kind: 'timeout', now, detail: 'the turn passed' }) };
+}
+
+/* The rematch offer runs out and is treated as declined. */
+export function checkRematch(match, now) {
+  if (match.phase !== 'over' || !match.rematchOffered || match.offerAt === null) return match;
+  if (now < match.offerAt + REMATCH_SECONDS * 1000) return match;
+  return { ...match, rematchOffered: false, updatedAt: now };
+}
+
+/* An invite that nobody took inside its minute is withdrawn, and the host may
+ * withdraw it himself before the second seat is taken. */
+export function inviteExpired(match, now) {
+  if (match.phase !== 'lobby' || match.invitedAt === null) return match;
+  if (now < match.invitedAt + INVITE_SECONDS * 1000) return match;
+  return { ...match, phase: 'cancelled', updatedAt: now };
+}
+
+export function cancelInvite(match, seat, now = match.updatedAt) {
+  if (match.phase !== 'lobby' || (seat !== 0 && seat !== 1)) return match;
+  if (!match.seats[seat].memberId || match.seats[1 - seat].memberId) return match;
+  return { ...match, phase: 'cancelled', cancelledBy: seat, updatedAt: now };
+}
+
 /* ---- a seat that goes away --------------------------------------------- */
 
 /* Hold the seat for sixty seconds and pause the round where it is. The state is
@@ -229,6 +308,7 @@ export function away(match, seat, now) {
   list[seat] = { since: now, deadline: now + MATCH.holdSeconds * 1000 };
   const both = list[0] && list[1];
   let game = match.game;
+  if (game && game.steal) game = closeSteal(game, now);
   if (game && game.phase === 'turn') game = pause(game, seat, 'away', now);
   return {
     ...match,
@@ -284,6 +364,13 @@ export function matchView(match, seat = null) {
     you,
     seats: match.seats.map((s) => ({ ...s })),
     holdSeconds: MATCH.holdSeconds,
+    turnSeconds: TURN_SECONDS,
+    turnStartedAt: match.turnStartedAt,
+    inviteSeconds: INVITE_SECONDS,
+    rematchSeconds: REMATCH_SECONDS,
+    stealSeconds: STEAL_SECONDS,
+    medicineHealChance: MEDICINE_HEAL_CHANCE,
+    cancelledBy: match.cancelledBy,
     away: match.away.map((a, i) => (a ? { seat: i, until: a.deadline } : null)),
     rules: roundRules(match),
     items: roundRules(match).items.filter((id) => ITEMS[id]),

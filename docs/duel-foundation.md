@@ -276,23 +276,56 @@ All six are settled. Change a value, never a code path.
 
 ## Where the numbers came from
 
-The rules research corrected two numbers this branch had, and both are now in
-the code with the original's value in a comment beside them:
+Six of these come from a public decompilation of the build, and every one is a
+named constant with the original's behaviour in the comment beside it.
 
-- **Items per load:** none, two, then **four** - the branch had two in round
-  three. `ITEMS_PER_LOAD`.
-- **Odd loads:** either type may be one ahead, not only blanks - story mode's
-  second load of round one is three live and two blank. `checkTube` already
-  allowed both directions and now has a test that says so in as many words.
-- **Health:** not a flat range. `HP_BY_ROUND`, provisional.
-- **The 1v1 item pool:** the official multiplayer pool drops handcuffs and
-  expired medicine and adds a jammer and a remote; the remote does nothing with
-  two players and is out. Which pool we draw from is his call, so both lists are
-  the original's and the 1v1 pool is pending: `BASE_ITEMS`, `LATER_ITEMS`,
-  `MULTIPLAYER_DROPS`, `MULTIPLAYER_EXTRA`.
-- **After a reload** the gun passes to the next player in rotation, which with
-  two seats is the alternation this branch already had - so the rule stands and
-  now has a reason.
+**The load.** A generated load is 2 to 8 shells; live is `max(1, total / 2)` in
+integer division and blank takes the rest, so on an odd count the extra shell is
+always a **blank** and live is capped at four. A load is never live-ahead. The
+3-live/2-blank case is story mode's fixed preset table, which this game does not
+use, so `checkTube` refuses a live-ahead tube. `LIMITS.tube`.
+
+**The items.**
+
+- Expired medicine is a float roll under 0.5, exactly 50 percent; the 40 percent
+  in older guides is an old build. `MEDICINE_HEAL_CHANCE`.
+- The burner phone reveals a random shell **after** the chambered one, counting
+  the current shell as the first. The use is spent even when it finds nothing,
+  and the original's refusal to name positions seven and eight is a quirk we do
+  not copy.
+- Handcuffs do not survive a reload: both seats' cuffs are cleared before items
+  are dealt, so a cuff on the last shell is wasted in the original. Ours is
+  **refused** instead, so nobody loses an item to a dead turn: `itemBlocked`.
+  A cuff costs exactly one turn: `advanceTurn`.
+- Adrenaline's steal window is seven seconds; on timeout the steal reverts and
+  the adrenaline is spent. A disconnect inside the window gets the same
+  treatment: `STEAL_SECONDS`, `openSteal`/`closeSteal`, and `away()` in
+  `duelMatch.js` reverts an open steal.
+- The saw carries: it is a turn-scoped flag, so a beer that ejects the sawed
+  shell leaves the next live shot that turn still doubled. `advanceTurn` does
+  not clear it; only a live shot does.
+- A cigarette at full health is allowed and consumed, the heal just clamps:
+  `itemBlocked` no longer refuses it.
+
+**The rest of the original.** No turn timeout exists in the original at all (it
+was only ever a requested feature). Single player's only rematch is the yes/no
+after three rounds and it waits forever; multiplayer offers none. There is no
+ready check, no countdown and no backfill.
+
+## Ours, and marked as ours
+
+These are his choices, not the original's, and each is a constant:
+
+| Constant | Value | What it does |
+| --- | --- | --- |
+| `TURN_SECONDS` | 90 | the turn passes without firing on expiry, so nobody loses health to a distraction |
+| `REMATCH_SECONDS` | 60 | the rematch offer closes and defaults to declined |
+| `INVITE_SECONDS` | 60 | an invite expires; the host may cancel before both are seated (`cancelInvite`) |
+| `STEAL_SECONDS` | 7 | the original's adrenaline window, kept |
+| `MEDICINE_HEAL_CHANCE` | 0.5 | the original's own roll, kept |
+
+The coin toss is ours too: there is no coin toss in the original game at all,
+and it is never described as a rule of the game.
 
 ## Commands
 
