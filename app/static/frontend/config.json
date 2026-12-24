@@ -1,1 +1,6 @@
-{"apiBase":"","flags":{"avatarConfig":false}}
+{
+  "apiBase": "https://futureelitehq.alwaysdata.net",
+  "flags": {
+    "avatarConfig": false
+  }
+}
