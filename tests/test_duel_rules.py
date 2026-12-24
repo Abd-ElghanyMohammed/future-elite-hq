@@ -167,8 +167,9 @@ def test_the_last_shell_of_a_load_reloads_alternates_the_holder_and_keeps_the_he
 
 def test_a_round_ends_on_a_live_shell_that_takes_the_last_health_and_the_match_banks_it():
     match = started(["live", "blank", "live", "blank"], round_no=1)
-    # down to the faded band, where the next damage ends the round
-    match["game"]["seats"][1]["hp"] = match["game"]["seats"][1]["faded"]
+    # one point left, where the next damage ends the round (round one has no
+    # faded band at all)
+    match["game"]["seats"][1]["hp"] = 1
     _m, sawed, _e, _p = rules.use_item(
         match=match, game=give_item(match["game"], 0, "saw"), by=0, item="saw"
     )
@@ -183,7 +184,7 @@ def test_a_round_ends_on_a_live_shell_that_takes_the_last_health_and_the_match_b
 def test_the_second_round_win_ends_the_match_not_the_round():
     match = started(["live", "blank", "live", "blank"], round_no=1)
     match = {**match, "roundWins": [1, 0]}
-    match["game"]["seats"][1]["hp"] = match["game"]["seats"][1]["faded"]
+    match["game"]["seats"][1]["hp"] = 1
     _m, sawed, _e, _p = rules.use_item(
         match=match, game=give_item(match["game"], 0, "saw"), by=0, item="saw"
     )
@@ -407,14 +408,36 @@ def test_round_three_deals_four_items_a_load():
     assert len(dealt) == 4
 
 
-def test_the_faded_charges_heal_first_and_then_kill():
-    """His health: two faded charges under the round's health, they never heal
-    back, and once only they are left the next damage ends the round."""
-    match = started(round_no=2)
+def test_the_faded_charges_belong_to_round_three_and_to_no_other_round():
+    """His health, in his words: round one 2, round two 4, round three 4 normal
+    plus 2 faded. Rounds one and two have no faded band at all."""
+    for round_no, want_hp, want_faded in ((1, 2, 0), (2, 4, 0), (3, 6, 2)):
+        match = started(round_no=round_no)
+        seat = match["game"]["seats"][0]
+        assert seat["hp"] == seat["hpMax"] == want_hp
+        assert seat["faded"] == want_faded
+        assert round_rules(match)["faded"] == want_faded
+
+
+def test_a_cigarette_heals_and_clamps_in_rounds_one_and_two():
+    for round_no in (1, 2):
+        match = started(round_no=round_no)
+        seat = match["game"]["seats"][0]
+        hurt = copy.deepcopy(match["game"])
+        hurt["seats"][0]["hp"] = seat["hpMax"] - 1
+        _m, healed, _e, problem = rules.use_item(
+            match=match, game=give_item(hurt, 0, "cigarettes"), by=0, item="cigarettes"
+        )
+        assert problem is None
+        assert healed["seats"][0]["hp"] == seat["hpMax"]
+
+
+def test_at_the_faded_band_a_cigarette_heals_nothing_and_damage_ends_the_round():
+    match = started(round_no=3)
     seat = match["game"]["seats"][0]
     assert seat["faded"] == 2
-    assert seat["hp"] == seat["hpMax"] == round_rules(match)["hp"]
 
+    # a wound inside the healable band still heals
     game = copy.deepcopy(match["game"])
     game["seats"][0]["hp"] = seat["hpMax"] - 1
     _m, healed, _e, _p = rules.use_item(
@@ -422,6 +445,7 @@ def test_the_faded_charges_heal_first_and_then_kill():
     )
     assert healed["seats"][0]["hp"] == seat["hpMax"]
 
+    # at the band a cigarette does nothing at all
     game2 = copy.deepcopy(match["game"])
     game2["seats"][0]["hp"] = 2
     _m, same, _e, _p = rules.use_item(
@@ -429,10 +453,10 @@ def test_the_faded_charges_heal_first_and_then_kill():
     )
     assert same["seats"][0]["hp"] == 2
 
+    # and one point there ends the round, where four would have survived
     shot = damage(game2, 0, 1)
-    assert shot["seats"][0]["hp"] == 0
     assert shot["phase"] == "over"
-
+    assert shot["seats"][0]["hp"] == 0
 
 
 def main() -> None:

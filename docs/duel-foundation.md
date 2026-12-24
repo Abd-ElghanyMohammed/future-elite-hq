@@ -316,11 +316,11 @@ visible - not his decision. Change a value, never a code path.
 1. **Who holds the gun.** The toss (`match.coin`, set by `coinFor` on the
    server) decides the first load; `holderForLoad` alternates every load after
    it. `app/game/match.py`.
-2. **Health.** His numbers: 2 in round one, 4 in round two, 4 in round three,
-   equal for both seats, plus two faded charges. The faded charges never heal
-   back: once only they are left a cigarette does nothing, and the next damage
-   ends the round. The round gives its health on top of the two faded charges
-   (`HP_BY_ROUND` and `FADED_CHARGES` in `app/game/match.py`).
+2. **Health.** His numbers, in his words: round one 2, round two 4, and round
+   three 4 normal plus 2 faded - six effective in the third round, of which the
+   bottom two never heal and the first damage at that band ends the match. Rounds
+   one and two have no faded band at all and heal normally
+   (`HP_BY_ROUND` and `FADED_BY_ROUND` in `app/game/match.py`).
 3. **One round or a series.** Best of three, two rounds takes it, rematch
    offered: `MATCH.bestOf`, `roundFinished`, `rematch`.
 4. **Items.** None in round one, two per load in round two, four per load in
@@ -370,8 +370,8 @@ disagree are listed at the end of this section.
   still consumed.
 - **Adrenaline.** A seven-second steal window (`STEAL_SECONDS`). A timeout
   reverts the steal, no item changes hands, and the adrenaline is spent.
-- **Health.** 2, then 4, then 4, equal for both seats, plus two faded charges
-  (`HP_BY_ROUND`, `FADED_CHARGES`).
+- **Health.** 2, then 4, then 4 normal plus 2 faded, equal for both seats
+  (`HP_BY_ROUND`, `FADED_BY_ROUND`).
 - **No turn timer.** There is none, and none may be added.
 - **Disconnect.** Sixty seconds to return, then the seat forfeits
   (`MATCH.holdSeconds`); a disconnect inside a steal reverts the steal.
@@ -510,10 +510,11 @@ the authority; where the code disagreed, the code changed. Marked **[V]** where
 the spec says it is verified from the original, and **[J]** where it is our
 judgement.
 
-- **Health** **[V]**: 2 in round one, 4 in round two, 4 in round three, equal for
-  both seats, plus two faded charges. The faded charges are the floor: at that
-  band a cigarette is spent and heals nothing, and the next damage ends the
-  round. Above it, healing clamps at the round maximum.
+- **Health** **[V]**: 2 in round one, 4 in round two, 4 in round three plus 2
+  faded, equal for both seats. The faded charges are the third round's alone and
+  they are the floor: at that band a cigarette is spent and heals nothing, and
+  the next damage ends the round. Above it, and all through rounds one and two,
+  healing clamps at the round maximum.
 - **Hand** **[V]**: four items, not eight. A seat already holding four is dealt
   nothing that load.
 - **Items per load** **[V]**: none in round one, two in round two, four in round
@@ -521,7 +522,8 @@ judgement.
 - **The pool** **[V]**: cigarettes, magnifying glass, beer, handsaw, burner
   phone, inverter, adrenaline, jammer. Handcuffs, expired medicine and the remote
   are dropped entirely, and the jammer is the item that skips the other seat's
-  next turn.
+  next turn. **[J]** The pool is one list, dealt from round two with no items
+  held back for later rounds: his list does not divide them, so this is ours.
 - **Jammer** **[V]** for the effect, **[J]** for the multiplayer balance:
   it cannot be used on two of the seat's own turns in a row, and the skip dies
   when the tube is reloaded.

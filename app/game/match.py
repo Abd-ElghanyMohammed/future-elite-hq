@@ -43,9 +43,11 @@ MULTIPLAYER_POOL = [
     "jammer",
 ]
 MULTIPLAYER_LATER = []
-# Two charges sit under the health a round gives, and they never heal back: once
-# only they are left, a cigarette does nothing and the next damage ends the round.
-FADED_CHARGES = 2
+# Faded charges, by round. They are his, and they are the third round's alone: the
+# health a round gives is the round's number plus the faded charges on top, and a
+# faded charge never heals back. Once only the faded are left, a cigarette does
+# nothing and the next damage ends the round. Rounds one and two have none.
+FADED_BY_ROUND = [0, 0, 2]
 
 INVITE_SECONDS = 60
 STEAL_SECONDS = 7
@@ -90,14 +92,15 @@ def round_rules(match: dict) -> dict:
     """The rules this round is played under."""
     round_no = max(1, min(MATCH["bestOf"], match["round"]))
     hp = MATCH["hpByRound"][min(round_no, len(MATCH["hpByRound"])) - 1]
+    faded = FADED_BY_ROUND[min(round_no, len(FADED_BY_ROUND)) - 1]
     per_load = MATCH["itemsPerLoadByRound"][min(round_no, len(MATCH["itemsPerLoadByRound"])) - 1]
     advanced = round_no >= MATCH["advancedFromRound"]
     return {
-        # his numbers are the health a round gives; the two faded charges sit on
-        # top of them and are the part that never comes back
-        "hp": hp + FADED_CHARGES,
-        "hpMax": hp + FADED_CHARGES,
-        "faded": FADED_CHARGES,
+        # his numbers are the health a round gives; the third round's two faded
+        # charges sit on top of them and are the part that never comes back
+        "hp": hp + faded,
+        "hpMax": hp + faded,
+        "faded": faded,
         "itemsPerLoad": per_load,
         "items": [*MULTIPLAYER_POOL, *MULTIPLAYER_LATER] if advanced else list(MULTIPLAYER_POOL),
         "itemSlots": MATCH["itemSlots"],

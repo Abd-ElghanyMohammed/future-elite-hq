@@ -43,16 +43,16 @@
           "live": 1,
           "sawed": 2
         },
-        "faded": 2,
-        "hpMax": 6,
+        "faded": 0,
+        "hpMax": 4,
         "itemSlots": 4
       },
       "sawed": true,
       "seats": [
         {
-          "faded": 2,
-          "hp": 6,
-          "hpMax": 6,
+          "faded": 0,
+          "hp": 4,
+          "hpMax": 4,
           "index": 0,
           "items": [
             "beer",
@@ -63,9 +63,9 @@
           "seated": true
         },
         {
-          "faded": 2,
-          "hp": 5,
-          "hpMax": 6,
+          "faded": 0,
+          "hp": 3,
+          "hpMax": 4,
           "index": 1,
           "items": [
             "saw"
@@ -112,9 +112,9 @@
         "live": 1,
         "sawed": 2
       },
-      "faded": 2,
-      "hp": 6,
-      "hpMax": 6,
+      "faded": 0,
+      "hp": 4,
+      "hpMax": 4,
       "itemSlots": 4,
       "items": [
         "cigarettes",
@@ -202,16 +202,16 @@
           "live": 1,
           "sawed": 2
         },
-        "faded": 2,
-        "hpMax": 4,
+        "faded": 0,
+        "hpMax": 2,
         "itemSlots": 4
       },
       "sawed": false,
       "seats": [
         {
-          "faded": 2,
-          "hp": 4,
-          "hpMax": 4,
+          "faded": 0,
+          "hp": 2,
+          "hpMax": 2,
           "index": 0,
           "items": [],
           "memberId": "m-a",
@@ -219,9 +219,9 @@
           "seated": true
         },
         {
-          "faded": 2,
-          "hp": 4,
-          "hpMax": 4,
+          "faded": 0,
+          "hp": 2,
+          "hpMax": 2,
           "index": 1,
           "items": [],
           "memberId": "m-b",
@@ -266,9 +266,9 @@
         "live": 1,
         "sawed": 2
       },
-      "faded": 2,
-      "hp": 4,
-      "hpMax": 4,
+      "faded": 0,
+      "hp": 2,
+      "hpMax": 2,
       "itemSlots": 4,
       "items": [
         "cigarettes",
@@ -360,16 +360,16 @@
           "live": 1,
           "sawed": 2
         },
-        "faded": 2,
-        "hpMax": 6,
+        "faded": 0,
+        "hpMax": 4,
         "itemSlots": 4
       },
       "sawed": true,
       "seats": [
         {
-          "faded": 2,
-          "hp": 6,
-          "hpMax": 6,
+          "faded": 0,
+          "hp": 4,
+          "hpMax": 4,
           "index": 0,
           "items": [
             "beer",
@@ -380,9 +380,9 @@
           "seated": true
         },
         {
-          "faded": 2,
-          "hp": 5,
-          "hpMax": 6,
+          "faded": 0,
+          "hp": 3,
+          "hpMax": 4,
           "index": 1,
           "items": [
             "saw"
@@ -429,9 +429,9 @@
         "live": 1,
         "sawed": 2
       },
-      "faded": 2,
-      "hp": 6,
-      "hpMax": 6,
+      "faded": 0,
+      "hp": 4,
+      "hpMax": 4,
       "itemSlots": 4,
       "items": [
         "cigarettes",
@@ -523,16 +523,16 @@
           "live": 1,
           "sawed": 2
         },
-        "faded": 2,
-        "hpMax": 6,
+        "faded": 0,
+        "hpMax": 4,
         "itemSlots": 4
       },
       "sawed": true,
       "seats": [
         {
-          "faded": 2,
-          "hp": 6,
-          "hpMax": 6,
+          "faded": 0,
+          "hp": 4,
+          "hpMax": 4,
           "index": 0,
           "items": [
             "beer",
@@ -543,9 +543,9 @@
           "seated": true
         },
         {
-          "faded": 2,
-          "hp": 5,
-          "hpMax": 6,
+          "faded": 0,
+          "hp": 3,
+          "hpMax": 4,
           "index": 1,
           "items": [
             "saw"
@@ -592,9 +592,9 @@
         "live": 1,
         "sawed": 2
       },
-      "faded": 2,
-      "hp": 6,
-      "hpMax": 6,
+      "faded": 0,
+      "hp": 4,
+      "hpMax": 4,
       "itemSlots": 4,
       "items": [
         "cigarettes",
@@ -676,16 +676,16 @@
         "live": 1,
         "sawed": 2
       },
-      "faded": 2,
-      "hpMax": 6,
+      "faded": 0,
+      "hpMax": 4,
       "itemSlots": 4
     },
     "sawed": true,
     "seats": [
       {
-        "faded": 2,
-        "hp": 6,
-        "hpMax": 6,
+        "faded": 0,
+        "hp": 4,
+        "hpMax": 4,
         "index": 0,
         "items": [
           "beer",
@@ -696,9 +696,9 @@
         "seated": true
       },
       {
-        "faded": 2,
-        "hp": 5,
-        "hpMax": 6,
+        "faded": 0,
+        "hp": 3,
+        "hpMax": 4,
         "index": 1,
         "items": [
           "saw"
@@ -752,16 +752,16 @@
         "live": 1,
         "sawed": 2
       },
-      "faded": 2,
-      "hpMax": 4,
+      "faded": 0,
+      "hpMax": 2,
       "itemSlots": 4
     },
     "sawed": false,
     "seats": [
       {
-        "faded": 2,
-        "hp": 4,
-        "hpMax": 4,
+        "faded": 0,
+        "hp": 2,
+        "hpMax": 2,
         "index": 0,
         "items": [],
         "memberId": "m-a",
@@ -769,9 +769,9 @@
         "seated": true
       },
       {
-        "faded": 2,
-        "hp": 4,
-        "hpMax": 4,
+        "faded": 0,
+        "hp": 2,
+        "hpMax": 2,
         "index": 1,
         "items": [],
         "memberId": "m-b",
@@ -824,16 +824,16 @@
         "live": 1,
         "sawed": 2
       },
-      "faded": 2,
-      "hpMax": 6,
+      "faded": 0,
+      "hpMax": 4,
       "itemSlots": 4
     },
     "sawed": true,
     "seats": [
       {
-        "faded": 2,
-        "hp": 6,
-        "hpMax": 6,
+        "faded": 0,
+        "hp": 4,
+        "hpMax": 4,
         "index": 0,
         "items": [
           "beer",
@@ -844,9 +844,9 @@
         "seated": true
       },
       {
-        "faded": 2,
-        "hp": 5,
-        "hpMax": 6,
+        "faded": 0,
+        "hp": 3,
+        "hpMax": 4,
         "index": 1,
         "items": [
           "saw"
@@ -901,16 +901,16 @@
         "live": 1,
         "sawed": 2
       },
-      "faded": 2,
-      "hpMax": 6,
+      "faded": 0,
+      "hpMax": 4,
       "itemSlots": 4
     },
     "sawed": true,
     "seats": [
       {
-        "faded": 2,
-        "hp": 6,
-        "hpMax": 6,
+        "faded": 0,
+        "hp": 4,
+        "hpMax": 4,
         "index": 0,
         "items": [
           "beer",
@@ -921,9 +921,9 @@
         "seated": true
       },
       {
-        "faded": 2,
-        "hp": 5,
-        "hpMax": 6,
+        "faded": 0,
+        "hp": 3,
+        "hpMax": 4,
         "index": 1,
         "items": [
           "saw"
