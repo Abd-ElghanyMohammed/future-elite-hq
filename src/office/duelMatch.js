@@ -32,18 +32,43 @@ import {
   takeSeat,
 } from './duel.js';
 
+/* ---- the numbers, each in one place, with the original's value beside it --- */
+
+/* How many items a load deals out. The original: none in round one, two in
+ * round two, four in round three. Dealt per load and not per round, and every
+ * seat draws from the shared pool at the same moment. */
+export const ITEMS_PER_LOAD = [0, 2, 4];
+
+/* The health ladder. The original: story mode is 2, then 4, then 4, with two
+ * faded charges that stop healing once only faded ones remain; the official
+ * multiplayer mode lets the host pick 1 to 6, or random.
+ *
+ * The ladder below is the 2, 3, 4 he asked for earlier and it is PROVISIONAL:
+ * he is choosing the final one himself, so this line is the only thing that
+ * changes when he does. Nothing else reads the numbers directly. */
+export const HP_BY_ROUND = [2, 3, 4];
+
+/* The item pool. The original's base items are cigarettes, handcuffs, a
+ * magnifying glass, beer and a handsaw; the later mode adds adrenaline, expired
+ * medicine, a burner phone and an inverter.
+ *
+ * The official multiplayer pool drops handcuffs and expired medicine and adds a
+ * jammer and a remote, and the remote does nothing at all with two players, so
+ * it is out of any 1v1 pool. Which pool a two-human match draws from is his
+ * call, so both lists here are the original's and the 1v1 pool is pending. */
+export const BASE_ITEMS = ['cigarettes', 'cuffs', 'glass', 'beer', 'saw'];
+export const LATER_ITEMS = ['adrenaline', 'medicine', 'phone', 'inverter'];
+export const MULTIPLAYER_DROPS = ['cuffs', 'medicine'];
+export const MULTIPLAYER_EXTRA = ['jammer', 'remote'];
+
 export const MATCH = {
   bestOf: 3,
-  hpByRound: [2, 3, 4],
-  itemsPerLoadByRound: [0, 2, 2],
+  hpByRound: HP_BY_ROUND,
+  itemsPerLoadByRound: ITEMS_PER_LOAD,
   advancedFromRound: 3,
   itemSlots: 4,
   holdSeconds: 60,
 };
-
-/* The five the original starts with, and the four that join in round three. */
-export const BASE_ITEMS = ['cigarettes', 'cuffs', 'glass', 'beer', 'saw'];
-export const LATER_ITEMS = ['adrenaline', 'medicine', 'phone', 'inverter'];
 
 export const PHASES = ['lobby', 'playing', 'between', 'over', 'cancelled'];
 
@@ -97,7 +122,11 @@ export function loadStarted(match, now = match.updatedAt) {
   return { ...match, loadsPlayed: match.loadsPlayed + 1, updatedAt: now };
 }
 
-/* The toss. Only the server calls this, once, and the result is carried in
+/* The toss. There is no coin toss in the original game at all - this one is his
+ * idea, a design choice of our own, and it is never described as a rule of the
+ * game anywhere it is shown.
+ *
+ * Only the server calls this, once, and the result is carried in
  * `match.coin` for everybody: the coin on the table is a real object with its
  * own model and its own sound, but it is an animation of this number, not a
  * second source of it. A client that flipped its own coin could land on heads

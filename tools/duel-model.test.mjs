@@ -96,6 +96,12 @@ test('a load outside the game is refused', () => {
   assert.ok(checkTube(['live', 'live', 'bang']), 'a shell that is neither');
 });
 
+test('an odd load may have either type ahead by one', () => {
+  assert.equal(checkTube(['live', 'live', 'blank']), null, 'two live, one blank');
+  assert.equal(checkTube(['blank', 'blank', 'live']), null, 'two blank, one live');
+  assert.ok(checkTube(['live', 'live', 'live', 'live', 'blank']), 'four against one is not a load');
+});
+
 test('a load the game allows is accepted', () => {
   assert.equal(checkTube(['live', 'blank']), null);
   assert.equal(checkTube(['live', 'blank', 'live', 'blank']), null);

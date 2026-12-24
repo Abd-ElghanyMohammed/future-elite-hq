@@ -7,7 +7,11 @@
  */
 import assert from 'node:assert/strict';
 import {
+  HP_BY_ROUND,
+  ITEMS_PER_LOAD,
   MATCH,
+  MULTIPLAYER_DROPS,
+  MULTIPLAYER_EXTRA,
   beginRound,
   checkHold,
   coinFor,
@@ -64,13 +68,23 @@ test('health climbs 2, 3, 4 and both seats share the maximum', () => {
   assert.equal(r1.hpMax, r1.hp);
 });
 
-test('no items in round one, two from round two, advanced ones in round three', () => {
+test('no items in round one, two in round two, four in round three', () => {
   const m = ready();
   assert.equal(roundRules({ ...m, round: 1 }).itemsPerLoad, 0);
   assert.equal(roundRules({ ...m, round: 2 }).itemsPerLoad, 2);
+  assert.equal(roundRules({ ...m, round: 3 }).itemsPerLoad, 4);
   assert.ok(!roundRules({ ...m, round: 2 }).items.includes('adrenaline'));
   assert.ok(roundRules({ ...m, round: 3 }).items.includes('adrenaline'));
   assert.equal(roundRules({ ...m, round: 3 }).itemSlots, 4);
+});
+
+test('the numbers are named constants, and the research is what is in them', () => {
+  assert.deepEqual(ITEMS_PER_LOAD, [0, 2, 4], 'the original deals per load: 0, 2, then 4');
+  assert.deepEqual(MATCH.itemsPerLoadByRound, ITEMS_PER_LOAD);
+  assert.deepEqual(MATCH.hpByRound, HP_BY_ROUND);
+  assert.deepEqual(HP_BY_ROUND, [2, 3, 4], 'provisional: he is choosing the ladder');
+  assert.deepEqual(MULTIPLAYER_DROPS, ['cuffs', 'medicine']);
+  assert.deepEqual(MULTIPLAYER_EXTRA, ['jammer', 'remote'], 'and the remote is out with two players');
 });
 
 test('the coin decides the first load and every load after it alternates', () => {

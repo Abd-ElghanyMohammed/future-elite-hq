@@ -29,10 +29,10 @@ work without touching another.
    blank), never as an order. On your turn you shoot yourself or the opponent.
    Blank at yourself keeps the turn; everything else passes it. The order stays
    on the server for the whole load.
-7. **The match.** Best of three. Health is 2, then 3, then 4. No items in round
-   one, two per load from round two, the advanced items in round three, four in
-   hand. A seat at zero loses the round; two rounds take the match; a rematch is
-   offered at the end.
+7. **The match.** Best of three. Health per round is his to choose and is 2, 3,
+   4 for now. No items in round one, two per load in round two, four in round
+   three, four in hand. A seat at zero loses the round; two rounds take the
+   match; a rematch is offered at the end.
 8. **A seat that drops.** Held for sixty seconds, then it forfeits. Both gone
    cancels the match with no winner.
 
@@ -95,7 +95,8 @@ and one thing it must not touch.
 ### 3. The rules engine
 
 - Owns: `src/office/duelRules.js`, and nothing else. One module, as he asked.
-- Implements: `loadTube`, `dealItems`, `resolveShot`, `useItem`. Every
+- Implements: `loadTube`, `dealItems`, `resolveShot`, `useItem`. Items are dealt
+  per load from a shared pool, both seats drawing at the same moment. Every
   signature, the resolution order and the event vocabulary are already written
   in that file; the bodies throw with a message naming the file.
 - Consumes from `duel.js`: `fire`, `damage`, `heal`, `advanceTurn`, `spendItem`,
@@ -253,24 +254,51 @@ All six are settled. Change a value, never a code path.
 1. **Who holds the gun.** The toss (`match.coin`, set by `coinFor` on the
    server) decides the first load; `holderForLoad` alternates every load after
    it. `duelMatch.js`.
-2. **Health.** 2, then 3, then 4, equal for both seats: `MATCH.hpByRound` in
-   `duelMatch.js`, applied per round by `roundRules`.
+2. **Health.** Equal for both seats, chosen by him and still open. The ladder in
+   the code is 2, 3, 4 (`HP_BY_ROUND` in `duelMatch.js`), and it is provisional:
+   the original is 2, 4, 4 in story mode with two faded charges, and the official
+   multiplayer mode lets the host pick 1 to 6 or random. One line changes when he
+   picks, and nothing reads the numbers directly.
 3. **One round or a series.** Best of three, two rounds takes it, rematch
    offered: `MATCH.bestOf`, `roundFinished`, `rematch`.
-4. **Items.** None in round one, two per load from round two, the advanced items
-   from round three, four in hand: `MATCH.itemsPerLoadByRound`,
-   `MATCH.advancedFromRound`, `MATCH.itemSlots`.
+4. **Items.** None in round one, two per load in round two, four per load in
+   round three, the advanced items from round three, four in hand:
+   `ITEMS_PER_LOAD` (`[0, 2, 4]`), `MATCH.advancedFromRound`,
+   `MATCH.itemSlots`. Dealt per load, not per round, from a shared pool both
+   seats draw from at the same moment.
 5. **A disconnect.** Hold sixty seconds, resume the exact state, forfeit on
    timeout, cancel if both are gone: `MATCH.holdSeconds`, `away`, `back`,
    `checkHold`.
-6. **The coin.** A real object on the table (`DUEL_COIN`), our own model and
-   sound, presenting the server's result: `duelMatch.coinFor` and the `toss`
-   event in `duelRules.js`.
+6. **The coin.** There is no coin toss in the original game at all. This is his
+   idea and ours to own, so it is never described as a rule of the game: a real
+   object on the table (`DUEL_COIN`), our own model and sound, presenting the
+   server's result (`duelMatch.coinFor`, the `toss` event in `duelRules.js`).
+
+## Where the numbers came from
+
+The rules research corrected two numbers this branch had, and both are now in
+the code with the original's value in a comment beside them:
+
+- **Items per load:** none, two, then **four** - the branch had two in round
+  three. `ITEMS_PER_LOAD`.
+- **Odd loads:** either type may be one ahead, not only blanks - story mode's
+  second load of round one is three live and two blank. `checkTube` already
+  allowed both directions and now has a test that says so in as many words.
+- **Health:** not a flat range. `HP_BY_ROUND`, provisional.
+- **The 1v1 item pool:** the official multiplayer pool drops handcuffs and
+  expired medicine and adds a jammer and a remote; the remote does nothing with
+  two players and is out. Which pool we draw from is his call, so both lists are
+  the original's and the 1v1 pool is pending: `BASE_ITEMS`, `LATER_ITEMS`,
+  `MULTIPLAYER_DROPS`, `MULTIPLAYER_EXTRA`.
+- **After a reload** the gun passes to the next player in rotation, which with
+  two seats is the alternation this branch already had - so the rule stands and
+  now has a reason.
 
 ## Commands
 
 ```
-npm run test:duel     # the round, the match and the redaction, 44 checks, no browser
+npm test              # every suite, every result, fails at the end if any failed
+npm run test:duel     # just the duel: 48 checks, no browser
 npm run build         # one index.html, as the deploy flow wants
 ```
 
