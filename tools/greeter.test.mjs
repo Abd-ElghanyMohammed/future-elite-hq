@@ -103,6 +103,18 @@ check('the items line names the brand the recording says', rulesText.includes('�
 check('the briefing names the three advanced items', ['الأدرينالين', 'التليفون', 'العاكس']
   .every((item) => rulesText.includes(item)));
 
+/* the room has to draw him at all: a merge once took the render out of
+ * DuelRoom and left a briefing with nobody in it */
+const roomSource = fs.readFileSync(path.join(process.cwd(), 'src/components/office/DuelRoom.jsx'), 'utf8');
+check('the room renders the greeter', /<Greeter\b/.test(roomSource), 'no <Greeter> in DuelRoom.jsx');
+check('the room hands him the click', /<Greeter[^>]*onOpen=\{onGreet\}/.test(roomSource), 'Greeter without onOpen');
+
+/* he stands inside the house's frontage, not out in the yard beside it */
+check('he stands within the shack frontage', Math.abs(GREETER.x - DUEL_DOOR.x) < 2.9,
+  `x offset ${Math.abs(GREETER.x - DUEL_DOOR.x)}`);
+check('he stands on the porch, not against the boards', GREETER.z - DUEL_DOOR.z > 0.4 && GREETER.z - DUEL_DOOR.z < 1.4,
+  `${(GREETER.z - DUEL_DOOR.z).toFixed(2)} m in front of the door line`);
+
 /* ---- the flow at the door ---------------------------------------------- */
 
 const opening = BRIEFING.find((l) => l.id === 'opening');
