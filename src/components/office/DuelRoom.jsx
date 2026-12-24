@@ -27,6 +27,7 @@ import { Html } from '@react-three/drei';
 import { musicEnter, musicLeave } from '../../lib/sound.js';
 import DuelTableProps from './DuelProps.jsx';
 import { CashCase } from './DuelCodeProps.jsx';
+import DuelShack from './DuelShack.jsx';
 import { DuelTable, DuelChair } from './DuelTable.jsx';
 import { preloadModels } from '../../office/duelModels.js';
 import {
@@ -225,46 +226,9 @@ export function DuelRoom({
  * Clicking it walks the member through the office, out of the north door and
  * into the room, where the standing view takes over. */
 export function DuelEntrance({ onEnter, label = 'DUEL ROOM' }) {
-  return (
-    <group position={[DUEL_DOOR.mark.x, 0, DUEL_DOOR.mark.z]}>
-      <group position={[0, DUEL_DOOR.sign.y, 0]}>
-        <mesh
-          onPointerUp={(e) => {
-            if (e && e.stopPropagation) e.stopPropagation();
-            if (onEnter) onEnter();
-          }}
-        >
-          <boxGeometry args={[2.7, 0.66, 0.07]} />
-          <meshStandardMaterial color="#241a12" emissive="#e8c07a" emissiveIntensity={0.35} roughness={0.5} metalness={0.1} />
-        </mesh>
-        <mesh position={[0, 0, 0.045]}>
-          <planeGeometry args={[2.5, 0.5]} />
-          <meshBasicMaterial color="#f3d9a6" transparent opacity={0.22} />
-        </mesh>
-        <Html position={[0, 0, 0.06]} center zIndexRange={[12, 0]} style={{ pointerEvents: 'none' }}>
-          <div
-            style={{
-              color: '#f6e3bd',
-              fontSize: 13,
-              letterSpacing: 2.8,
-              fontWeight: 700,
-              whiteSpace: 'nowrap',
-              fontFamily: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif',
-              textShadow: '0 1px 6px rgba(0,0,0,0.85)',
-            }}
-          >
-            {label}
-          </div>
-        </Html>
-      </group>
-      {/* a warm spill on the floor under it, so the eye is drawn up the
-          corridor even though the floor itself is behind the parapet */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.022, 0.3]}>
-        <planeGeometry args={[3.2, 2.0]} />
-        <meshBasicMaterial color="#8a6a3c" transparent opacity={0.3} />
-      </mesh>
-    </group>
-  );
+  /* The building is the way in now: its sign and its porch are the click, and
+   * the walk itself is the same one it always was. */
+  return <DuelShack onEnter={onEnter} label={label} />;
 }
 
 /* The duel room's theme: it plays while a member is inside the room and not
