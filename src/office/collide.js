@@ -15,6 +15,7 @@ import {
   deskBox,
   roomAt,
 } from './plan.js';
+import { DUEL_ROOM, DUEL_SPOT, DUEL_WALLS } from './duelPlan.js';
 
 // A body has to fit between the front edge of a desk and the chair it sits on,
 // which is 0.40 apart: any wider and a member is stuck in their own chair the
@@ -22,10 +23,11 @@ import {
 // a wall, so they are not solid at all.
 export const BODY_R = 0.34;
 
-/* Walls never move; desks and chairs are registered once the roster is known,
- * because a desk only exists where somebody sits. */
+/* Walls never move - the building's and the duel room's are both fixed - while
+ * desks are registered once the roster is known, because a desk only exists
+ * where somebody sits. */
 let furniture = [];
-let solids = WALLS;
+let solids = WALLS.concat(DUEL_WALLS);
 
 export function setSeats(seats) {
   furniture = [];
@@ -34,7 +36,7 @@ export function setSeats(seats) {
     if (!seat) continue;
     furniture.push(deskBox(seat));
   }
-  solids = furniture.length ? WALLS.concat(furniture) : WALLS;
+  solids = WALLS.concat(DUEL_WALLS, furniture);
 }
 
 export function insideBuilding(x, z) {
@@ -121,6 +123,17 @@ function gateFor(z) {
   return z > 0 ? 'e1' : 'e0';
 }
 
+/* The duel room is the one walled place outside the building, so a walk to it
+ * has to go out of the office's north door and in through its own. Without
+ * this, the route to it was a straight line from the last room door and the
+ * body slid along the north wall until the walk gave up. */
+const DUEL_DOOR_POINT = { x: DUEL_SPOT.x, z: DUEL_SPOT.z + DUEL_ROOM.d / 2 };
+
+function inDuelRoom(x, z) {
+  return Math.abs(x - DUEL_SPOT.x) < DUEL_ROOM.w / 2
+    && Math.abs(z - DUEL_SPOT.z) < DUEL_ROOM.d / 2;
+}
+
 /* The way from here to there, as a list of points to walk to in order. A walk
  * that stays in one room is a straight line; anything else goes out of the
  * door, down the corridor and in through the other door. */
@@ -128,6 +141,9 @@ export function route(from, to) {
   const ra = roomAt(from.x, from.z);
   const rb = roomAt(to.x, to.z);
   if (ra !== null && rb === ra) return [{ x: to.x, z: to.z }];
+  const da = inDuelRoom(from.x, from.z);
+  const db = inDuelRoom(to.x, to.z);
+  if (da && db) return [{ x: to.x, z: to.z }];
 
   const legs = [];
   const startInside = ra !== null || insideBuilding(from.x, from.z);
@@ -145,6 +161,9 @@ export function route(from, to) {
   } else if (endInside) {
     endNode = gateFor(from.z);
   }
+  /* the duel room is entered and left through the office's north door */
+  if (da) startNode = 'e0';
+  if (db) endNode = 'e0';
 
   if (startNode && endNode) {
     for (const id of shortest(startNode, endNode)) {
@@ -156,6 +175,8 @@ export function route(from, to) {
     const room = ROOMS[rb];
     legs.push({ x: room.door.x, z: room.door.z });
   }
+  if (da) legs.unshift({ ...DUEL_DOOR_POINT });
+  if (db) legs.push({ ...DUEL_DOOR_POINT });
   legs.push({ x: to.x, z: to.z });
   return legs;
 }

@@ -9,6 +9,7 @@
  * Run it after `npm run build`. It reads app/static/frontend/index.html, the
  * file the API serves at /app/, and fails on any reference to a remote config.
  */
+import { execFileSync } from 'node:child_process';
 import fs from 'fs';
 import path from 'path';
 
@@ -47,15 +48,41 @@ check('the bundle carries its own script', /<script[^>]*type="module"/.test(html
 check('the bundle loads no external script', !/<script[^>]+src=/i.test(html));
 check('the bundle loads no external stylesheet', !/<link[^>]+rel="stylesheet"[^>]+href="https?:/i.test(html));
 
-// config.json next to it must be the same-origin one the API serves
+/* config.json next to it decides where the app's API lives. The dashboard is
+ * published to a static host that serves no API, so the build names the one API
+ * host it is allowed to name - and no other. An empty apiBase is the
+ * same-origin case and stays legal. */
+const API_HOSTS = new Set(['https://futureelitehq.alwaysdata.net']);
 if (fs.existsSync(CONFIG)) {
   let cfg = null;
   try { cfg = JSON.parse(fs.readFileSync(CONFIG, 'utf8')); } catch { cfg = null; }
   check('config.json parses', !!cfg);
-  check('config.json names no remote apiBase', !cfg || !cfg.apiBase || cfg.apiBase === '',
-    cfg && cfg.apiBase);
+  const base = (cfg && typeof cfg.apiBase === 'string') ? cfg.apiBase.trim() : null;
+  check('config.json has a string apiBase', base !== null, cfg && cfg.apiBase);
+  check('config.json names our API host or none at all', base === '' || API_HOSTS.has(base), base);
+  check('config.json keeps its flags', !!cfg && typeof cfg.flags === 'object' && cfg.flags !== null);
 } else {
   check('config.json is built next to the bundle', false, CONFIG);
+}
+
+/* version.json says which build is being served. The deployed one still named
+ * the standup-map branch months after this work started, so the check is that
+ * it names this commit and nothing older. */
+const VERSION = path.resolve('app/static/frontend/version.json');
+if (fs.existsSync(VERSION)) {
+  let ver = null;
+  try { ver = JSON.parse(fs.readFileSync(VERSION, 'utf8')); } catch { ver = null; }
+  check('version.json parses', !!ver);
+  /* The build output is committed with the code, so a version.json built from
+   * HEAD lands in the commit after it. Either is the truth; older is not. */
+  const head = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+  const parent = execFileSync('git', ['rev-parse', 'HEAD^'], { encoding: 'utf8' }).trim();
+  check('version.json names this commit or the one it was built into',
+    !!ver && (ver.commit === head || ver.commit === parent), ver && ver.commit);
+  check('version.json has a build id', !!ver && typeof ver.build === 'string' && ver.build.length >= 7);
+  check('version.json has a build time', !!ver && !Number.isNaN(Date.parse(ver.builtAt)));
+} else {
+  check('version.json is built next to the bundle', false, VERSION);
 }
 
 console.log(`${pass} passed, ${fail} failed`);

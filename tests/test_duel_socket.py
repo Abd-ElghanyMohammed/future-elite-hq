@@ -1,0 +1,193 @@
+"""The duel's socket, driven without a socket.
+
+The handlers are plain coroutines over a table of members and matches, so they
+can be called directly with two fake sockets. What is checked here is the
+conversation: an invite reaches the member it names and nobody else, an accept
+makes one match for two seats, both seats ready starts a round, an action from
+the wrong seat is refused, and a leave ends the match for both.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from types import SimpleNamespace
+
+from app.api import duel_table as duel_ws
+
+
+class FakeSocket:
+    def __init__(self) -> None:
+        self.sent: list[dict] = []
+
+    async def send_json(self, payload: dict) -> None:
+        self.sent.append(payload)
+
+    def kinds(self) -> list[str]:
+        return [p["type"] for p in self.sent]
+
+    def last(self, kind: str) -> dict | None:
+        for payload in reversed(self.sent):
+            if payload["type"] == kind:
+                return payload
+        return None
+
+
+def member(member_id: str, name: str):
+    return SimpleNamespace(id=member_id, display_name=name, username=name.lower())
+
+
+def two_seats():
+    duel_ws.table.__init__()
+    a, b = FakeSocket(), FakeSocket()
+    duel_ws.table.sockets["a"] = a
+    duel_ws.table.sockets["b"] = b
+    duel_ws.table.names["a"] = "A"
+    duel_ws.table.names["b"] = "B"
+    return a, b
+
+
+def run(scenario):
+    return asyncio.run(scenario)
+
+
+def test_an_invite_reaches_the_member_it_names():
+    async def scenario():
+        a, b = two_seats()
+        await duel_ws._invite(member("a", "A"), {"to": "b"})
+        invited = b.last("duel.invited")
+        assert invited is not None
+        assert invited["challenge"]["from"] == "a"
+        assert invited["challenge"]["name"] == "A"
+        assert a.last("duel.invited") is None, "the host is not invited to their own table"
+        return invited["challenge"]["id"]
+
+    challenge = run(scenario())
+    assert isinstance(challenge, str) and challenge
+
+
+def test_an_invite_to_somebody_who_is_not_online_is_refused():
+    async def scenario():
+        a, _b = two_seats()
+        await duel_ws._invite(member("a", "A"), {"to": "ghost"})
+        error = a.last("duel.error")
+        assert error is not None and error["code"] == duel_ws.ERRORS["NO_SUCH_MEMBER"]
+
+    run(scenario())
+
+
+def test_an_accept_makes_one_match_for_two_seats():
+    async def scenario():
+        a, b = two_seats()
+        await duel_ws._invite(member("a", "A"), {"to": "b"})
+        challenge = b.last("duel.invited")["challenge"]["id"]
+        await duel_ws._accept(member("b", "B"), {"challenge": challenge})
+        for socket in (a, b):
+            state = socket.last("duel.state")
+            assert state is not None
+            assert state["match"]["phase"] == "lobby"
+            assert len(state["match"]["seats"]) == 2
+        assert a.last("duel.state")["match"]["id"] == b.last("duel.state")["match"]["id"]
+        assert len(duel_ws.table.matches) == 1
+
+    run(scenario())
+
+
+def test_both_seats_ready_starts_a_round_with_a_toss_and_a_load():
+    async def scenario():
+        a, b = two_seats()
+        await duel_ws._invite(member("a", "A"), {"to": "b"})
+        challenge = b.last("duel.invited")["challenge"]["id"]
+        await duel_ws._accept(member("b", "B"), {"challenge": challenge})
+        match_id = a.last("duel.state")["match"]["id"]
+
+        await duel_ws._ready(member("a", "A"), {"game": match_id})
+        assert a.last("duel.event") is None, "one seat ready is not a round"
+        await duel_ws._ready(member("b", "B"), {"game": match_id})
+
+        state = a.last("duel.state")["match"]
+        assert state["phase"] == "playing"
+        assert state["game"]["tube"]["left"] > 0
+        kinds = [p["event"]["kind"] for p in a.sent if p["type"] == "duel.event"]
+        assert kinds[:2] == ["toss", "load"]
+
+    run(scenario())
+
+
+def test_a_shot_from_the_seat_whose_turn_it_is_comes_back_as_state():
+    async def scenario():
+        a, b = two_seats()
+        await duel_ws._invite(member("a", "A"), {"to": "b"})
+        challenge = b.last("duel.invited")["challenge"]["id"]
+        await duel_ws._accept(member("b", "B"), {"challenge": challenge})
+        match_id = a.last("duel.state")["match"]["id"]
+        await duel_ws._ready(member("a", "A"), {"game": match_id})
+        await duel_ws._ready(member("b", "B"), {"game": match_id})
+
+        match = duel_ws.table.matches[match_id]
+        first = match["game"]["turn"]
+        shooter = member("a", "A") if first == 0 else member("b", "B")
+        before = len(a.sent)
+        await duel_ws._action(
+            shooter, {"game": match_id, "action": {"kind": "shoot", "at": "self"}}
+        )
+        assert a.last("duel.error") is None
+        assert any(p["type"] == "duel.state" for p in a.sent[before:])
+        events = [p["event"]["kind"] for p in a.sent[before:] if p["type"] == "duel.event"]
+        assert "shot" in events
+
+    run(scenario())
+
+
+def test_an_action_from_the_wrong_seat_is_refused_and_changes_nothing():
+    async def scenario():
+        a, b = two_seats()
+        await duel_ws._invite(member("a", "A"), {"to": "b"})
+        challenge = b.last("duel.invited")["challenge"]["id"]
+        await duel_ws._accept(member("b", "B"), {"challenge": challenge})
+        match_id = a.last("duel.state")["match"]["id"]
+        await duel_ws._ready(member("a", "A"), {"game": match_id})
+        await duel_ws._ready(member("b", "B"), {"game": match_id})
+
+        match = duel_ws.table.matches[match_id]
+        waiting = member("b", "B") if match["game"]["turn"] == 0 else member("a", "A")
+        socket = b if match["game"]["turn"] == 0 else a
+        before = len(socket.sent)
+        await duel_ws._action(
+            waiting, {"game": match_id, "action": {"kind": "shoot", "at": "other"}}
+        )
+        error = socket.last("duel.error")
+        assert error is not None and error["code"] == duel_ws.ERRORS["NOT_YOUR_TURN"]
+        assert not any(p["type"] == "duel.state" for p in socket.sent[before:])
+
+    run(scenario())
+
+
+def test_leaving_ends_the_match_for_both_and_names_the_other_seat():
+    async def scenario():
+        a, b = two_seats()
+        await duel_ws._invite(member("a", "A"), {"to": "b"})
+        challenge = b.last("duel.invited")["challenge"]["id"]
+        await duel_ws._accept(member("b", "B"), {"challenge": challenge})
+        match_id = a.last("duel.state")["match"]["id"]
+        await duel_ws._leave(member("a", "A"), {"game": match_id})
+
+        ended = b.last("duel.ended")
+        assert ended is not None and ended["winner"] == 1, (
+            "seat one takes a match seat zero walked out of"
+        )
+        assert match_id not in duel_ws.table.matches, "and the table is free again"
+
+    run(scenario())
+
+
+def test_a_declined_invite_tells_the_host():
+    async def scenario():
+        a, b = two_seats()
+        await duel_ws._invite(member("a", "A"), {"to": "b"})
+        challenge = b.last("duel.invited")["challenge"]["id"]
+        await duel_ws._decline(member("b", "B"), {"challenge": challenge})
+        error = a.last("duel.error")
+        assert error is not None and error["code"] == duel_ws.ERRORS["INVITE_DECLINED"]
+        assert not duel_ws.table.matches, "a decline makes no match"
+
+    run(scenario())

@@ -1,9 +1,15 @@
 /*
  * sound.js — the office's audio.
  *
- * Everything is synthesised in the browser, so the build still carries no
- * audio files: a quiet low room tone and a handful of short interface sounds. One master gain
- * controls all of it, which is what the header's Sound button drives.
+ * The room tone and every interface sound are synthesised in the browser. The one
+ * audio file the app carries is the duel room's theme, which is served as a file
+ * from public/audio/ and routed through this graph rather than played on its own
+ * element, so the header's Sound button and the room's own levels all still
+ * apply to it.
+ *
+ * One master gain controls all of it, which is what the header's Sound button
+ * drives. Under it sit three buses: the room tone, the effects, and the duel
+ * room's music, which is deliberately the quietest of the three.
  *
  * Browsers refuse to start audio before the user touches the page, so the
  * context is created on the first gesture and everything else waits for it.
@@ -17,9 +23,24 @@ const state = {
   reverb: null,
   analyser: null,
   voices: [],
+  music: null,
+  musicEl: null,
+  musicWanted: false,
+  musicBlocked: false,
   enabled: true,
   ready: false,
 };
+
+/* The duel room's theme, as a file next to the bundle, never as a data URL: it
+ * is 710 KB of 192 kbps mp3 and inlining it would put it in the JS bundle and
+ * the parsed document. BASE_URL is './' in the build and '/' in dev, and
+ * resolving against the page keeps both pointing at the file the server has. */
+const MUSIC_FILE = 'audio/duel-theme.mp3';
+
+/* 0.08 on its own bus, against 0.9 for the effects and a master of 0.8: about
+ * 11 dB under the effects, which is atmosphere you can talk over rather than a
+ * track competing with the shells. */
+const MUSIC_GAIN = 0.08;
 
 function now() {
   return state.ctx ? state.ctx.currentTime : 0;
@@ -113,6 +134,13 @@ function build() {
     state.sfx.gain.value = 0.9;
     state.sfx.connect(state.master);
 
+    /* the music bus: the theme goes through this and then the master, so the
+       Sound button mutes it and nothing here can outrank the effects */
+    state.music = state.ctx.createGain();
+    state.music.gain.value = MUSIC_GAIN;
+    state.music.connect(state.master);
+    wireElement();
+
     startRoomTone();
     state.ready = true;
     return true;
@@ -126,6 +154,9 @@ export function unlock() {
   if (!build()) return;
   if (state.ctx.state === 'suspended') state.ctx.resume().catch(() => {});
   applyGain();
+  /* a member who walked into the room before touching anything has been
+     waiting for exactly this gesture */
+  if (state.musicWanted && state.enabled) startMusic();
 }
 
 function applyGain() {
@@ -146,6 +177,10 @@ export function setSound(on) {
   }
   applyGain();
   if (state.enabled && state.ctx.state === 'suspended') state.ctx.resume().catch(() => {});
+  /* the theme follows the same switch: muted means muted, and turning sound
+     back on inside the room resumes it without restarting the phrase */
+  if (!state.enabled) pauseMusic();
+  else if (state.musicWanted) startMusic();
 }
 
 export function isSoundOn() {
@@ -207,6 +242,112 @@ export const play = {
   },
   error: () => blip(200, 240, 'triangle', 0.05, 150),
 };
+
+/* ---- the duel room's theme -------------------------------------------- */
+
+function musicElement() {
+  if (state.musicEl) return state.musicEl;
+  if (typeof Audio === 'undefined') return null;
+  try {
+    const el = new Audio();
+    el.src = new URL(`${import.meta.env.BASE_URL}${MUSIC_FILE}`, window.location.href).href;
+    el.loop = true;          // rendered seamless, so the join is inaudible
+    el.preload = 'auto';
+    el.volume = 1;           // the bus owns the level, not the element
+    state.musicEl = el;
+    return el;
+  } catch {
+    return null;
+  }
+}
+
+/* The element must be routed through the music bus before it is ever played,
+ * or it would play straight to the speakers at full volume and the Sound button
+ * would not touch it. */
+function wireElement() {
+  const el = musicElement();
+  if (!el || !state.ctx || !state.music || el.__wired) return;
+  try {
+    const src = state.ctx.createMediaElementSource(el);
+    src.connect(state.music);
+    el.__wired = true;
+  } catch {
+    /* a second source for one element is an error, not a reason to break the
+       page: the element is already routed */
+  }
+}
+
+function startMusic() {
+  const el = musicElement();
+  if (!el || !state.ready) return;
+  wireElement();
+  const p = el.play();
+  /* Autoplay is still refused on some browsers even after a gesture. Fail
+   * silently: no throw, no unhandled rejection, and the next gesture tries
+   * again rather than leaving a dead control. */
+  if (p && typeof p.catch === 'function') {
+    p.catch(() => {
+      state.musicBlocked = true;
+      el.pause();
+    });
+  }
+}
+
+/* Muting is a pause, not a rewind: turning the sound back on inside the room
+ * picks the phrase up where it was. Only leaving the room rewinds. */
+function pauseMusic() {
+  const el = state.musicEl;
+  if (!el) return;
+  try {
+    el.pause();
+  } catch {
+    /* nothing to stop */
+  }
+}
+
+function stopMusic() {
+  const el = state.musicEl;
+  if (!el) return;
+  try {
+    el.pause();
+    el.currentTime = 0;
+  } catch {
+    /* nothing to stop */
+  }
+}
+
+/* A member walked into the duel room. Every entry starts the theme from the
+ * beginning, so it never begins mid-phrase. */
+export function musicEnter() {
+  state.musicWanted = true;
+  state.musicBlocked = false;
+  const el = musicElement();
+  if (el) {
+    try {
+      el.currentTime = 0;
+    } catch {
+      /* the file is not seekable yet; play() still starts it at the top */
+    }
+  }
+  if (!state.ready || !state.enabled) return;   // waits for unlock() or the toggle
+  startMusic();
+}
+
+/* And walked out: stop it and rewind, so the next entry is a clean start. */
+export function musicLeave() {
+  state.musicWanted = false;
+  stopMusic();
+}
+
+/* What the room can show if it ever needs to say why there is no music. */
+export function musicState() {
+  return {
+    wanted: state.musicWanted,
+    blocked: state.musicBlocked,
+    playing: !!(state.musicEl && !state.musicEl.paused),
+    gain: state.music ? state.music.gain.value : -1,
+  };
+}
 
 /* Quiet the office while the tab is in the background. */
 if (typeof document !== 'undefined') {

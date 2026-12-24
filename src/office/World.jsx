@@ -10,6 +10,7 @@
 import { createContext, useContext } from 'react';
 import { Html } from '@react-three/drei';
 import { ROOMS, roomChairs } from '../lib/meeting.js';
+import DuelRoom from '../components/office/DuelRoom.jsx';
 
 /* The dressing room shows the same world, but without the zone labels. */
 export const WorldLabels = createContext(true);
@@ -436,6 +437,10 @@ export default function World({ meetOpen = false }) {
       <Gym />
       <Pool />
       <Padel />
+      {/* the duel room: north of the office, out of its north door. The shell
+          only - the invite panel, the atmosphere and the match are their own
+          pieces, and they plug into what DuelRoom exports. */}
+      <DuelRoom />
     </group>
   );
 }

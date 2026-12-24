@@ -23,6 +23,7 @@ from .api import (
     auth,
     board,
     desktop,
+    duel_ws,
     files,
     health,
     live_meetings,
@@ -202,6 +203,7 @@ def create_app() -> FastAPI:
         desktop,
         files,
         tt,
+        duel_ws,
         ws,
     )
     for module in modules:

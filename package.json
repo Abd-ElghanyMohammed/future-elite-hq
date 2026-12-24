@@ -9,13 +9,21 @@
     "preview": "vite preview",
     "test:tt": "node tools/tt-rules.test.mjs",
     "test:build": "node tools/build-output.test.mjs",
-    "test": "npm run test:refs && npm run test:tt && npm run test:rally && npm run test:pose && npm run test:net && npm run test:link && npm run test:due && npm run test:build",
+    "test": "node tools/run-suites.mjs",
     "test:rally": "node tools/tt-rally.test.mjs",
     "test:pose": "node tools/tt-pose.test.mjs",
     "test:link": "node tools/tt-link.test.mjs",
     "test:net": "node tools/tt-net.test.mjs",
     "test:due": "node tools/tasks-due.test.mjs",
-    "test:refs": "node tools/check-refs.mjs"
+    "test:refs": "node tools/check-refs.mjs",
+    "test:duel": "node tools/run-suites.mjs --only duel",
+    "test:duel:protocol": "node tools/duel-protocol.test.mjs",
+    "test:duel:client": "node tools/duel-client.test.mjs",
+    "test:duel:film": "node tools/duel-film-clearance.mjs",
+    "test:duel:music": "node tools/duel-music.test.mjs",
+    "test:duel:reach": "node tools/duel-reach.test.mjs",
+    "test:duel:models": "node tools/duel-models.test.mjs",
+    "test:duel:placement": "node tools/duel-placement.test.mjs"
   },
   "dependencies": {
     "@react-three/drei": "9.114.3",
