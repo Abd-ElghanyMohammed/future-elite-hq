@@ -1,0 +1,274 @@
+"""The match around a round: best of three, the rules each round is played
+under, who holds the gun on each load, and what a seat that goes away costs.
+
+A port of `src/office/duelMatch.js`. `duel.py` is one round and knows nothing
+about rounds two and three; this is the layer that counts them.
+"""
+
+from __future__ import annotations
+
+import copy
+
+from .duel import (
+    ITEMS,
+    close_steal,
+    mark_seated,
+    new_game,
+    pause,
+    public_view,
+    resume,
+    start,
+    take_seat,
+)
+from .duel import RULES as DUEL_RULES
+
+ITEMS_PER_LOAD = [0, 2, 4]
+HP_BY_ROUND = [2, 3, 4]
+
+BASE_ITEMS = ["cigarettes", "cuffs", "glass", "beer", "saw"]
+LATER_ITEMS = ["adrenaline", "phone", "inverter"]
+MULTIPLAYER_POOL = ["cigarettes", "glass", "beer", "saw", "cuffs"]
+MULTIPLAYER_LATER = ["adrenaline", "phone", "inverter"]
+
+INVITE_SECONDS = 60
+STEAL_SECONDS = 7
+
+MATCH = {
+    "bestOf": 3,
+    "hpByRound": HP_BY_ROUND,
+    "itemsPerLoadByRound": ITEMS_PER_LOAD,
+    "advancedFromRound": 3,
+    "itemSlots": 4,
+    "holdSeconds": 60,
+}
+
+PHASES = ["lobby", "playing", "between", "over", "cancelled"]
+
+
+def new_match(*, id: str | None = None, now: int = 0) -> dict:
+    return {
+        "id": id,
+        "bestOf": MATCH["bestOf"],
+        "phase": "lobby",
+        "round": 1,
+        "roundWins": [0, 0],
+        "rounds": [],
+        "seats": [
+            {"index": 0, "memberId": None, "name": ""},
+            {"index": 1, "memberId": None, "name": ""},
+        ],
+        "coin": None,
+        "loadsPlayed": 0,
+        "game": None,
+        "away": [None, None],
+        "invitedAt": None,
+        "cancelledBy": None,
+        "winner": None,
+        "updatedAt": now,
+    }
+
+
+def round_rules(match: dict) -> dict:
+    """The rules this round is played under."""
+    round_no = max(1, min(MATCH["bestOf"], match["round"]))
+    hp = MATCH["hpByRound"][min(round_no, len(MATCH["hpByRound"])) - 1]
+    per_load = MATCH["itemsPerLoadByRound"][min(round_no, len(MATCH["itemsPerLoadByRound"])) - 1]
+    advanced = round_no >= MATCH["advancedFromRound"]
+    return {
+        "hp": hp,
+        "hpMax": hp,
+        "faded": DUEL_RULES["faded"],
+        "itemsPerLoad": per_load,
+        "items": [*MULTIPLAYER_POOL, *MULTIPLAYER_LATER] if advanced else list(MULTIPLAYER_POOL),
+        "itemSlots": MATCH["itemSlots"],
+        "damage": {"live": 1, "sawed": 2},
+    }
+
+
+def holder_for_load(match: dict) -> int:
+    """Who holds the gun: the coin for the first load, then strictly alternating."""
+    coin = 0 if match["coin"] is None else match["coin"]
+    return (coin + match["loadsPlayed"]) % 2
+
+
+def load_started(match: dict, now: int | None = None) -> dict:
+    stamp = match["updatedAt"] if now is None else now
+    return {**match, "loadsPlayed": match["loadsPlayed"] + 1, "updatedAt": stamp}
+
+
+def coin_for(rng) -> int:
+    """The toss: only the server calls this, once, and the result is `match.coin`."""
+    return 0 if rng() < 0.5 else 1
+
+
+def take_seat_in_match(
+    match: dict, seat: int, *, member_id: str, name: str = "", now: int | None = None
+) -> dict:
+    if seat not in (0, 1) or match["phase"] != "lobby" or not member_id:
+        return match
+    if any(s["memberId"] == member_id and s["index"] != seat for s in match["seats"]):
+        return match
+    next_match = copy.deepcopy(match)
+    next_match["seats"][seat] = {"index": seat, "memberId": member_id, "name": name}
+    stamp = match["updatedAt"] if now is None else now
+    if next_match["invitedAt"] is None and any(s["memberId"] for s in next_match["seats"]):
+        next_match["invitedAt"] = stamp
+    return next_match
+
+
+def seats_full(match: dict) -> bool:
+    return all(s["memberId"] for s in match["seats"])
+
+
+def seat_of_member(match: dict, member_id: str) -> int | None:
+    for seat in match["seats"]:
+        if seat["memberId"] == member_id:
+            return seat["index"]
+    return None
+
+
+def begin_round(
+    match: dict, *, tube: list, now: int | None = None, rng=None
+) -> tuple[dict, str | None]:
+    """Put a load in and begin the round. The caller supplies the tube and the toss."""
+    if match["phase"] not in ("lobby", "between"):
+        return match, "not between rounds"
+    if not seats_full(match):
+        return match, "both seats are not taken"
+    round_no = match["round"] + 1 if match["phase"] == "between" else 1
+    coin = coin_for(rng) if match["coin"] is None else match["coin"]
+    stamp = match["updatedAt"] if now is None else now
+    base = {**match, "round": round_no, "coin": coin, "phase": "playing", "winner": None}
+
+    game = new_game(id=f"{match['id'] or 'match'}:r{round_no}", rules=round_rules(base), now=stamp)
+    for seat in (0, 1):
+        who = match["seats"][seat]
+        game = take_seat(game, seat, member_id=who["memberId"], name=who["name"], now=stamp)
+        game = mark_seated(game, seat, stamp)
+    state, problem = start(game, tube=tube, first=holder_for_load(base), now=stamp)
+    if problem:
+        return match, problem
+    return load_started({**base, "game": state}, stamp), None
+
+
+def round_finished(match: dict, now: int | None = None) -> dict:
+    """The round has ended: bank it, and say whether that was the match."""
+    game = match["game"]
+    if not game or game["phase"] != "over":
+        return match
+    winner = game["winner"]
+    if winner not in (0, 1):
+        return match
+    round_wins = list(match["roundWins"])
+    round_wins[winner] += 1
+    rounds = [*match["rounds"], {"round": match["round"], "winner": winner}]
+    done = round_wins[winner] >= (match["bestOf"] + 1) // 2
+    return {
+        **match,
+        "roundWins": round_wins,
+        "rounds": rounds,
+        "phase": "over" if done else "between",
+        "winner": winner if done else None,
+        "updatedAt": match["updatedAt"] if now is None else now,
+    }
+
+
+def match_winner(match: dict) -> int | None:
+    return match["winner"]
+
+
+def invite_expired(match: dict, now: int) -> dict:
+    if match["phase"] != "lobby" or match["invitedAt"] is None:
+        return match
+    if now < match["invitedAt"] + INVITE_SECONDS * 1000:
+        return match
+    return {**match, "phase": "cancelled", "updatedAt": now}
+
+
+def cancel_invite(match: dict, seat: int, now: int | None = None) -> dict:
+    if match["phase"] != "lobby" or seat not in (0, 1):
+        return match
+    if not match["seats"][seat]["memberId"] or match["seats"][1 - seat]["memberId"]:
+        return match
+    stamp = match["updatedAt"] if now is None else now
+    return {**match, "phase": "cancelled", "cancelledBy": seat, "updatedAt": stamp}
+
+
+def away(match: dict, seat: int, now: int) -> dict:
+    """Hold the seat for sixty seconds and pause the round where it is."""
+    if seat not in (0, 1) or match["phase"] in ("over", "cancelled") or match["away"][seat]:
+        return match
+    held = list(match["away"])
+    held[seat] = {"since": now, "deadline": now + MATCH["holdSeconds"] * 1000}
+    both = bool(held[0] and held[1])
+    game = match["game"]
+    if game and game["steal"]:
+        game = close_steal(game, now)
+    if game and game["phase"] == "turn":
+        game = pause(game, seat, "away", now)
+    return {
+        **match,
+        "away": held,
+        "game": game,
+        "phase": "cancelled" if both else match["phase"],
+        "winner": None if both else match["winner"],
+        "updatedAt": now,
+    }
+
+
+def back(match: dict, seat: int, now: int | None = None) -> dict:
+    if seat not in (0, 1) or not match["away"][seat]:
+        return match
+    held = list(match["away"])
+    held[seat] = None
+    game = match["game"]
+    if (
+        game
+        and game["phase"] == "paused"
+        and (not game.get("paused") or game["paused"]["seat"] == seat)
+    ):
+        game = resume(game, now)
+    return {
+        **match,
+        "away": held,
+        "game": game,
+        "updatedAt": match["updatedAt"] if now is None else now,
+    }
+
+
+def check_hold(match: dict, now: int) -> dict:
+    """Called on a timer: a held seat whose sixty seconds are up forfeits."""
+    if match["phase"] in ("over", "cancelled"):
+        return match
+    late = next((i for i, a in enumerate(match["away"]) if a and now >= a["deadline"]), None)
+    if late is None:
+        return match
+    return {**match, "phase": "over", "winner": 1 - late, "updatedAt": now}
+
+
+def match_view(match: dict, seat: int | None = None) -> dict:
+    """The whole match as one screen sees it, the round redacted for this seat."""
+    you = seat if seat in (0, 1) else None
+    rules = round_rules(match)
+    return {
+        "id": match["id"],
+        "phase": match["phase"],
+        "bestOf": match["bestOf"],
+        "round": match["round"],
+        "roundWins": list(match["roundWins"]),
+        "rounds": [dict(r) for r in match["rounds"]],
+        "winner": match["winner"],
+        "you": you,
+        "seats": [dict(s) for s in match["seats"]],
+        "holdSeconds": MATCH["holdSeconds"],
+        "inviteSeconds": INVITE_SECONDS,
+        "stealSeconds": STEAL_SECONDS,
+        "cancelledBy": match["cancelledBy"],
+        "away": [
+            {"seat": i, "until": a["deadline"]} if a else None for i, a in enumerate(match["away"])
+        ],
+        "rules": rules,
+        "items": [i for i in rules["items"] if i in ITEMS],
+        "game": public_view(match["game"], you) if match["game"] else None,
+        "updatedAt": match["updatedAt"],
+    }

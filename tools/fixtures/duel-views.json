@@ -1,0 +1,721 @@
+{
+  "matchView onlooker": {
+    "away": [
+      {
+        "seat": 0,
+        "until": 61300
+      },
+      null
+    ],
+    "bestOf": 3,
+    "cancelledBy": null,
+    "game": {
+      "called": null,
+      "chamber": null,
+      "cuffed": 1,
+      "ejected": "blank",
+      "id": "match-redaction:r2",
+      "jammed": null,
+      "legal": [],
+      "load": 1,
+      "log": [
+        {
+          "at": 1000,
+          "detail": "6 shells",
+          "kind": "load",
+          "seat": null
+        },
+        {
+          "at": 1200,
+          "detail": "live",
+          "kind": "shot",
+          "seat": 0
+        }
+      ],
+      "paused": {
+        "at": 1300,
+        "reason": "away",
+        "seat": 0
+      },
+      "phase": "paused",
+      "rules": {
+        "damage": {
+          "live": 1,
+          "sawed": 2
+        },
+        "faded": 0,
+        "hpMax": 3,
+        "itemSlots": 4
+      },
+      "sawed": true,
+      "seats": [
+        {
+          "faded": 0,
+          "hp": 3,
+          "hpMax": 3,
+          "index": 0,
+          "items": [
+            "beer",
+            "glass"
+          ],
+          "memberId": "m-a",
+          "name": "A",
+          "seated": true
+        },
+        {
+          "faded": 0,
+          "hp": 2,
+          "hpMax": 3,
+          "index": 1,
+          "items": [
+            "saw"
+          ],
+          "memberId": "m-b",
+          "name": "B",
+          "seated": true
+        }
+      ],
+      "steal": null,
+      "tube": {
+        "blank": 3,
+        "left": 6,
+        "live": 3
+      },
+      "turn": 1,
+      "updatedAt": 1300,
+      "winner": null,
+      "you": null
+    },
+    "holdSeconds": 60,
+    "id": "match-redaction",
+    "inviteSeconds": 60,
+    "items": [
+      "cigarettes",
+      "glass",
+      "beer",
+      "saw",
+      "cuffs"
+    ],
+    "phase": "playing",
+    "round": 2,
+    "roundWins": [
+      0,
+      0
+    ],
+    "rounds": [],
+    "rules": {
+      "damage": {
+        "live": 1,
+        "sawed": 2
+      },
+      "faded": 0,
+      "hp": 3,
+      "hpMax": 3,
+      "itemSlots": 4,
+      "items": [
+        "cigarettes",
+        "glass",
+        "beer",
+        "saw",
+        "cuffs"
+      ],
+      "itemsPerLoad": 2
+    },
+    "seats": [
+      {
+        "index": 0,
+        "memberId": "m-a",
+        "name": "A"
+      },
+      {
+        "index": 1,
+        "memberId": "m-b",
+        "name": "B"
+      }
+    ],
+    "stealSeconds": 7,
+    "updatedAt": 1000,
+    "winner": null,
+    "you": null
+  },
+  "matchView seat 0": {
+    "away": [
+      {
+        "seat": 0,
+        "until": 61300
+      },
+      null
+    ],
+    "bestOf": 3,
+    "cancelledBy": null,
+    "game": {
+      "called": null,
+      "chamber": "live",
+      "cuffed": 1,
+      "ejected": "blank",
+      "id": "match-redaction:r2",
+      "jammed": null,
+      "legal": [],
+      "load": 1,
+      "log": [
+        {
+          "at": 1000,
+          "detail": "6 shells",
+          "kind": "load",
+          "seat": null
+        },
+        {
+          "at": 1200,
+          "detail": "live",
+          "kind": "shot",
+          "seat": 0
+        }
+      ],
+      "paused": {
+        "at": 1300,
+        "reason": "away",
+        "seat": 0
+      },
+      "phase": "paused",
+      "rules": {
+        "damage": {
+          "live": 1,
+          "sawed": 2
+        },
+        "faded": 0,
+        "hpMax": 3,
+        "itemSlots": 4
+      },
+      "sawed": true,
+      "seats": [
+        {
+          "faded": 0,
+          "hp": 3,
+          "hpMax": 3,
+          "index": 0,
+          "items": [
+            "beer",
+            "glass"
+          ],
+          "memberId": "m-a",
+          "name": "A",
+          "seated": true
+        },
+        {
+          "faded": 0,
+          "hp": 2,
+          "hpMax": 3,
+          "index": 1,
+          "items": [
+            "saw"
+          ],
+          "memberId": "m-b",
+          "name": "B",
+          "seated": true
+        }
+      ],
+      "steal": null,
+      "tube": {
+        "blank": 3,
+        "left": 6,
+        "live": 3
+      },
+      "turn": 1,
+      "updatedAt": 1300,
+      "winner": null,
+      "you": 0
+    },
+    "holdSeconds": 60,
+    "id": "match-redaction",
+    "inviteSeconds": 60,
+    "items": [
+      "cigarettes",
+      "glass",
+      "beer",
+      "saw",
+      "cuffs"
+    ],
+    "phase": "playing",
+    "round": 2,
+    "roundWins": [
+      0,
+      0
+    ],
+    "rounds": [],
+    "rules": {
+      "damage": {
+        "live": 1,
+        "sawed": 2
+      },
+      "faded": 0,
+      "hp": 3,
+      "hpMax": 3,
+      "itemSlots": 4,
+      "items": [
+        "cigarettes",
+        "glass",
+        "beer",
+        "saw",
+        "cuffs"
+      ],
+      "itemsPerLoad": 2
+    },
+    "seats": [
+      {
+        "index": 0,
+        "memberId": "m-a",
+        "name": "A"
+      },
+      {
+        "index": 1,
+        "memberId": "m-b",
+        "name": "B"
+      }
+    ],
+    "stealSeconds": 7,
+    "updatedAt": 1000,
+    "winner": null,
+    "you": 0
+  },
+  "matchView seat 1": {
+    "away": [
+      {
+        "seat": 0,
+        "until": 61300
+      },
+      null
+    ],
+    "bestOf": 3,
+    "cancelledBy": null,
+    "game": {
+      "called": null,
+      "chamber": null,
+      "cuffed": 1,
+      "ejected": "blank",
+      "id": "match-redaction:r2",
+      "jammed": null,
+      "legal": [],
+      "load": 1,
+      "log": [
+        {
+          "at": 1000,
+          "detail": "6 shells",
+          "kind": "load",
+          "seat": null
+        },
+        {
+          "at": 1200,
+          "detail": "live",
+          "kind": "shot",
+          "seat": 0
+        }
+      ],
+      "paused": {
+        "at": 1300,
+        "reason": "away",
+        "seat": 0
+      },
+      "phase": "paused",
+      "rules": {
+        "damage": {
+          "live": 1,
+          "sawed": 2
+        },
+        "faded": 0,
+        "hpMax": 3,
+        "itemSlots": 4
+      },
+      "sawed": true,
+      "seats": [
+        {
+          "faded": 0,
+          "hp": 3,
+          "hpMax": 3,
+          "index": 0,
+          "items": [
+            "beer",
+            "glass"
+          ],
+          "memberId": "m-a",
+          "name": "A",
+          "seated": true
+        },
+        {
+          "faded": 0,
+          "hp": 2,
+          "hpMax": 3,
+          "index": 1,
+          "items": [
+            "saw"
+          ],
+          "memberId": "m-b",
+          "name": "B",
+          "seated": true
+        }
+      ],
+      "steal": null,
+      "tube": {
+        "blank": 3,
+        "left": 6,
+        "live": 3
+      },
+      "turn": 1,
+      "updatedAt": 1300,
+      "winner": null,
+      "you": 1
+    },
+    "holdSeconds": 60,
+    "id": "match-redaction",
+    "inviteSeconds": 60,
+    "items": [
+      "cigarettes",
+      "glass",
+      "beer",
+      "saw",
+      "cuffs"
+    ],
+    "phase": "playing",
+    "round": 2,
+    "roundWins": [
+      0,
+      0
+    ],
+    "rounds": [],
+    "rules": {
+      "damage": {
+        "live": 1,
+        "sawed": 2
+      },
+      "faded": 0,
+      "hp": 3,
+      "hpMax": 3,
+      "itemSlots": 4,
+      "items": [
+        "cigarettes",
+        "glass",
+        "beer",
+        "saw",
+        "cuffs"
+      ],
+      "itemsPerLoad": 2
+    },
+    "seats": [
+      {
+        "index": 0,
+        "memberId": "m-a",
+        "name": "A"
+      },
+      {
+        "index": 1,
+        "memberId": "m-b",
+        "name": "B"
+      }
+    ],
+    "stealSeconds": 7,
+    "updatedAt": 1000,
+    "winner": null,
+    "you": 1
+  },
+  "publicView onlooker": {
+    "called": null,
+    "chamber": null,
+    "cuffed": 1,
+    "ejected": "blank",
+    "id": "match-redaction:r2",
+    "jammed": null,
+    "legal": [],
+    "load": 1,
+    "log": [
+      {
+        "at": 1000,
+        "detail": "6 shells",
+        "kind": "load",
+        "seat": null
+      },
+      {
+        "at": 1200,
+        "detail": "live",
+        "kind": "shot",
+        "seat": 0
+      }
+    ],
+    "paused": {
+      "at": 1300,
+      "reason": "away",
+      "seat": 0
+    },
+    "phase": "paused",
+    "rules": {
+      "damage": {
+        "live": 1,
+        "sawed": 2
+      },
+      "faded": 0,
+      "hpMax": 3,
+      "itemSlots": 4
+    },
+    "sawed": true,
+    "seats": [
+      {
+        "faded": 0,
+        "hp": 3,
+        "hpMax": 3,
+        "index": 0,
+        "items": [
+          "beer",
+          "glass"
+        ],
+        "memberId": "m-a",
+        "name": "A",
+        "seated": true
+      },
+      {
+        "faded": 0,
+        "hp": 2,
+        "hpMax": 3,
+        "index": 1,
+        "items": [
+          "saw"
+        ],
+        "memberId": "m-b",
+        "name": "B",
+        "seated": true
+      }
+    ],
+    "steal": null,
+    "tube": {
+      "blank": 3,
+      "left": 6,
+      "live": 3
+    },
+    "turn": 1,
+    "updatedAt": 1300,
+    "winner": null,
+    "you": null
+  },
+  "publicView running": {
+    "called": null,
+    "chamber": null,
+    "cuffed": null,
+    "ejected": null,
+    "id": "match-running:r1",
+    "jammed": null,
+    "legal": [
+      {
+        "at": "self",
+        "kind": "shoot"
+      },
+      {
+        "at": "other",
+        "kind": "shoot"
+      }
+    ],
+    "load": 1,
+    "log": [
+      {
+        "at": 0,
+        "detail": "4 shells",
+        "kind": "load",
+        "seat": null
+      }
+    ],
+    "paused": null,
+    "phase": "turn",
+    "rules": {
+      "damage": {
+        "live": 1,
+        "sawed": 2
+      },
+      "faded": 0,
+      "hpMax": 2,
+      "itemSlots": 4
+    },
+    "sawed": false,
+    "seats": [
+      {
+        "faded": 0,
+        "hp": 2,
+        "hpMax": 2,
+        "index": 0,
+        "items": [],
+        "memberId": "m-a",
+        "name": "A",
+        "seated": true
+      },
+      {
+        "faded": 0,
+        "hp": 2,
+        "hpMax": 2,
+        "index": 1,
+        "items": [],
+        "memberId": "m-b",
+        "name": "B",
+        "seated": true
+      }
+    ],
+    "steal": null,
+    "tube": {
+      "blank": 2,
+      "left": 4,
+      "live": 2
+    },
+    "turn": 0,
+    "updatedAt": 0,
+    "winner": null,
+    "you": 0
+  },
+  "publicView seat 0": {
+    "called": null,
+    "chamber": "live",
+    "cuffed": 1,
+    "ejected": "blank",
+    "id": "match-redaction:r2",
+    "jammed": null,
+    "legal": [],
+    "load": 1,
+    "log": [
+      {
+        "at": 1000,
+        "detail": "6 shells",
+        "kind": "load",
+        "seat": null
+      },
+      {
+        "at": 1200,
+        "detail": "live",
+        "kind": "shot",
+        "seat": 0
+      }
+    ],
+    "paused": {
+      "at": 1300,
+      "reason": "away",
+      "seat": 0
+    },
+    "phase": "paused",
+    "rules": {
+      "damage": {
+        "live": 1,
+        "sawed": 2
+      },
+      "faded": 0,
+      "hpMax": 3,
+      "itemSlots": 4
+    },
+    "sawed": true,
+    "seats": [
+      {
+        "faded": 0,
+        "hp": 3,
+        "hpMax": 3,
+        "index": 0,
+        "items": [
+          "beer",
+          "glass"
+        ],
+        "memberId": "m-a",
+        "name": "A",
+        "seated": true
+      },
+      {
+        "faded": 0,
+        "hp": 2,
+        "hpMax": 3,
+        "index": 1,
+        "items": [
+          "saw"
+        ],
+        "memberId": "m-b",
+        "name": "B",
+        "seated": true
+      }
+    ],
+    "steal": null,
+    "tube": {
+      "blank": 3,
+      "left": 6,
+      "live": 3
+    },
+    "turn": 1,
+    "updatedAt": 1300,
+    "winner": null,
+    "you": 0
+  },
+  "publicView seat 1": {
+    "called": null,
+    "chamber": null,
+    "cuffed": 1,
+    "ejected": "blank",
+    "id": "match-redaction:r2",
+    "jammed": null,
+    "legal": [],
+    "load": 1,
+    "log": [
+      {
+        "at": 1000,
+        "detail": "6 shells",
+        "kind": "load",
+        "seat": null
+      },
+      {
+        "at": 1200,
+        "detail": "live",
+        "kind": "shot",
+        "seat": 0
+      }
+    ],
+    "paused": {
+      "at": 1300,
+      "reason": "away",
+      "seat": 0
+    },
+    "phase": "paused",
+    "rules": {
+      "damage": {
+        "live": 1,
+        "sawed": 2
+      },
+      "faded": 0,
+      "hpMax": 3,
+      "itemSlots": 4
+    },
+    "sawed": true,
+    "seats": [
+      {
+        "faded": 0,
+        "hp": 3,
+        "hpMax": 3,
+        "index": 0,
+        "items": [
+          "beer",
+          "glass"
+        ],
+        "memberId": "m-a",
+        "name": "A",
+        "seated": true
+      },
+      {
+        "faded": 0,
+        "hp": 2,
+        "hpMax": 3,
+        "index": 1,
+        "items": [
+          "saw"
+        ],
+        "memberId": "m-b",
+        "name": "B",
+        "seated": true
+      }
+    ],
+    "steal": null,
+    "tube": {
+      "blank": 3,
+      "left": 6,
+      "live": 3
+    },
+    "turn": 1,
+    "updatedAt": 1300,
+    "winner": null,
+    "you": 1
+  }
+}

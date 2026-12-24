@@ -26,7 +26,7 @@ const root = path.resolve(new URL('..', import.meta.url).pathname);
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 const scripts = pkg.scripts || {};
 
-const DUEL = ['test:duel:model', 'test:duel:rules', 'test:duel:match', 'test:duel:redaction'];
+const DUEL = ['test:duel:protocol'];
 const ENTRIES = new Set(['test', 'test:duel']);
 
 const onlyArg = process.argv.indexOf('--only');
