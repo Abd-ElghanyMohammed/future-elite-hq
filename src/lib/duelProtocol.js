@@ -45,6 +45,7 @@ export const ERRORS = {
   NO_SUCH_MEMBER: 'no_such_member',
   ALREADY_IN_GAME: 'already_in_game',
   INVITE_EXPIRED: 'invite_expired',
+  INVITE_DECLINED: 'invite_declined',
   RATE_LIMITED: 'rate_limited',
 };
 

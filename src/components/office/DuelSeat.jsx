@@ -33,7 +33,7 @@ function SeatAim({ anchor }) {
   return null;
 }
 
-export function DuelSeatView({ seat = 0, onStand = null, items = ['beer', 'cigarettes', 'glass', 'saw'] }) {
+export function DuelSeatView({ seat = 0, onStand = null, panel = null, items = ['beer', 'cigarettes', 'glass', 'saw'] }) {
   const anchor = useMemo(() => seatAnchor(seat), [seat]);
   if (!anchor) return null;
   return (
@@ -49,6 +49,7 @@ export function DuelSeatView({ seat = 0, onStand = null, items = ['beer', 'cigar
         <ambientLight intensity={0.32} />
         <DuelRoom items={items} />
       </Canvas>
+      {panel}
       {onStand && (
         <div className="duel-seat-actions">
           <button type="button" className="board-btn" onClick={onStand}>
@@ -67,7 +68,7 @@ export function DuelSeatView({ seat = 0, onStand = null, items = ['beer', 'cigar
  * would be looking at the office with nothing of the room in it. This is the
  * room from just inside its own door: the table in front, the lamp above it,
  * and the two things a member can do from here. */
-export function DuelStandingView({ onSit = null, onLeave = null, items = ['beer', 'cigarettes', 'glass', 'saw'] }) {
+export function DuelStandingView({ onSit = null, onLeave = null, panel = null, items = ['beer', 'cigarettes', 'glass', 'saw'] }) {
   const anchor = useMemo(
     () => ({ camera: [DUEL_DOOR.eye.x, DUEL_DOOR.eye.y, DUEL_DOOR.eye.z], lookAt: [DUEL_DOOR.lookAt.x, DUEL_DOOR.lookAt.y, DUEL_DOOR.lookAt.z] }),
     [],
@@ -85,6 +86,7 @@ export function DuelStandingView({ onSit = null, onLeave = null, items = ['beer'
         <ambientLight intensity={0.3} />
         <DuelRoom items={items} />
       </Canvas>
+      {panel}
       <div className="duel-seat-actions">
         {onSit && (
           <button type="button" className="board-btn" onClick={onSit}>

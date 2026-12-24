@@ -46,6 +46,15 @@ def rich_match() -> dict:
     return {**second, "game": game, "away": [{"since": 1300, "deadline": 61300}, None]}
 
 
+def running_match() -> dict:
+    """A match with a round in progress and seat 0 to move."""
+    match = new_match(id="match-running")
+    match = take_seat_in_match(match, 0, member_id="m-a", name="A", now=0)
+    match = take_seat_in_match(match, 1, member_id="m-b", name="B", now=0)
+    started, _problem = begin_round(match, tube=["live", "blank", "live", "blank"], rng=lambda: 0.1, now=0)
+    return started
+
+
 def running_view() -> dict:
     """A plain round with seat 0 to move, so the fixture carries a view that is
     not paused and therefore has legal actions in it."""
@@ -62,6 +71,7 @@ def views() -> dict:
     match = rich_match()
     return {
         "publicView running": running_view(),
+        "matchView running": match_view(running_match(), 0),
         "publicView seat 0": public_view(match["game"], 0),
         "publicView seat 1": public_view(match["game"], 1),
         "publicView onlooker": public_view(match["game"], None),

@@ -40,6 +40,7 @@ import World, { WORLD, ZONES, WorldFoliage, WorldLabels } from '../../office/Wor
 import { DuelFilmRig, filmMode } from './DuelFilm.jsx';
 import { DUEL_DOOR } from '../../office/duelPlan.js';
 import { DuelEntrance, DuelMusic, DuelNear, seatAnchor } from './DuelRoom.jsx';
+import DuelPanel from './DuelPanel.jsx';
 import { DuelSeatView, DuelStandingView } from './DuelSeat.jsx';
 import { meetingSeats, meetingRoomCentre, ROOMS } from '../../lib/meeting.js';
 import { uidForMember } from '../../lib/voice.js';
@@ -360,6 +361,7 @@ export default function OfficeScene({
           </Canvas>
       {!film && duelSeat === null && duelInside && (
         <DuelStandingView
+          panel={<DuelPanel active={duelInside || duelSeat !== null} me={me} />}
           onSit={() => {
             const anchor = seatAnchor(0);
             goTo({ x: anchor.position[0], z: anchor.position[2] });
@@ -383,7 +385,11 @@ export default function OfficeScene({
         </div>
       )}
       {!film && duelSeat !== null && (
-        <DuelSeatView seat={duelSeat} onStand={() => setDuelSeat(null)} />
+        <DuelSeatView
+          seat={duelSeat}
+          panel={<DuelPanel active me={me} />}
+          onStand={() => setDuelSeat(null)}
+        />
       )}
     </>
   );

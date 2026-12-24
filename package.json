@@ -18,6 +18,7 @@
     "test:refs": "node tools/check-refs.mjs",
     "test:duel": "node tools/run-suites.mjs --only duel",
     "test:duel:protocol": "node tools/duel-protocol.test.mjs",
+    "test:duel:client": "node tools/duel-client.test.mjs",
     "test:duel:film": "node tools/duel-film-clearance.mjs",
     "test:duel:music": "node tools/duel-music.test.mjs",
     "test:duel:reach": "node tools/duel-reach.test.mjs",
