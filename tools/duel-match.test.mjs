@@ -172,7 +172,11 @@ test('a rematch keeps the seats and starts again at round one', () => {
 });
 
 test('the view carries the score, the hold and a redacted round', () => {
-  const { match } = beginRound(ready(), { tube: TUBE, rng: fixed(0.1), now: 1000 });
+  /* rng 0.9 puts the coin on seat 1, so this view is the one holding the gun.
+   * The assertion about who may act is the point of the test, so it is set up
+   * rather than assumed - the earlier version took seat 0's view and expected
+   * seat 0 to have no actions, with a coin that had given seat 0 the gun. */
+  const { match } = beginRound(ready(), { tube: TUBE, rng: fixed(0.9), now: 1000 });
   const view = matchView(match, 1);
   assert.equal(view.round, 1);
   assert.deepEqual(view.roundWins, [0, 0]);
@@ -183,7 +187,21 @@ test('the view carries the score, the hold and a redacted round', () => {
   assert.deepEqual(view.game.tube, { left: 4, live: 2, blank: 2 });
   assert.ok(view.items.includes('beer'));
   assert.equal(matchView(match, 0).game.you, 0);
-  assert.deepEqual(matchView(match, 0).game.legal.length > 0, false, 'seat 0 is not on turn');
+  assert.ok(view.game.legal.length > 0, 'seat 1 holds the gun and may act');
+  assert.deepEqual(matchView(match, 0).game.legal, [], 'seat 0 may not act out of turn');
+});
+
+test('whichever way the coin falls, only the seat on turn may act', () => {
+  for (const [rng, holder] of [[0.1, 0], [0.9, 1]]) {
+    const { match } = beginRound(ready(), { tube: TUBE, rng: fixed(rng), now: 1000 });
+    assert.equal(match.coin, holder, `rng ${rng} puts the first load with seat ${holder}`);
+    assert.equal(match.game.turn, holder);
+    const mine = matchView(match, holder).game;
+    const theirs = matchView(match, 1 - holder).game;
+    assert.ok(mine.legal.length > 0, `seat ${holder} holds the gun and may act`);
+    assert.deepEqual(theirs.legal, [], `seat ${1 - holder} may not act out of turn`);
+    assert.equal(mine.chamber, null, 'and neither seat is shown the chambered shell');
+  }
 });
 
 test('a round view cannot be taken from a seat that is not in the match', () => {
