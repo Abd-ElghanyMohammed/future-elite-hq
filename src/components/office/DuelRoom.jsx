@@ -23,9 +23,11 @@ import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { drawFelt, FELT_COLOURS } from '../../office/duelFelt.js';
 import { useFrame } from '@react-three/fiber';
+import { Html } from '@react-three/drei';
 import { musicEnter, musicLeave } from '../../lib/sound.js';
 import DuelTableProps from './DuelProps.jsx';
 import {
+  DUEL_DOOR,
   DUEL_ROOM,
   DUEL_SEATS,
   DUEL_SPOT,
@@ -282,6 +284,62 @@ export function DuelChair({ x, z, facing = 0 }) {
   );
 }
 
+/* The way in, drawn where a member can actually see it.
+ *
+ * The room sits north of the office, and from the office camera its floor is
+ * behind the building's own north wall: in the frame and still invisible, which
+ * is why nobody could click their way to the table. The corridor floor at that
+ * door is hidden too - the corridor's own parapets are 2.1 m and the camera
+ * looks along it at 32 degrees, so a threshold painted on the floor is behind a
+ * wall. What is visible from the default view is the space above the door, so
+ * the marker is a hanging sign there: a warm panel with the room's name, its
+ * own light, and the panel itself as the click target.
+ *
+ * Clicking it walks the member through the office, out of the north door and
+ * into the room, where the standing view takes over. */
+export function DuelEntrance({ onEnter, label = 'DUEL ROOM' }) {
+  return (
+    <group position={[DUEL_DOOR.mark.x, 0, DUEL_DOOR.mark.z]}>
+      <group position={[0, DUEL_DOOR.sign.y, 0]}>
+        <mesh
+          onPointerUp={(e) => {
+            if (e && e.stopPropagation) e.stopPropagation();
+            if (onEnter) onEnter();
+          }}
+        >
+          <boxGeometry args={[2.7, 0.66, 0.07]} />
+          <meshStandardMaterial color="#241a12" emissive="#e8c07a" emissiveIntensity={0.35} roughness={0.5} metalness={0.1} />
+        </mesh>
+        <mesh position={[0, 0, 0.045]}>
+          <planeGeometry args={[2.5, 0.5]} />
+          <meshBasicMaterial color="#f3d9a6" transparent opacity={0.22} />
+        </mesh>
+        <Html position={[0, 0, 0.06]} center zIndexRange={[12, 0]} style={{ pointerEvents: 'none' }}>
+          <div
+            style={{
+              color: '#f6e3bd',
+              fontSize: 13,
+              letterSpacing: 2.8,
+              fontWeight: 700,
+              whiteSpace: 'nowrap',
+              fontFamily: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif',
+              textShadow: '0 1px 6px rgba(0,0,0,0.85)',
+            }}
+          >
+            {label}
+          </div>
+        </Html>
+      </group>
+      {/* a warm spill on the floor under it, so the eye is drawn up the
+          corridor even though the floor itself is behind the parapet */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.022, 0.3]}>
+        <planeGeometry args={[3.2, 2.0]} />
+        <meshBasicMaterial color="#8a6a3c" transparent opacity={0.3} />
+      </mesh>
+    </group>
+  );
+}
+
 /* The duel room's theme: it plays while a member is inside the room and not
  * anywhere else, so the office keeps its own ambience. Inside is the room's own
  * footprint less a margin, not a radius, because a circle either cuts the
@@ -313,18 +371,27 @@ export function DuelMusic({ me, posRef }) {
 /* Is this member standing at the table? Sampled every few frames, the same way
  * the table tennis and desk prompts are, because this only drives one button.
  * The invite piece owns the button: it renders it when onNear(true) arrives. */
-export function DuelNear({ me, posRef, onNear, radius = 3.2 }) {
+export function DuelNear({ me, posRef, onNear, radius = 4.5 }) {
   const tick = useRef(0);
   const last = useRef(null);
+  const lastIn = useRef(null);
   useFrame(() => {
     tick.current = (tick.current + 1) % 6;
     if (tick.current) return;
     const p = me && posRef && posRef.current ? posRef.current[me.id] : null;
+    /* Standing anywhere inside the room counts, not only on one spot near the
+     * table: a member eight units off the seat was still standing in the room
+     * and was offered nothing. The radius stays for the strip just outside the
+     * door, where the seat is still a few steps away. */
+    const inRoom = !!p
+      && Math.abs(p.x - DUEL_SPOT.x) < DUEL_ROOM.w / 2 - 0.4
+      && Math.abs(p.z - DUEL_SPOT.z) < DUEL_ROOM.d / 2 - 0.4;
     const d = p ? Math.hypot(p.x - DUEL_SPOT.x, p.z - DUEL_SPOT.z) : 99;
-    const near = d < radius;
-    if (near !== last.current) {
+    const near = inRoom || d < radius;
+    if (near !== last.current || inRoom !== lastIn.current) {
       last.current = near;
-      onNear && onNear(near);
+      lastIn.current = inRoom;
+      onNear && onNear(near, inRoom);
     }
   });
   return null;

@@ -76,6 +76,29 @@ export function seatAnchor(seat) {
 /* The coin that decides the first load: a real object that lies on the table and
  * gets tossed. This is where it rests, and where the toss starts from. The
  * result is the server's (duelMatch.js coinFor); the toss only presents it. */
+/* The way in. The room's door faces the office's north door 1.3 m away, so a
+ * member walks out of the building and straight into the room - but from the
+ * office camera the room is behind the building's own wall, so the way in has
+ * to be marked on the floor inside the building where it can be seen. These are
+ * the points that marker and the walk use. */
+export const DUEL_DOOR = {
+  /* the room's own doorway, in world coordinates */
+  x: DUEL_SPOT.x,
+  z: SOUTH,
+  /* the way in, marked over the office's north door from the inside. The floor
+     there is behind the corridor's own 2.1 m parapets from the office camera,
+     so the marker hangs above the door instead: sign.y is the height that
+     clears them (see tools/duel-reach.test.mjs, which walks the sight line). */
+  mark: { x: DUEL_SPOT.x, z: -13.7 },
+  sign: { y: 2.7 },
+  /* where a click on the way in walks the member to: inside the room, clear of
+     the door frame and facing the table */
+  inside: { x: DUEL_SPOT.x, z: SOUTH - 1.1 },
+  /* the standing view: just inside the door, looking at the felt */
+  eye: { x: DUEL_SPOT.x, y: 1.58, z: SOUTH - 0.95 },
+  lookAt: { x: DUEL_SPOT.x, y: 0.95, z: DUEL_SPOT.z },
+};
+
 export const DUEL_COIN = {
   x: DUEL_SPOT.x + 0.55,
   y: DUEL_TABLE.h + 0.03,

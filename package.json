@@ -21,7 +21,8 @@
     "test:duel:match": "node tools/duel-match.test.mjs",
     "test:duel:redaction": "node tools/duel-redaction.test.mjs",
     "test:duel:film": "node tools/duel-film-clearance.mjs",
-    "test:duel:music": "node tools/duel-music.test.mjs"
+    "test:duel:music": "node tools/duel-music.test.mjs",
+    "test:duel:reach": "node tools/duel-reach.test.mjs"
   },
   "dependencies": {
     "@react-three/drei": "9.114.3",

@@ -373,3 +373,40 @@ the header's Sound button and the app's own levels apply to it.
 
 `tools/duel-music.test.mjs` checks all of that at the source, since a browser is
 the one thing this repository's checks do not have.
+
+
+## The way in
+
+The room sits north of the office, and from the office camera its floor is
+invisible: the seat projects to (545, 185) at 800x450, inside the frame, but the
+sight line from the felt back toward the camera crosses the building's north wall
+at (5.6, 5.70) where the wall is 8.5 m tall. In the frame and still hidden -
+which is why nobody could click their way to the table.
+
+So the way in is marked where it can be seen. The building is drawn as a
+dollhouse: the walls on the camera's side are 2.1 m parapets and only the two far
+outer walls stand full height. A threshold painted on the corridor floor at the
+north door is behind those parapets - the sight line from that floor is stopped at
+y 1.67 by a 2.1 m wall - so the marker is a lit sign hanging over the door at
+(0, 2.7, -13.7), which projects to (514, 178) at 800x450 and is clear.
+
+- **The marker.** `DuelEntrance` in `DuelRoom.jsx`: a warm panel with the room's
+  name, its own glow, and the panel itself as the click target. It is not drawn
+  in film mode.
+- **The walk.** Clicking it walks the member to `DUEL_DOOR.inside`, inside the
+  room. `route()` in `collide.js` now sends a walk to the duel room out of the
+  office's north door and in through the room's own door; without that the route
+  was a straight line from the last room door and the body slid along the north
+  wall until the walk gave up.
+- **The view once inside.** The office camera cannot show the room, so being
+  inside its footprint opens `DuelStandingView` - the room from just inside its
+  own door, with "Sit at the table" and "Back to the office". It is the same
+  own-canvas pattern as the seated view.
+- **The seat prompt.** `DuelNear` offers the seat anywhere inside the room's
+  footprint, not on one spot: the farthest corner is 7.10 m from the table's
+  centre and is still offered. The 4.5 m radius remains for the threshold just
+  outside the door.
+
+`tools/duel-reach.test.mjs` computes all of this from the app's own framing code
+- the same `frameBox`, azimuth and elevation - and checks the marker's pixel, the
+occlusion, the walk and the prompt. It is arithmetic, not a screenshot.

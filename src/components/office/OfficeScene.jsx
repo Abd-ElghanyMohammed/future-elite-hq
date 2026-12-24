@@ -38,8 +38,9 @@ import {
 import { blocked, route as planRoute, setSeats as setCollisionSeats, step as collideStep } from '../../office/collide.js';
 import World, { WORLD, ZONES, WorldFoliage, WorldLabels } from '../../office/World.jsx';
 import { DuelFilmRig, filmMode } from './DuelFilm.jsx';
-import { DuelMusic, DuelNear, seatAnchor } from './DuelRoom.jsx';
-import { DuelSeatView } from './DuelSeat.jsx';
+import { DUEL_DOOR } from '../../office/duelPlan.js';
+import { DuelEntrance, DuelMusic, DuelNear, seatAnchor } from './DuelRoom.jsx';
+import { DuelSeatView, DuelStandingView } from './DuelSeat.jsx';
 import { meetingSeats, meetingRoomCentre, ROOMS } from '../../lib/meeting.js';
 import { uidForMember } from '../../lib/voice.js';
 
@@ -110,7 +111,15 @@ export default function OfficeScene({
    * happens once both seats are filled, is the match's business - this is the
    * room's, so it works before any match exists. */
   const [duelNear, setDuelNear] = useState(false);
+  const [duelInside, setDuelInside] = useState(false);
   const [duelSeat, setDuelSeat] = useState(null);
+  /* near is "the seat is offered", inside is "you are in the room": the room
+   * cannot be seen from the office camera, so being inside it opens its own
+   * view rather than leaving the member looking at a wall. */
+  const onDuelNear = useCallback((near, inside) => {
+    setDuelNear(!!near);
+    setDuelInside(!!inside);
+  }, []);
   return (
     <>
           <Canvas
@@ -336,7 +345,10 @@ export default function OfficeScene({
               <DeskNear me={me} seat={mySeat} posRef={posRef} onNear={setNearDesk} fallback={walkTo || mySeat} />
             )}
             <TtNear me={me} posRef={posRef} onNear={setNearTable} />
-            <DuelNear me={me} posRef={posRef} onNear={setDuelNear} />
+            <DuelNear me={me} posRef={posRef} onNear={onDuelNear} />
+            {/* the way in, marked on the floor of the office's north door,
+                because the room itself is behind that wall from this camera */}
+            {!film && <DuelEntrance onEnter={() => goTo(DUEL_DOOR.inside)} />}
             {/* the room's theme: in the room and nowhere else, and never in film
                 mode, because the clip is shot without music */}
             {!film && <DuelMusic me={me} posRef={posRef} />}
@@ -346,7 +358,17 @@ export default function OfficeScene({
 
             <ContactShadows position={[0, 0.02, 0]} opacity={0.35} scale={HALF_W * 2 + 10} blur={2.4} far={6} />
           </Canvas>
-      {!film && duelNear && duelSeat === null && (
+      {!film && duelSeat === null && duelInside && (
+        <DuelStandingView
+          onSit={() => {
+            const anchor = seatAnchor(0);
+            goTo({ x: anchor.position[0], z: anchor.position[2] });
+            setDuelSeat(0);
+          }}
+          onLeave={() => goTo({ x: DUEL_DOOR.mark.x, z: DUEL_DOOR.mark.z + 1.4 })}
+        />
+      )}
+      {!film && duelNear && duelSeat === null && !duelInside && (
         <div className="board-prompt duel-prompt">
           <button
             className="board-btn"

@@ -17,7 +17,7 @@
 import { useEffect, useMemo } from 'react';
 import { Canvas, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { seatAnchor } from '../../office/duelPlan.js';
+import { DUEL_DOOR, seatAnchor } from '../../office/duelPlan.js';
 import DuelRoom from './DuelRoom.jsx';
 
 /* Point the canvas's own camera at the other seat. This runs on the camera the
@@ -56,6 +56,47 @@ export function DuelSeatView({ seat = 0, onStand = null, items = ['beer', 'cigar
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+/* Standing in the room, before sitting down.
+ *
+ * The office camera cannot show this room - its floor is behind the building's
+ * north wall from that angle - so a member who walks in through the marked door
+ * would be looking at the office with nothing of the room in it. This is the
+ * room from just inside its own door: the table in front, the lamp above it,
+ * and the two things a member can do from here. */
+export function DuelStandingView({ onSit = null, onLeave = null, items = ['beer', 'cigarettes', 'glass', 'saw'] }) {
+  const anchor = useMemo(
+    () => ({ camera: [DUEL_DOOR.eye.x, DUEL_DOOR.eye.y, DUEL_DOOR.eye.z], lookAt: [DUEL_DOOR.lookAt.x, DUEL_DOOR.lookAt.y, DUEL_DOOR.lookAt.z] }),
+    [],
+  );
+  return (
+    <div className="duel-seat-view duel-standing-view" role="dialog" aria-label="In the duel room">
+      <Canvas
+        dpr={[1, 2]}
+        shadows
+        camera={{ position: anchor.camera, fov: 58, near: 0.05, far: 200 }}
+        gl={{ antialias: true }}
+      >
+        <SeatAim anchor={anchor} />
+        <color attach="background" args={['#0b0d10']} />
+        <ambientLight intensity={0.3} />
+        <DuelRoom items={items} />
+      </Canvas>
+      <div className="duel-seat-actions">
+        {onSit && (
+          <button type="button" className="board-btn" onClick={onSit}>
+            Sit at the table
+          </button>
+        )}
+        {onLeave && (
+          <button type="button" className="board-btn" onClick={onLeave}>
+            Back to the office
+          </button>
+        )}
+      </div>
     </div>
   );
 }
