@@ -67,3 +67,9 @@ def test_scripts_and_frames_stay_closed(client):
     assert directives["object-src"] == ["'none'"]
     assert directives["base-uri"] == ["'none'"]
     assert directives["default-src"] == ["'self'"]
+
+def test_blob_urls_may_be_fetched(client):
+    """A model's textures live inside the GLB, and three reads them by fetching a
+    blob: URL it builds itself. With blob: missing here that fetch is refused,
+    every map comes back null, and a screen shows its raw white factors."""
+    assert "blob:" in _directives(_policy(client))["connect-src"]

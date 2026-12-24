@@ -20,6 +20,7 @@
  * under the room's lamp, the model gets fixed, not this file.
  */
 import { useEffect, useState } from 'react';
+import { TextureLoader } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 /* The ids, in the order they were swapped in: the worst-reading code prop
@@ -79,6 +80,16 @@ export function loadModel(id) {
   const entry = { state: 'loading', scene: null, promise: null };
   cache.set(url, entry);
   const loader = new GLTFLoader();
+  /* The textures are inside the GLB, and three's loader decodes those by
+   * fetching a blob: URL it builds itself. The host serves a policy whose
+   * connect-src names no blob:, so that fetch is refused, every map comes back
+   * null, and a screen shows the raw white factors it was modelled with - a
+   * white rectangle instead of the readout. img-src does allow blob:, so the
+   * image loader reads the same bytes and the maps survive. */
+  loader.register((parser) => {
+    parser.textureLoader = new TextureLoader(parser.options.manager);
+    return { name: 'duel_image_textures' };
+  });
   entry.promise = new Promise((resolve) => {
     loader.load(
       url,
