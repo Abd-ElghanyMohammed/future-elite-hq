@@ -333,9 +333,19 @@ export function DuelNear({ me, posRef, onNear, radius = 4.5 }) {
      * table: a member eight units off the seat was still standing in the room
      * and was offered nothing. The radius stays for the strip just outside the
      * door, where the seat is still a few steps away. */
+    /* The room's footprint, plus the doorway itself. The way in walks a member
+     * to a point just inside the wall, but the walk stops on the door frame
+     * before it gets there, and with the footprint alone a member stood at the
+     * door of a room that never opened - a dead end with nothing on screen to
+     * explain it. Standing in the doorway is standing in the room, so the
+     * doorway counts as inside. */
+    const inDoorway = !!p
+      && Math.abs(p.x - DUEL_SPOT.x) < DUEL_ROOM.door / 2
+      && Math.abs(p.z - DUEL_SPOT.z) < DUEL_ROOM.d / 2 + 0.8;
     const inRoom = !!p
-      && Math.abs(p.x - DUEL_SPOT.x) < DUEL_ROOM.w / 2 - 0.4
-      && Math.abs(p.z - DUEL_SPOT.z) < DUEL_ROOM.d / 2 - 0.4;
+      && (inDoorway
+        || (Math.abs(p.x - DUEL_SPOT.x) < DUEL_ROOM.w / 2 - 0.4
+          && Math.abs(p.z - DUEL_SPOT.z) < DUEL_ROOM.d / 2 - 0.4));
     const d = p ? Math.hypot(p.x - DUEL_SPOT.x, p.z - DUEL_SPOT.z) : 99;
     const near = inRoom || d < radius;
     if (near !== last.current || inRoom !== lastIn.current) {
