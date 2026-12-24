@@ -131,10 +131,6 @@ function SeatedOpponent({ x, z, facing, up = false }) {
  * member's own out of the near edge, and neither needs a second code path. */
 const SHOT_HOLD_MS = 900;
 
-/* The glove's own tone. The forearm is a limb, so it wears the glove, not the
- * warm code-hand tint (#9a7558) that made it read as a table leg. */
-const GLOVE = '#c6c4bd';
-
 function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false }) {
   /* The hold: where a first-person weapon is actually seen. The resting hands
    * stay on the felt at the seat's own spot; when the weapon comes up, the
@@ -164,16 +160,12 @@ function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false }) {
           </mesh>
         </>
       )}
-      {up && (
-        /* A limb, not a slab: tapered from the wrist down to the cut, in the
-           glove's own pale tone rather than the dark sleeve, so the two lights
-           on the hold give it a lit edge and a shaded side. The old forearm was
-           a black box and read as a table leg. */
-        <mesh position={[0.095, -0.175, 0.60]} rotation={[0.10, 0, 0.06]} castShadow>
-          <cylinderGeometry args={[0.034, 0.048, 0.36, 16]} />
-          <meshLambertMaterial color={GLOVE} />
-        </mesh>
-      )}
+      {/* No forearm when the weapon is up. His word: the hand and nothing
+          else, the way the dealer's hand reads - a glove closed on the stock
+          with nothing under it. Every attempt at a limb (a black box, then a
+          tapered pale cylinder) read as a table leg or a pipe; the hand on its
+          own reads as a hand. The glove is capped at the wrist, so nothing
+          hollow shows. */}
       {!up && (
         <>
           {/* resting: two hands lying on the felt, close together and low, so
@@ -258,6 +250,12 @@ function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false }) {
 export const HOLD = { position: [-0.72, 0.78, 0.22], rotation: [-0.235, 0.355, 0] };
 
 export const GRIP_R = { position: [0.09, 0.075, 0.63], rotation: [Math.PI / 2, 0, 0] };
+/* The support hand, on the fore-end. Same rotation as the lead hand so both
+ * backs face the player and both read the same way; the left rig is the mirror
+ * of the right, so the same turn gives a mirrored grip - fingers over the top
+ * and round the far side, thumb on the near side. Placed in the hold's own
+ * frame, so it follows the weapon's yaw instead of being posed before it. */
+export const GRIP_L = { position: [0.09, 0.045, 0.9], rotation: [Math.PI / 2, 0, 0] };
 
 function CodeHands({ tint = '#8d6a52' }) {
   return (
@@ -281,17 +279,26 @@ function CodeHands({ tint = '#8d6a52' }) {
   );
 }
 
-/* One hand, the way the dealer holds it: on the stock wrist behind the
- * receiver, the back of the glove toward the player, the fingers over the top
- * and down the far side, the forearm coming up out of the bottom of the frame.
- * The support hand is gone - he settled that: one hand, not two. */
+/* Two hands, both cut at the wrist, no forearms on either.
+ *
+ * His word: two hands, not one, and palms and fingers only - nothing below the
+ * wrist in frame. The lead hand sits on the stock wrist behind the receiver
+ * with the back of the glove toward the player; the support hand sits forward
+ * on the fore-end, gripping it the way a hand holds a slide. Both are placed in
+ * the hold's own frame, so they follow the weapon's yaw rather than being posed
+ * against the old angle. */
 function HeldHands({ tint = '#8d6a52' }) {
   const hands = useHands();
   if (!hands) return <CodeHands tint={tint} />;
   return (
-    <group position={GRIP_R.position} rotation={GRIP_R.rotation}>
-      <primitive object={hands.right} />
-    </group>
+    <>
+      <group position={GRIP_R.position} rotation={GRIP_R.rotation}>
+        <primitive object={hands.right} />
+      </group>
+      <group position={GRIP_L.position} rotation={GRIP_L.rotation}>
+        <primitive object={hands.left} />
+      </group>
+    </>
   );
 }
 
