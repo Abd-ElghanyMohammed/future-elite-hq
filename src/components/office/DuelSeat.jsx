@@ -19,6 +19,7 @@ import { Canvas, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { DUEL_DOOR, DUEL_SPOT, seatAnchor } from '../../office/duelPlan.js';
 import DuelRoom from './DuelRoom.jsx';
+import { useDuelModel } from '../../office/duelModels.js';
 
 /* Point the canvas's own camera at the other seat. This runs on the camera the
  * Canvas made, so there is no swap to get wrong. */
@@ -182,27 +183,65 @@ function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false }) {
               <meshLambertMaterial color={tint} />
             </mesh>
           ))}
-          {/* the weapon: receiver, barrel, muzzle and pump, pointed at the other seat */}
-          <mesh position={[0.09, 0.03, 0.7]} castShadow>
-            <boxGeometry args={[0.075, 0.1, 0.42]} />
-            <meshLambertMaterial color="#3a2a20" />
-          </mesh>
-          <mesh position={[0.09, 0.05, 0.98]} rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.024, 0.024, 0.36, 12]} />
-            <meshLambertMaterial color="#2b2f36" />
-          </mesh>
-          <mesh position={[0.09, 0.05, 1.16]} rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.031, 0.031, 0.05, 12]} />
-            <meshLambertMaterial color="#171a1f" />
-          </mesh>
-          <mesh position={[0.09, -0.015, 0.95]} rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.033, 0.033, 0.2, 10]} />
-            <meshLambertMaterial color="#4a3428" />
-          </mesh>
+          <HeldWeapon />
         </>
       )}
     </group>
   );
+}
+
+/* The gun in the hands is the gun on the table.
+ *
+ * It was four boxes and two cylinders in code, and the hand being solved against
+ * the real shotgun had nothing to close on: the player held one gun and looked
+ * at another. The weapon is the same file the table prop uses now - the room
+ * this canvas draws has already parsed it, so there is no fetch and no gap -
+ * and the hands hold the shape the hand is solved against.
+ *
+ * Placed, not rebuilt. The model is a real 774.5 mm gun with its origin at the
+ * centre of its base and its muzzle down +z, which is the convention every prop
+ * in this room already keeps and the direction every seat points. This offset
+ * puts the muzzle tip where the code gun's muzzle was - z 1.185, axis y 0.05,
+ * x 0.09 - and leaves the stock's wrist, the 36 x 54 mm section a trigger hand
+ * closes on, inside the fist at [0.1, 0, 0.66]. Scale 1: it is a real gun in a
+ * room measured in metres.
+ *
+ * The offset is measured from the model, not tuned by eye: the muzzle end band
+ * runs z +0.350..+0.3873 at y 0.0533..0.0907, so its axis sits 0.072 above the
+ * base, and 0.05 - 0.072 = -0.022, while 1.185 - 0.3873 = 0.7977.
+ *
+ * Until the file lands, and if it fails to load, the code gun draws as it did,
+ * the way every other prop in the room behaves. */
+const HELD_SHOTGUN = [0.09, -0.022, 0.7977];
+
+function CodeGun() {
+  return (
+    <>
+      {/* receiver, barrel, muzzle and pump, pointed at the other seat */}
+      <mesh position={[0.09, 0.03, 0.7]} castShadow>
+        <boxGeometry args={[0.075, 0.1, 0.42]} />
+        <meshLambertMaterial color="#3a2a20" />
+      </mesh>
+      <mesh position={[0.09, 0.05, 0.98]} rotation={[Math.PI / 2, 0, 0]}>
+        <cylinderGeometry args={[0.024, 0.024, 0.36, 12]} />
+        <meshLambertMaterial color="#2b2f36" />
+      </mesh>
+      <mesh position={[0.09, 0.05, 1.16]} rotation={[Math.PI / 2, 0, 0]}>
+        <cylinderGeometry args={[0.031, 0.031, 0.05, 12]} />
+        <meshLambertMaterial color="#171a1f" />
+      </mesh>
+      <mesh position={[0.09, -0.015, 0.95]} rotation={[Math.PI / 2, 0, 0]}>
+        <cylinderGeometry args={[0.033, 0.033, 0.2, 10]} />
+        <meshLambertMaterial color="#4a3428" />
+      </mesh>
+    </>
+  );
+}
+
+function HeldWeapon() {
+  const model = useDuelModel('shotgun');
+  if (model) return <primitive object={model} position={HELD_SHOTGUN} />;
+  return <CodeGun />;
 }
 
 /* Whose weapon is up, off the shot event the match already sends.

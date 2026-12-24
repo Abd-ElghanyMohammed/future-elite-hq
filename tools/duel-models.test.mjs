@@ -216,6 +216,29 @@ check('the table ids map onto the file names', /glass: 'magnifier'/.test(spots) 
 const seat = read('src/components/office/DuelSeat.jsx');
 const film = read('src/components/office/DuelFilm.jsx');
 check('the seated view draws the same room', /<DuelRoom items=/.test(seat));
+/* ---- the gun in the hands is the gun on the table ---- */
+/* The held weapon was four primitives in code, and the hand being solved against
+ * shotgun.glb had nothing to close on: the player held one gun and looked at
+ * another. The hands hold the file now, and the code gun stays as the fallback
+ * the way it does for every prop. What can be checked without a browser is the
+ * placement: the model's muzzle has to land where the code gun's muzzle was,
+ * because that is the point the seat view is composed around. */
+check('the seated view holds the shotgun file', /useDuelModel\('shotgun'\)/.test(seat));
+check('the code gun still covers the load', /function CodeGun\(/.test(seat) && /<CodeGun \/>/.test(seat));
+const heldAt = /const HELD_SHOTGUN = \[([-\d.]+), ([-\d.]+), ([-\d.]+)\]/.exec(seat);
+check('the held gun has a stated placement', Boolean(heldAt));
+if (heldAt) {
+  const off = heldAt.slice(1).map(Number);
+  const gun = measure(readGLB(path.join(DIR, 'shotgun.glb')).json);
+  const tip = off[2] + gun.max[2];
+  check('the held muzzle lands where the code gun pointed it', Math.abs(tip - 1.185) < 0.002, `tip z ${tip.toFixed(4)}`);
+  /* the stock wrist, the 36 x 54 mm section the trigger hand closes on, runs
+   * z -0.116..-0.077 in the file; the fist in the seated view is the 100 x 90 x
+   * 130 mm box at [0.1, 0, 0.66], so the wrist has to fall inside z 0.595..0.725 */
+  const wrist = [off[2] - 0.116, off[2] - 0.077];
+  check('the stock wrist lands inside the fist', wrist[0] > 0.595 && wrist[1] < 0.725,
+    `wrist z ${wrist.map((v) => v.toFixed(3)).join('..')}`);
+}
 check('the standing view draws the same room', /export function DuelStandingView/.test(seat));
 check('film mode draws the room through the world', /<DuelRoom \/>/.test(read('src/office/World.jsx')));
 
