@@ -132,8 +132,8 @@ async def duel_socket(websocket: WebSocket, token: str | None = Query(default=No
         pass
     finally:
         async with table.lock:
-            if table.sockets.get(me) is websocket:
-                table.sockets.pop(me, None)
+            table.drop(me, websocket)
+            lost = table.forget_invites(me)
             held = table.by_member.get(me)
             if held and table.matches.get(held):
                 seat = seat_of_member(table.matches[held], me)
@@ -146,6 +146,17 @@ async def duel_socket(websocket: WebSocket, token: str | None = Query(default=No
                 )
             else:
                 match, deadline = None, None
+        for invite in lost:
+            # the other side of an invite this member can no longer take or give
+            other = invite["from"] if invite["to"] == me else invite["to"]
+            await table.send(
+                other,
+                {
+                    "type": "duel.error",
+                    "code": ERRORS["INVITE_EXPIRED"],
+                    "detail": "They left the room.",
+                },
+            )
         if not table.sockets:
             table.cancel_timers()
         await table.online()

@@ -12,14 +12,20 @@ from __future__ import annotations
 import asyncio
 from types import SimpleNamespace
 
+from starlette.websockets import WebSocketState
+
 from app.api import duel_table as duel_ws
 
 
 class FakeSocket:
     def __init__(self) -> None:
         self.sent: list[dict] = []
+        # a fake is open unless a test closes it, the way a real one says so
+        self.client_state = WebSocketState.CONNECTED
 
     async def send_json(self, payload: dict) -> None:
+        if self.client_state is not WebSocketState.CONNECTED:
+            raise RuntimeError("socket is closed")
         self.sent.append(payload)
 
     def kinds(self) -> list[str]:
@@ -191,3 +197,62 @@ def test_a_declined_invite_tells_the_host():
         assert not duel_ws.table.matches, "a decline makes no match"
 
     run(scenario())
+
+def test_an_invite_follows_the_member_to_a_new_socket():
+    """Walking out of the room and back in replaces the socket. The invite has to
+    reach the one that is open now, and the one that is gone must not take it."""
+
+    async def scenario():
+        a, old = two_seats()
+        new = FakeSocket()
+        duel_ws.table.sockets["b"] = new  # the reconnect, registered before the close
+        await duel_ws._invite(member("a", "A"), {"to": "b"})
+        assert new.last("duel.invited") is not None
+        assert old.last("duel.invited") is None
+        # and the old socket closing afterwards must not take the new one's place
+        duel_ws.table.drop("b", old)
+        assert duel_ws.table.sockets.get("b") is new
+
+    run(scenario())
+
+
+def test_a_socket_that_has_closed_is_not_trusted_with_an_invite():
+    """A registry entry that outlives its socket is how an invite disappears with
+    nobody told: the inviter sits on "waiting" while the invitee never hears."""
+
+    async def scenario():
+        a, b = two_seats()
+        b.client_state = WebSocketState.DISCONNECTED
+        await duel_ws._invite(member("a", "A"), {"to": "b"})
+        assert b.last("duel.invited") is None
+        assert "b" not in duel_ws.table.sockets, "a closed socket is still registered"
+        assert duel_ws.table.invites == {}, "an invite nobody can take is still in the air"
+        error = a.last("duel.error")
+        assert error is not None and error["code"] == duel_ws.ERRORS["NO_SUCH_MEMBER"]
+
+    run(scenario())
+
+
+def test_an_invite_dies_with_the_member_it_was_for():
+    async def scenario():
+        a, b = two_seats()
+        await duel_ws._invite(member("a", "A"), {"to": "b"})
+        assert len(duel_ws.table.invites) == 1
+        duel_ws.table.drop("b", b)
+        lost = duel_ws.table.forget_invites("b")
+        assert [i["to"] for i in lost] == ["b"]
+        assert duel_ws.table.invites == {}
+
+    run(scenario())
+
+
+def main() -> None:
+    tests = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
+    for test in tests:
+        test()
+        print(f"pass  {test.__name__}")
+    print(f"{len(tests)} socket checks passed")
+
+
+if __name__ == "__main__":
+    main()
