@@ -50,6 +50,7 @@ export const ERRORS = {
   INVITE_EXPIRED: 'invite_expired',
   INVITE_DECLINED: 'invite_declined',
   RATE_LIMITED: 'rate_limited',
+  TABLE_TAKEN: 'table_taken',
 };
 
 const isId = (v) => typeof v === 'string' && v.length > 0 && v.length <= 64;

@@ -14,7 +14,7 @@ import { EMPTY, close, panelMode, reduce } from '../../lib/duelClient.js';
 import DuelInvite from './DuelInvite.jsx';
 import DuelHud from './DuelHud.jsx';
 
-export default function DuelPanel({ active = false, me = null, onMatch = null, onExit = null, onTables = null }) {
+export default function DuelPanel({ active = false, me = null, onMatch = null, onExit = null, onTables = null, onSeat = null, onShot = null }) {
   const [state, setState] = useState(EMPTY);
   /* Who this member has asked to the table. The server tells the invitee; the
    * host is told nothing until the invite is taken, so the name is kept here for
@@ -54,6 +54,13 @@ export default function DuelPanel({ active = false, me = null, onMatch = null, o
 
   /* The room draws the case a match ends on, and the room is a different
    * canvas, so the match's phase goes up to whoever mounts both. */
+  /* the shot the match already sends is what raises the weapon: the figure is
+     wired to the moment, not to the seat, so a man is masked at the table until
+     he fires and holds a gun only while he is firing */
+  useEffect(() => {
+    if (onShot && state.lastEvent) onShot(state.lastEvent);
+  }, [state.lastEvent, onShot]);
+
   useEffect(() => {
     if (onMatch) onMatch(state.match);
   }, [state.match, onMatch]);
@@ -97,13 +104,18 @@ export default function DuelPanel({ active = false, me = null, onMatch = null, o
       onAccept: (invite) => send(build.accept(invite.id)),
       onJoin: (openTable) => send(build.join(openTable.id)),
       onDecline: (invite) => send(build.decline(invite.id)),
-      onReady: () => send(build.ready(matchId)),
+      onReady: () => {
+        send(build.ready(matchId));
+        /* the member who clicked Sit down is at the table: the camera goes with
+           them, so the round is played from the seat and not from the door */
+        if (onSeat) onSeat();
+      },
       onLeave: () => send(build.leave(matchId)),
       onShoot: (at) => send(build.action(matchId, { kind: 'shoot', at })),
       onItem: (item) => send(build.action(matchId, { kind: 'item', item })),
     }),
     // matchId and the invite waiting on an answer are what the handlers close over
-    [matchId, waiting],
+    [matchId, waiting, onSeat],
   );
 
   return (

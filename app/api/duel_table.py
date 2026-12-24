@@ -34,7 +34,7 @@ log = logging.getLogger(__name__)
 # A frame is small: everything that matters is state the server already holds.
 MAX_FRAME_BYTES = 2048
 
-DUEL_TABLE_COUNT = 3
+DUEL_TABLE_COUNT = 1
 
 ERRORS = {
     "NOT_SEATED": "not_seated",
@@ -46,6 +46,7 @@ ERRORS = {
     "INVITE_EXPIRED": "invite_expired",
     "INVITE_DECLINED": "invite_declined",
     "RATE_LIMITED": "rate_limited",
+    "TABLE_TAKEN": "table_taken",
 }
 
 
@@ -127,8 +128,13 @@ class _Table:
                 },
             )
 
-    def free_table(self) -> int:
-        """The lowest table nobody is at. Three tables, three matches at once."""
+    def free_table(self) -> int | None:
+        """The table, if nobody is at it. None means it is taken.
+
+        The room has one table. Two matches on one table is not a smaller
+        version of three: the room draws one plate, so both pairs end up under
+        one name and neither can tell who they are playing. A caller that gets
+        None tells the member why, in words they can act on."""
         taken = {
             m.get("table")
             for m in self.matches.values()
@@ -137,7 +143,30 @@ class _Table:
         for index in range(DUEL_TABLE_COUNT):
             if index not in taken:
                 return index
-        return DUEL_TABLE_COUNT - 1
+        return None
+
+    def busy_table_words(self) -> str:
+        """What to say to a member who cannot have the table.
+
+        A dead end sends them back to the group chat: if the match at the table
+        is only waiting for somebody, the way forward is to join it, and if it is
+        in play they are told who is playing and to come back."""
+        for match in self.matches.values():
+            if match.get("phase") not in ("lobby", "playing", "between"):
+                continue
+            names = [s["name"] for s in match["seats"] if s["memberId"] and s["name"]]
+            who = " and ".join(names) if names else "somebody else"
+            waiting = [s for s in match["seats"] if not s["memberId"]]
+            if match.get("phase") == "lobby" and waiting:
+                return (
+                    f"The table is taken by {who}, and there is a free seat at it. "
+                    "Join that match instead of starting a second one."
+                )
+            return (
+                f"The table is taken by {who}, who are playing. "
+                "Come back when their match ends, or ask them when they are done."
+            )
+        return "The table is taken. Come back when it is free."
 
     def table_states(self) -> list:
         """Every table in the room and who is at it, for the room to draw: open,
@@ -320,6 +349,16 @@ async def _invite(member, payload: dict) -> None:
                 },
             )
             return
+        if table.free_table() is None:
+            await table.send(
+                me,
+                {
+                    "type": "duel.error",
+                    "code": ERRORS["TABLE_TAKEN"],
+                    "detail": table.busy_table_words(),
+                },
+            )
+            return
         if any(i["to"] == to and i["from"] == me for i in table.invites.values()):
             return
         challenge = uuid.uuid4().hex
@@ -452,12 +491,23 @@ async def _accept(member, payload: dict) -> None:
                 },
             )
             return
+        slot = table.free_table()
+        if slot is None:
+            await table.send(
+                me,
+                {
+                    "type": "duel.error",
+                    "code": ERRORS["TABLE_TAKEN"],
+                    "detail": table.busy_table_words(),
+                },
+            )
+            return
         match_id = uuid.uuid4().hex
         match = new_match(id=match_id, now=_now_ms())
         match = take_seat_in_match(
             match, 0, member_id=host, name=table.names.get(host, ""), now=_now_ms()
         )
-        match["table"] = table.free_table()
+        match["table"] = slot
         match = take_seat_in_match(
             match, 1, member_id=me, name=member.display_name or member.username, now=_now_ms()
         )

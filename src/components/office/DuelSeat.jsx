@@ -14,7 +14,7 @@
  * It is the seated view only: who may sit, and what happens once both seats are
  * filled, belongs to the match.
  */
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { DUEL_DOOR, DUEL_SPOT, seatAnchor } from '../../office/duelPlan.js';
@@ -43,7 +43,7 @@ function SeatAim({ anchor }) {
  * mask sits on the local +z face, so `facing` turns it toward the table from
  * either seat.
  */
-function SeatedOpponent({ x, z, facing }) {
+function SeatedOpponent({ x, z, facing, up = false }) {
   return (
     <group position={[x, 0, z]} rotation={[0, facing, 0]}>
       <mesh position={[0, 0.92, 0]} castShadow>
@@ -70,21 +70,149 @@ function SeatedOpponent({ x, z, facing }) {
         <sphereGeometry args={[0.135, 20, 16]} />
         <meshLambertMaterial color="#8d6a52" />
       </mesh>
-      {/* the covered face */}
-      <mesh position={[0, 1.42, 0.1]}>
-        <boxGeometry args={[0.21, 0.18, 0.06]} />
-        <meshLambertMaterial color="#c9ced6" />
-      </mesh>
-      <mesh position={[-0.055, 1.46, 0.135]}>
-        <boxGeometry args={[0.05, 0.024, 0.012]} />
-        <meshLambertMaterial color="#11141a" />
-      </mesh>
-      <mesh position={[0.055, 1.46, 0.135]}>
-        <boxGeometry args={[0.05, 0.024, 0.012]} />
-        <meshLambertMaterial color="#11141a" />
-      </mesh>
+      {/* the covered face: a bone mask, not a face with a slit in it. Two big
+          empty sockets, a hollow nose and a jagged row of teeth across the jaw.
+          Bone carries a little of its own light so it still reads in this room,
+          which is far darker than the game the shape comes from. */}
+      <group position={[0, 1.42, 0.1]}>
+        <mesh castShadow>
+          <boxGeometry args={[0.235, 0.255, 0.085]} />
+          <meshLambertMaterial color="#d9d2c2" emissive="#4a4740" emissiveIntensity={0.55} />
+        </mesh>
+        <mesh position={[0, 0.098, 0.028]}>
+          <boxGeometry args={[0.245, 0.05, 0.06]} />
+          <meshLambertMaterial color="#e6dfce" emissive="#4f4b42" emissiveIntensity={0.55} />
+        </mesh>
+        {/* the sockets: big, round and empty, so the shape reads as a skull */}
+        <mesh position={[-0.062, 0.036, 0.048]}>
+          <sphereGeometry args={[0.057, 18, 14]} />
+          <meshBasicMaterial color="#06070a" />
+        </mesh>
+        <mesh position={[0.062, 0.036, 0.048]}>
+          <sphereGeometry args={[0.057, 18, 14]} />
+          <meshBasicMaterial color="#06070a" />
+        </mesh>
+        <mesh position={[0, -0.028, 0.046]} rotation={[0, 0, Math.PI / 4]}>
+          <boxGeometry args={[0.045, 0.045, 0.02]} />
+          <meshBasicMaterial color="#06070a" />
+        </mesh>
+        {/* the grin: a dark band with teeth across it, alternating up and down */}
+        <mesh position={[0, -0.093, 0.046]}>
+          <boxGeometry args={[0.205, 0.072, 0.018]} />
+          <meshBasicMaterial color="#06070a" />
+        </mesh>
+        {[-4, -3, -2, -1, 0, 1, 2, 3, 4].map((i) => (
+          <mesh
+            key={`tooth${i}`}
+            position={[i * 0.022, -0.093 + (i % 2 === 0 ? 0.011 : -0.011), 0.054]}
+            rotation={[0, 0, i % 2 === 0 ? 0.36 : -0.36]}
+          >
+            <boxGeometry args={[0.013, 0.06, 0.012]} />
+            <meshLambertMaterial color="#efe9db" emissive="#4b4840" emissiveIntensity={0.5} />
+          </mesh>
+        ))}
+      </group>
+      <WeaponHands up={up} />
     </group>
   );
+}
+
+/* The weapon is held only when it is used.
+ *
+ * A gun that is always pointed across the table is wallpaper: the turn stops
+ * meaning anything, because a man aiming at you all night is a man you stop
+ * looking at. So the hands rest flat on the felt, and the weapon comes up into
+ * them for the shot and goes down again after it.
+ *
+ * Built along the group's own +z, which every seat points at the table, so one
+ * set of pieces serves both players: the opponent's come over the far edge, the
+ * member's own out of the near edge, and neither needs a second code path. */
+const SHOT_HOLD_MS = 900;
+
+function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false }) {
+  return (
+    <group position={[0, up ? 1.0 : 0.8, 0]}>
+      {/* right forearm in from the dark */}
+      <mesh position={[0.15, up ? -0.02 : 0.01, 0.42]} rotation={[-0.16, 0.14, 0]} castShadow>
+        <boxGeometry args={[0.1, 0.1, 0.5]} />
+        <meshLambertMaterial color={sleeve} />
+      </mesh>
+      {/* left forearm across */}
+      <mesh position={[-0.12, up ? -0.06 : 0.01, 0.56]} rotation={[-0.1, -0.5, 0]} castShadow>
+        <boxGeometry args={[0.095, 0.095, 0.46]} />
+        <meshLambertMaterial color={sleeve} />
+      </mesh>
+      {!up && (
+        <>
+          {/* resting: two hands flat on the felt, doing nothing */}
+          <mesh position={[0.1, 0.03, 0.78]} castShadow>
+            <boxGeometry args={[0.11, 0.045, 0.17]} />
+            <meshLambertMaterial color={tint} />
+          </mesh>
+          <mesh position={[-0.06, 0.03, 0.8]} rotation={[0, 0.2, 0]} castShadow>
+            <boxGeometry args={[0.11, 0.045, 0.17]} />
+            <meshLambertMaterial color={tint} />
+          </mesh>
+        </>
+      )}
+      {up && (
+        <>
+          {/* the hands that hold it: a fist on the grip, a palm under the barrel */}
+          <mesh position={[0.1, 0.0, 0.66]} castShadow>
+            <boxGeometry args={[0.1, 0.09, 0.13]} />
+            <meshLambertMaterial color={tint} />
+          </mesh>
+          <mesh position={[0.02, -0.02, 0.82]} rotation={[0, 0, 0.1]} castShadow>
+            <boxGeometry args={[0.13, 0.075, 0.14]} />
+            <meshLambertMaterial color={tint} />
+          </mesh>
+          {[-0.035, 0.0, 0.035].map((dz, i) => (
+            <mesh key={`finger${i}`} position={[0.02, 0.035, 0.8 + dz]}>
+              <boxGeometry args={[0.115, 0.032, 0.026]} />
+              <meshLambertMaterial color={tint} />
+            </mesh>
+          ))}
+          {/* the weapon: receiver, barrel, muzzle and pump, pointed at the other seat */}
+          <mesh position={[0.09, 0.03, 0.7]} castShadow>
+            <boxGeometry args={[0.075, 0.1, 0.42]} />
+            <meshLambertMaterial color="#3a2a20" />
+          </mesh>
+          <mesh position={[0.09, 0.05, 0.98]} rotation={[Math.PI / 2, 0, 0]}>
+            <cylinderGeometry args={[0.024, 0.024, 0.36, 12]} />
+            <meshLambertMaterial color="#2b2f36" />
+          </mesh>
+          <mesh position={[0.09, 0.05, 1.16]} rotation={[Math.PI / 2, 0, 0]}>
+            <cylinderGeometry args={[0.031, 0.031, 0.05, 12]} />
+            <meshLambertMaterial color="#171a1f" />
+          </mesh>
+          <mesh position={[0.09, -0.015, 0.95]} rotation={[Math.PI / 2, 0, 0]}>
+            <cylinderGeometry args={[0.033, 0.033, 0.2, 10]} />
+            <meshLambertMaterial color="#4a3428" />
+          </mesh>
+        </>
+      )}
+    </group>
+  );
+}
+
+/* Whose weapon is up, off the shot event the match already sends.
+ *
+ * The event carries the shooter's seat, so the same hook answers both seats:
+ * your own hands come up when the shot is yours, the other player's when it is
+ * theirs. It stays up for the shot and a moment after, then goes back down -
+ * a short hold is honest; a weapon that never goes down is not. */
+function useRaisedWeapon(shot, seat) {
+  const [raised, setRaised] = useState(null);
+  const seen = useRef(null);
+  useEffect(() => {
+    if (!shot || shot.kind !== 'shot' || shot === seen.current) return undefined;
+    seen.current = shot;
+    const by = Number(shot.by);
+    setRaised(by === Number(seat) ? 'mine' : 'theirs');
+    const timer = setTimeout(() => setRaised(null), SHOT_HOLD_MS);
+    return () => clearTimeout(timer);
+  }, [shot, seat]);
+  return raised;
 }
 
 export function DuelSeatView({
@@ -94,12 +222,15 @@ export function DuelSeatView({
   over = false,
   onStand = null,
   panel = null,
+  shot = null,
   items = ['beer', 'cigarettes', 'glass', 'saw'],
 }) {
   /* the anchor of the table this match claimed, not the room's middle */
   const anchor = useMemo(() => seatAnchor(seat, table), [seat, table]);
   /* the seat across the table, where the other player sits */
   const far = useMemo(() => seatAnchor(1 - seat, table), [seat, table]);
+  /* whose weapon is up right now, if anyone's: the shot event decides */
+  const raised = useRaisedWeapon(shot, seat);
   if (!anchor) return null;
   return (
     <div className="duel-seat-view" role="dialog" aria-label="At the table">
@@ -113,11 +244,22 @@ export function DuelSeatView({
         <color attach="background" args={['#0b0d10']} />
         <ambientLight intensity={0.32} />
         <DuelRoom items={items} over={over} slots={slots}>
+          {/* the member's own hands, at their own seat: flat on the felt until
+              their shot, and holding the weapon when it is their turn to fire */}
+          {anchor && (
+            <group
+              position={[anchor.position[0] - DUEL_SPOT.x, 0, anchor.position[2] - DUEL_SPOT.z]}
+              rotation={[0, anchor.facing, 0]}
+            >
+              <WeaponHands tint="#9a7558" up={raised === 'mine'} />
+            </group>
+          )}
           {far && (
             <SeatedOpponent
               x={far.position[0] - DUEL_SPOT.x}
               z={far.position[2] - DUEL_SPOT.z}
               facing={far.facing}
+              up={raised === 'theirs'}
             />
           )}
         </DuelRoom>
@@ -182,7 +324,7 @@ export function DuelStandingView({
             تخطّي الشرح
           </button>
         )}
-        {!greeterNear && onSit && (
+        {onSit && (
           <button type="button" className="board-btn" onClick={onSit}>
             Sit at the table
           </button>

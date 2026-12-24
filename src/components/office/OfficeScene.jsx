@@ -154,6 +154,9 @@ export default function OfficeScene({
 
 /* every table in the room and who is at it: open, or taken and by whom */
   const [duelSlots, setDuelSlots] = useState([]);
+  /* the newest shot event, handed to the seat view so the weapon comes up for
+     the shot and goes down after it */
+  const [duelShot, setDuelShot] = useState(null);
 
   /* near is "the seat is offered", inside is "you are in the room": the room
    * cannot be seen from the office camera, so being inside it opens its own
@@ -413,7 +416,7 @@ export default function OfficeScene({
           </Canvas>
       {!film && duelSeat === null && duelInside && (
         <DuelStandingView
-          panel={<DuelPanel active={duelInside || duelSeat !== null} me={me} onMatch={setDuelMatch} />}
+          panel={<DuelPanel active={duelInside || duelSeat !== null} me={me} onMatch={setDuelMatch} onSeat={() => setDuelSeat(0)} onShot={setDuelShot} />}
           onSit={() => {
             const anchor = seatAnchor(0);
             goTo({ x: anchor.position[0], z: anchor.position[2] });
@@ -471,12 +474,14 @@ export default function OfficeScene({
           table={duelMatch && duelMatch.table !== undefined && duelMatch.table !== null ? duelMatch.table : 0}
           slots={duelSlots}
           over={!!duelMatch && duelMatch.phase === 'over'}
+          shot={duelShot}
           panel={
             <DuelPanel
               active
               me={me}
               onMatch={setDuelMatch}
               onTables={setDuelSlots}
+              onShot={setDuelShot}
               onExit={() => {
                 setDuelSeat(null);
                 goTo({ x: DUEL_DOOR.mark.x, z: DUEL_DOOR.mark.z + 1.4 });

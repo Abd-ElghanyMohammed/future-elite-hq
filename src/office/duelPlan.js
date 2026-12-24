@@ -41,27 +41,23 @@ const EYE = 1.31;        // eye height of a seated person, over the chair's back
 const HEAD = 0.92;       // the felt in front of the other seat: a seated player looks
                          // down at the table, and the other face is still in frame above it
 
-/* Three tables in a row, each with its own two seats and its own camera anchor,
- * so two pairs can play at once and neither is sitting at the other's table. A
- * match claims one of these; the seated view takes the anchor of the table that
- * match claimed. */
-const TABLE_GAP = 4.2;
-
+/* One table. He settled it himself: the room is one table and one table only,
+ * and two pairs playing at once is a game-server idea, not this room. Every
+ * index resolves here, so a caller that still passes a table number lands at
+ * the one table instead of at nothing. */
 export const DUEL_TABLES = [
-  { index: 0, x: DUEL_SPOT.x - TABLE_GAP, z: DUEL_SPOT.z },
-  { index: 1, x: DUEL_SPOT.x, z: DUEL_SPOT.z },
-  { index: 2, x: DUEL_SPOT.x + TABLE_GAP, z: DUEL_SPOT.z },
+  { index: 0, x: DUEL_SPOT.x, z: DUEL_SPOT.z },
 ];
 
 export const DUEL_TABLE_COUNT = DUEL_TABLES.length;
 
 export function tableAt(index) {
-  return DUEL_TABLES[index] || DUEL_TABLES[1];
+  return DUEL_TABLES[index] || DUEL_TABLES[0];
 }
 
 /* The two seats at one table: seat 0 is the one nearer the door, which is the
  * seat the member who walks in takes. */
-export function seatsAt(index = 1) {
+export function seatsAt(index = 0) {
   const table = tableAt(index);
   return [
     {
@@ -85,12 +81,12 @@ export function seatsAt(index = 1) {
   ];
 }
 
-/* The middle table's seats, kept for the callers that predate the three. */
-export const DUEL_SEATS = seatsAt(1);
+/* The table's seats, kept for the callers that predate the table index. */
+export const DUEL_SEATS = seatsAt(0);
 
 /* The seat a member sits in, as world numbers: the anchor for the figure, the
  * camera for the first person view, and the point the other seat looks at. */
-export function seatAnchor(seat, table = 1) {
+export function seatAnchor(seat, table = 0) {
   const s = seatsAt(table)[seat];
   if (!s) return null;
   return {
