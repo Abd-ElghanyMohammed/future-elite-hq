@@ -131,7 +131,7 @@ const SHOT_HOLD_MS = 900;
 
 function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false }) {
   return (
-    <group position={[0, up ? 1.0 : 0.8, 0]}>
+    <group position={[0, up ? 1.0 : 0.755, 0]}>
       {/* right forearm in from the dark */}
       <mesh position={[0.15, up ? -0.02 : 0.01, 0.42]} rotation={[-0.16, 0.14, 0]} castShadow>
         <boxGeometry args={[0.1, 0.1, 0.5]} />
@@ -144,15 +144,25 @@ function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false }) {
       </mesh>
       {!up && (
         <>
-          {/* resting: two hands flat on the felt, doing nothing */}
-          <mesh position={[0.1, 0.03, 0.78]} castShadow>
-            <boxGeometry args={[0.11, 0.045, 0.17]} />
+          {/* resting: two hands lying on the felt, close together and low, so
+              the near edge of the table cuts them the way your own hands are cut
+              by a real table. Flatter and further in than the first version,
+              which read as two slabs floating over the edge. */}
+          <mesh position={[0.075, 0.026, 0.9]} rotation={[0, 0.06, 0]} castShadow>
+            <boxGeometry args={[0.115, 0.03, 0.2]} />
             <meshLambertMaterial color={tint} />
           </mesh>
-          <mesh position={[-0.06, 0.03, 0.8]} rotation={[0, 0.2, 0]} castShadow>
-            <boxGeometry args={[0.11, 0.045, 0.17]} />
+          <mesh position={[-0.055, 0.026, 0.92]} rotation={[0, 0.16, 0]} castShadow>
+            <boxGeometry args={[0.115, 0.03, 0.2]} />
             <meshLambertMaterial color={tint} />
           </mesh>
+          {/* the fingers, so a hand has an end and not just an edge */}
+          {[-0.03, 0.0, 0.03].map((dx, i) => (
+            <mesh key={`rest-finger${i}`} position={[0.075 + dx, 0.022, 1.0]}>
+              <boxGeometry args={[0.026, 0.022, 0.06]} />
+              <meshLambertMaterial color={tint} />
+            </mesh>
+          ))}
         </>
       )}
       {up && (

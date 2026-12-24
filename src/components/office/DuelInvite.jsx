@@ -114,8 +114,18 @@ export default function DuelInvite({
       {mode === 'table' && match && (
         <>
           <Load match={match} />
-          {match.phase === 'lobby' && (
+          {(match.phase === 'lobby' || match.phase === 'between') && (
             <>
+              {/* Between rounds the server waits for the same press it waits for
+                  in the lobby: without this the match sat at the end of round one
+                  with no control at all and no way out but a reload. */}
+              {match.phase === 'between' && (
+                <Row>
+                  <span className="duel-invite-note">
+                    {`Round ${match.round} is over. Press to deal the next one.`}
+                  </span>
+                </Row>
+              )}
               {!bothHere && (
                 <Row>
                   <span className="duel-invite-note">
@@ -125,13 +135,15 @@ export default function DuelInvite({
               )}
               {bothHere && meReady && (
                 <Row>
-                  <span className="duel-invite-note">Waiting for {otherName} to sit down.</span>
+                  <span className="duel-invite-note">
+                    Waiting for {otherName} to {match.phase === 'between' ? 'press' : 'sit down'}.
+                  </span>
                 </Row>
               )}
               <Row>
                 {bothHere && !meReady && (
                   <button type="button" className="board-btn" onClick={() => onReady && onReady(match)}>
-                    Sit down
+                    {match.phase === 'between' ? 'Deal the next round' : 'Sit down'}
                   </button>
                 )}
                 <button type="button" className="board-btn ghost" onClick={() => onLeave && onLeave(match)}>

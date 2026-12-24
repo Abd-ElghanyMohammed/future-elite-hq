@@ -30,6 +30,11 @@ export default function DuelPanel({ active = false, me = null, onMatch = null, o
       onOnline: (members) => setState((prev) => reduce(prev, { type: 'duel.online', members })),
       onInvited: (challenge) => setState((prev) => reduce(prev, { type: 'duel.invited', challenge })),
       onState: (match) => setState((prev) => reduce(prev, { type: 'duel.state', match })),
+      /* the things that happened inside a round - a shot, a toss, a load, an
+       * item - arrive as their own message and were being dropped here: the
+       * socket client has always forwarded them, the panel never listened. So
+       * lastEvent stayed null and nothing that hangs off it could ever fire. */
+      onEvent: (event) => setState((prev) => reduce(prev, { type: 'duel.event', event })),
       onEnded: (match, winner) => setState((prev) => reduce(prev, { type: 'duel.ended', match, winner })),
       onError: (code, detail) => {
         /* an invite that failed is over: the panel goes back to the list, so a
