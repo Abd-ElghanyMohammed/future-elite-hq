@@ -30,9 +30,10 @@ const near = (a, b, d) => Math.abs(a - b) <= d;
 
 /* ---- where he stands ---------------------------------------------------- */
 
-check('he stands inside the room', Math.abs(GREETER.x - DUEL_SPOT.x) < DUEL_ROOM.w / 2 - 0.3
-  && Math.abs(GREETER.z - DUEL_SPOT.z) < DUEL_ROOM.d / 2 - 0.3,
-  `${GREETER.x}, ${GREETER.z}`);
+check('he stands outside, on the visitor side of the door', GREETER.z > DUEL_DOOR.z,
+  `z ${GREETER.z} against the door line ${DUEL_DOOR.z}`);
+check('he stands beside the door, not out in the yard', Math.hypot(GREETER.x - DUEL_DOOR.x, GREETER.z - DUEL_DOOR.z) < 3,
+  `${Math.hypot(GREETER.x - DUEL_DOOR.x, GREETER.z - DUEL_DOOR.z).toFixed(2)} m from the door`);
 
 /* the doorway has to stay walkable: the way in is the whole point of it */
 check('he is clear of the doorway', Math.abs(GREETER.x - DUEL_DOOR.x) >= DUEL_ROOM.door / 2 + 0.3,
@@ -49,13 +50,15 @@ for (const seat of DUEL_SEATS) {
 
 /* the point a member is walked to on entering is in front of him, or the whole
  * interaction never offers itself */
-const entry = Math.hypot(GREETER.x - DUEL_DOOR.inside.x, GREETER.z - DUEL_DOOR.inside.z);
-check('walking in puts you in front of him', entry <= GREETER.near,
-  `${entry.toFixed(2)} m against a radius of ${GREETER.near}`);
+/* somebody standing in the doorway on their way in is in front of him */
+const atDoor = Math.hypot(GREETER.x - DUEL_DOOR.x, GREETER.z - DUEL_DOOR.z);
+check('standing at the door puts you in front of him', atDoor <= GREETER.near,
+  `${atDoor.toFixed(2)} m against a radius of ${GREETER.near}`);
 
 check('he is not offering himself from across the room', GREETER.near <= 3.2, String(GREETER.near));
 check('atGreeter says yes at his own feet', atGreeter(GREETER.x, GREETER.z));
-check('atGreeter says no across the room', !atGreeter(DUEL_SPOT.x, DUEL_SPOT.z));
+check('atGreeter says yes to somebody inside the room', atGreeter(DUEL_SPOT.x, DUEL_SPOT.z));
+check('atGreeter says no out in the office', !atGreeter(DUEL_SPOT.x, DUEL_SPOT.z + 12));
 check('atGreeter refuses a broken position', !atGreeter(NaN, 0) && !atGreeter(0, Infinity));
 
 /* the briefing camera has to be in front of his face, at a standing eye */

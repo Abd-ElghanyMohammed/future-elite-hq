@@ -22,7 +22,7 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { GREETER } from '../../office/greeterPlan.js';
+import { GREETER, atGreeter } from '../../office/greeterPlan.js';
 import { DUEL_SPOT } from '../../office/duelPlan.js';
 
 const JACKET = '#2b3037';
@@ -110,17 +110,17 @@ function Head({ hoodRef, headRef }) {
 
       {/* the skull: narrow, and too long from the eyes down. Dead skin, so the
           lantern is the only thing that puts light on it */}
-      <mesh position={[0, 0.01, 0.02]} scale={[0.88, 1.06, 0.92]} castShadow>
+      <mesh position={[0, 0.0, 0.02]} scale={[0.86, 1.14, 0.92]} castShadow>
         <sphereGeometry args={[0.195, 12, 10]} />
         <meshLambertMaterial color="#9c8668" flatShading emissive="#241d15" />
       </mesh>
       {/* the jaw, long, and narrower than the skull */}
-      <mesh position={[0, -0.185, 0.045]} castShadow>
-        <boxGeometry args={[0.185, 0.14, 0.18]} />
+      <mesh position={[0, -0.22, 0.015]} castShadow>
+        <boxGeometry args={[0.155, 0.15, 0.16]} />
         {cloth('#8d7a5d', { emissive: '#211a13' })}
       </mesh>
-      <mesh position={[0, -0.268, 0.06]} rotation={[0.1, 0, 0]}>
-        <boxGeometry args={[0.115, 0.085, 0.14]} />
+      <mesh position={[0, -0.315, 0.035]} rotation={[0.1, 0, 0]}>
+        <boxGeometry args={[0.095, 0.09, 0.12]} />
         {cloth('#87745a', { emissive: '#1f1811' })}
       </mesh>
 
@@ -148,14 +148,14 @@ function Head({ hoodRef, headRef }) {
 
       {/* cheekbones: a narrow ridge, catching the lantern on one side only */}
       {[-1, 1].map((s) => (
-        <mesh key={`cheek${s}`} position={[s * 0.098, -0.03, 0.118]} rotation={[0.1, 0, s * 0.36]} castShadow>
+        <mesh key={`cheek${s}`} position={[s * 0.096, -0.045, 0.118]} rotation={[0.1, 0, s * 0.36]} castShadow>
           <boxGeometry args={[0.042, 0.17, 0.075]} />
           {cloth('#a68e6c', { emissive: '#282017' })}
         </mesh>
       ))}
       {/* the hollow under each cheekbone */}
       {[-1, 1].map((s) => (
-        <mesh key={`hollow${s}`} position={[s * 0.093, -0.105, 0.135]} rotation={[0, 0, s * 0.22]}>
+        <mesh key={`hollow${s}`} position={[s * 0.09, -0.125, 0.135]} rotation={[0, 0, s * 0.22]}>
           <boxGeometry args={[0.05, 0.075, 0.045]} />
           {cloth('#3d3226', { emissive: '#0d0a07' })}
         </mesh>
@@ -167,22 +167,24 @@ function Head({ hoodRef, headRef }) {
         const ey = s > 0 ? 0.032 : 0.052;
         return (
           <group key={`eye${s}`}>
-            <mesh position={[s * 0.076, ey, 0.155]} scale={[1.25, 1, 0.65]}>
-              <sphereGeometry args={[0.062, 9, 7]} />
+            <mesh position={[s * 0.076, ey, 0.152]} scale={[1.3, 1.05, 0.7]}>
+              <sphereGeometry args={[0.064, 9, 7]} />
               {cloth(socket, { emissive: '#000000' })}
             </mesh>
-            <mesh position={[s * 0.076, ey, 0.185]} scale={[1, 1, 0.9]}>
-              <sphereGeometry args={[0.029, 9, 7]} />
-              <meshLambertMaterial color="#b4aa95" flatShading emissive="#2a271e" />
+            {/* almost no white: a wet sliver in the bottom of the socket */}
+            <mesh position={[s * 0.076, ey - 0.012, 0.184]} scale={[1, 0.72, 0.8]}>
+              <sphereGeometry args={[0.021, 8, 6]} />
+              <meshLambertMaterial color="#6d6350" flatShading emissive="#1c1a14" />
             </mesh>
-            <mesh position={[s * 0.076 + (s > 0 ? -0.005 : 0.007), ey - 0.003, 0.208]}>
-              <sphereGeometry args={[0.011, 6, 5]} />
+            {/* a pupil that is barely there */}
+            <mesh position={[s * 0.076 + (s > 0 ? -0.004 : 0.005), ey - 0.014, 0.198]}>
+              <sphereGeometry args={[0.0065, 5, 4]} />
               <meshLambertMaterial color="#080606" flatShading emissive="#000000" />
             </mesh>
-            {/* a lid half over the eye */}
-            <mesh position={[s * 0.076, ey + 0.026, 0.19]} rotation={[0.34, 0, 0]}>
-              <boxGeometry args={[0.085, 0.028, 0.045]} />
-              {cloth('#6f5d44', { emissive: '#181309' })}
+            {/* the upper lid, down over more than half of it */}
+            <mesh position={[s * 0.076, ey + 0.006, 0.188]} rotation={[0.36, 0, 0]}>
+              <boxGeometry args={[0.09, 0.05, 0.05]} />
+              {cloth('#6b5a42', { emissive: '#181309' })}
             </mesh>
           </group>
         );
@@ -205,33 +207,34 @@ function Head({ hoodRef, headRef }) {
       ))}
 
       {/* the mouth: split wider than a mouth should be, teeth in the gap */}
-      <mesh position={[0, -0.172, 0.16]} rotation={[0.04, 0, 0.02]}>
-        <boxGeometry args={[0.3, 0.055, 0.055]} />
+      <mesh position={[0, -0.198, 0.16]} rotation={[0.04, 0, 0.02]}>
+        <boxGeometry args={[0.3, 0.058, 0.055]} />
         {cloth('#0b0505', { emissive: '#000000' })}
       </mesh>
-      {[-0.115, -0.07, -0.024, 0.022, 0.068, 0.113].map((x, i) => (
-        <mesh key={`tooth${i}`} position={[x, -0.155, 0.183]} rotation={[0, 0, i % 2 ? 0.1 : -0.08]}>
-          <boxGeometry args={[0.024, 0.028, 0.014]} />
-          {cloth('#c6bda6', { emissive: '#332f24' })}
+      {[{ x: -0.108, w: 0.03, h: 0.03, y: -0.178 }, { x: -0.042, w: 0.024, h: 0.022, y: -0.176 },
+        { x: 0.062, w: 0.034, h: 0.034, y: -0.18 }, { x: 0.112, w: 0.022, h: 0.02, y: -0.177 }].map((t, i) => (
+        <mesh key={`tooth${i}`} position={[t.x, t.y, 0.181]} rotation={[0, 0, i % 2 ? 0.12 : -0.09]}>
+          <boxGeometry args={[t.w, t.h, 0.013]} />
+          {cloth('#8a7d5e', { emissive: '#2b2719' })}
         </mesh>
       ))}
-      {[-0.09, -0.04, 0.01, 0.06].map((x, i) => (
-        <mesh key={`toothlow${i}`} position={[x, -0.192, 0.182]} rotation={[0, 0, i % 2 ? -0.12 : 0.09]}>
-          <boxGeometry args={[0.021, 0.022, 0.014]} />
-          {cloth('#b8b09a', { emissive: '#2c281f' })}
+      {[{ x: -0.078, w: 0.026, h: 0.02 }, { x: 0.02, w: 0.03, h: 0.024 }].map((t, i) => (
+        <mesh key={`toothlow${i}`} position={[t.x, -0.218, 0.18]} rotation={[0, 0, i % 2 ? -0.14 : 0.1]}>
+          <boxGeometry args={[t.w, t.h, 0.013]} />
+          {cloth('#7f7456', { emissive: '#282416' })}
         </mesh>
       ))}
       {/* the thread through the split, at uneven angles */}
       {[-0.13, -0.083, -0.036, 0.011, 0.058, 0.105].map((x, i) => (
-        <mesh key={`stitch${i}`} position={[x, -0.172, 0.192]} rotation={[0, 0, i % 2 ? 0.24 : -0.18]}>
-          <boxGeometry args={[0.007, 0.085, 0.012]} />
-          {cloth('#1d120d', { emissive: '#000000' })}
+        <mesh key={`stitch${i}`} position={[x, -0.196, 0.199]} rotation={[0, 0, i % 2 ? 0.2 : -0.16]}>
+          <boxGeometry args={[0.005, 0.072, 0.011]} />
+          {cloth('#160c08', { emissive: '#000000' })}
         </mesh>
       ))}
 
       {/* the scar: one cheek, down to the jaw, with the marks of its stitches */}
-      <mesh position={[0.108, 0.0, 0.148]} rotation={[0, 0, 0.24]}>
-        <boxGeometry args={[0.011, 0.18, 0.016]} />
+      <mesh position={[0.106, -0.02, 0.148]} rotation={[0, 0, 0.24]}>
+        <boxGeometry args={[0.011, 0.2, 0.016]} />
         {cloth('#4f2f28', { emissive: '#1a0d0a' })}
       </mesh>
       {[0.07, 0.03, -0.01, -0.05].map((y, i) => (
@@ -409,7 +412,7 @@ export function GreeterNear({ me, posRef, onNear }) {
     tick.current = (tick.current + 1) % 6;
     if (tick.current) return;
     const p = me && posRef && posRef.current ? posRef.current[me.id] : null;
-    const near = !!p && Math.hypot(p.x - GREETER.x, p.z - GREETER.z) <= GREETER.near;
+    const near = !!p && atGreeter(p.x, p.z);
     if (near !== last.current) {
       last.current = near;
       if (onNear) onNear(near);

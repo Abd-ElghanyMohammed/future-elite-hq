@@ -11,19 +11,20 @@
  * about them: the figure, the proximity check that offers him, and the camera
  * the briefing is read from.
  */
-import { DUEL_DOOR, DUEL_ROOM } from './duelPlan.js';
+import { DUEL_DOOR, DUEL_ROOM, DUEL_SPOT } from './duelPlan.js';
 
 const HALF_DOOR = DUEL_ROOM.door / 2;
 
 export const GREETER = (() => {
-  /* One step inside the room and clear of the opening: standing in the doorway
-   * itself would put him in the way of the walk to the table, and against the
-   * wall he is the first thing beside you as you come in. */
-  const x = DUEL_DOOR.x - (HALF_DOOR + 0.45);
-  const z = DUEL_DOOR.z - 0.8;
-  /* turned off the door and into the room, so a member standing on the way in
-   * is in front of his face rather than at his shoulder */
-  const facing = 1.45;
+  /* Outside, beside the door, on the visitor's side of the threshold: he
+   * receives whoever comes to the house, so he stands where they arrive rather
+   * than inside where they play. Clear of the opening, so the walk in is never
+   * through him. */
+  const x = DUEL_DOOR.x - (HALF_DOOR + 0.6);
+  const z = DUEL_DOOR.z + 0.75;
+  /* turned toward the way people come from - the office's north door - not into
+   * the room, because he is meeting them, not guarding the table */
+  const facing = 1.12;
   const fx = Math.sin(facing);
   const fz = Math.cos(facing);
   return {
@@ -31,16 +32,22 @@ export const GREETER = (() => {
     z,
     facing,
     /* standing this close is standing in front of him */
-    near: 2.4,
+    near: 2.6,
     /* where the briefing is read from: in front of him, at a standing eye
        height, looking at the hood rather than at his feet */
-    camera: { x: x + fx * 2.5, y: 1.7, z: z + fz * 2.5 },
-    lookAt: { x, y: 1.4, z },
+    camera: { x: x + fx * 2.7, y: 1.68, z: z + fz * 2.7 },
+    lookAt: { x, y: 1.36, z },
   };
 })();
 
-/* Is this body standing in front of him? */
+/* Is this body at the house? Two tests, because a member can arrive two ways:
+ * walking up to the door, which puts them beside him, or clicking the way in,
+ * which lands them several metres inside the room. The second one is the one
+ * that used to miss - the offer only fired within a radius of the doorway and
+ * the walk put people past it. */
 export function atGreeter(x, z, radius = GREETER.near) {
   if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
-  return Math.hypot(x - GREETER.x, z - GREETER.z) <= radius;
+  if (Math.hypot(x - GREETER.x, z - GREETER.z) <= radius) return true;
+  return Math.abs(x - DUEL_SPOT.x) < DUEL_ROOM.w / 2 - 0.4
+    && Math.abs(z - DUEL_SPOT.z) < DUEL_ROOM.d / 2 - 0.4;
 }
