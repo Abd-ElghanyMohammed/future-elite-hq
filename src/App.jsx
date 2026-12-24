@@ -10,6 +10,7 @@ import { loadConfig, configSource, onConnectionChange } from './lib/api.js';
 import { openRoomSocket } from './lib/roomSocket.js';
 import { attachTtSender, dispatchTt } from './lib/ttLink.js';
 import { useBoard } from './app/useBoard.js';
+import { useVoice } from './app/useVoice.js';
 import FirstLogin from './components/FirstLogin.jsx';
 import Icon from './components/Icon.jsx';
 import ProfileModal from './components/ProfileModal.jsx';
@@ -102,8 +103,9 @@ export default function App() {
   const [meetDraft, setMeetDraft] = useState(null);
   const [clock, setClock] = useState(Date.now());
   const [mics, setMics] = useState({});
-  const [voice, setVoice] = useState({ status: 'idle', error: '', levels: {} });
   const [usage, setUsage] = useState(null);
+  // the microphone in the browser: joining the audio, renewing it, leaving it
+  const audio = useVoice({ store, setUsage });
   const [meetError, setMeetError] = useState('');
   const [leftMeeting, setLeftMeeting] = useState('');
   // The meeting this client has actually pressed Join for. A meeting is an
@@ -118,8 +120,6 @@ export default function App() {
    * a meeting outlives the meeting itself, so the next poll would otherwise
    * bring the card back a few seconds after it was dropped. */
   const deadMeetings = useRef(new Set());
-  const voiceRef = useRef(null);
-  const renewRef = useRef(null);
   const voiceTriedRef = useRef('');
   // which join attempt owns the voice state: an older attempt that finishes
   // late must never overwrite a newer one's result
@@ -429,70 +429,6 @@ export default function App() {
     setMeetDraft({ people: members.length ? members : [me].filter(Boolean), room: 0 });
   }, [members, me]);
 
-  const stopVoice = useCallback(async () => {
-    voiceAttemptRef.current += 1;
-    if (renewRef.current) {
-      clearTimeout(renewRef.current);
-      renewRef.current = null;
-    }
-    const v = voiceRef.current;
-    voiceRef.current = null;
-    if (v) await v.leave();
-    setVoice({ status: 'idle', error: '', levels: {} });
-    setMics({});
-  }, []);
-
-  const scheduleRenew = useCallback(
-    (info, serverId) => {
-      if (renewRef.current) clearTimeout(renewRef.current);
-      const at = Date.parse(info.expires_at || '');
-      if (!at) return;
-      // five minutes before the token runs out, on the same uid
-    const wait = Math.max(30000, at - Date.now() - 5 * 60000);
-      renewRef.current = setTimeout(async () => {
-        try {
-          const next = await store.startMeeting({ meeting_id: serverId });
-          if (next && next.usage) setUsage(next.usage);
-          if (voiceRef.current && next && next.token) {
-            await voiceRef.current.renew(next.token);
-            scheduleRenew(next, serverId);
-          }
-        } catch {
-          setVoice((v) => ({ ...v, error: 'The audio token could not be renewed.' }));
-        }
-      }, wait);
-    },
-    [store],
-  );
-
-  const joinVoice = useCallback(
-    async (serverId) => {
-      const attempt = (voiceAttemptRef.current += 1);
-      setVoice({ status: 'connecting', error: '', levels: {} });
-      try {
-        const info = await store.startMeeting({ meeting_id: serverId });
-        if (!info || !info.token) throw new Error('No audio token came back.');
-        if (info.usage) setUsage(info.usage);
-        if (voiceAttemptRef.current !== attempt) return;
-        const v =
-          voiceRef.current ||
-          createVoice({
-            onLevels: (levels) => setVoice((s) => ({ ...s, levels })),
-          });
-        voiceRef.current = v;
-        await v.join({ appId: info.app_id, channel: info.channel, token: info.token, uid: info.uid });
-        if (voiceAttemptRef.current !== attempt) return;
-        setVoice({ status: 'live', error: '', levels: {}, info });
-        scheduleRenew(info, serverId);
-      } catch (e) {
-        // no audio is a soft failure: the meeting still happens
-        if (voiceAttemptRef.current !== attempt) return;
-        setVoice({ status: 'indicators', error: (e && e.message) || 'No audio for this meeting.', levels: {} });
-      }
-    },
-    [store, scheduleRenew],
-  );
-
   const startMeeting = useCallback(
     async (minutes, room) => {
       if (!meetDraft || !loungeRef.current || !me) return;
@@ -545,14 +481,14 @@ export default function App() {
       // and the meeting controls are not stacked behind it
       setPanelHidden(true);
       play.join();
-      await stopVoice();
+      await audio.stopVoice();
       if (info && info.token) {
-        await joinVoice(info.meeting_id);
+        await audio.joinVoice(info.meeting_id);
       } else {
-        setVoice({ status: 'indicators', error: '', levels: {} });
+        audio.setVoice({ status: 'indicators', error: '', levels: {} });
       }
     },
-    [meetDraft, store, me, applyMessages, stopVoice, joinVoice],
+    [meetDraft, store, me, applyMessages, audio.stopVoice, audio.joinVoice],
   );
 
   // leaving is not ending: only the host or an admin can end it for everyone
@@ -561,9 +497,9 @@ export default function App() {
   const leaveMeeting = useCallback(async () => {
     if (!meeting) return;
     setLeftMeeting(meeting.id);
-    await stopVoice();
+    await audio.stopVoice();
     play.close();
-  }, [meeting, stopVoice]);
+  }, [meeting, audio.stopVoice]);
 
   // A meeting ends on the clock it was given, not on the next message read:
   // if the refresh is slow or the tab was hidden, people would otherwise stay
@@ -606,7 +542,7 @@ export default function App() {
         setJoinedId('');
         setLeftMeeting('');
         setInviteHidden('');
-        stopVoice();
+        audio.stopVoice();
       } catch {
         /* the room message and the clock still govern when the server is quiet */
       }
@@ -617,7 +553,7 @@ export default function App() {
       alive = false;
       clearInterval(t);
     };
-  }, [meeting && meeting.id, meeting && meeting.serverId, store, stopVoice]);
+  }, [meeting && meeting.id, meeting && meeting.serverId, store, audio.stopVoice]);
 
   // a tab coming back into view reads the room at once, so it cannot hold a
   // meeting that ended while it was hidden
@@ -641,9 +577,9 @@ export default function App() {
     // the seat is taken now, so bring up the controls that go with it: on a
     // phone the meeting card lives in the side panel, which is shut by default
     setPanelHidden(false);
-    if (meeting.serverId) await joinVoice(meeting.serverId);
+    if (meeting.serverId) await audio.joinVoice(meeting.serverId);
     play.join();
-  }, [meeting, joinVoice]);
+  }, [meeting, audio.joinVoice]);
 
   const joinMeeting = useCallback(async () => {
     if (!meeting) return;
@@ -653,8 +589,8 @@ export default function App() {
     setInviteHidden('');
     setPanelHidden(false);
     play.join();
-    if (meeting.serverId) await joinVoice(meeting.serverId);
-  }, [meeting, joinVoice]);
+    if (meeting.serverId) await audio.joinVoice(meeting.serverId);
+  }, [meeting, audio.joinVoice]);
 
   const endMeeting = useCallback(async () => {
     if (!meeting || !loungeRef.current) return;
@@ -674,8 +610,8 @@ export default function App() {
       // only the starter or an admin may end it; a 403 here is expected
       store.endMeeting(meeting.serverId).catch(() => {});
     }
-    await stopVoice();
-  }, [meeting, store, applyMessages, stopVoice, canEndMeeting, leaveMeeting]);
+    await audio.stopVoice();
+  }, [meeting, store, applyMessages, audio.stopVoice, canEndMeeting, leaveMeeting]);
 
   const toggleMic = useCallback(
     async (id) => {
@@ -687,13 +623,7 @@ export default function App() {
       if (id !== me.id && !isHost) return;
       const open = mics[id] !== 'open';
       setMics((m) => ({ ...m, [id]: open ? 'open' : 'muted' }));
-      if (id === me.id && voiceRef.current && voiceRef.current.isLive()) {
-        try {
-          await voiceRef.current.setMic(open);
-        } catch {
-          setVoice((s) => ({ ...s, status: 'indicators', error: 'The microphone was blocked.' }));
-        }
-      }
+      if (id === me.id) await audio.setMic(open);
       // one hidden note per change, so the list survives a reload and a member
       // who joins late arrives knowing who may speak
       try {
@@ -1492,9 +1422,9 @@ export default function App() {
             presenceKnown={presence.known}
             mics={mics}
             board={board.entries}
-            levels={voice.levels}
-            myUid={voice.info ? voice.info.uid : null}
-            voiceLive={voice.status === 'live'}
+            levels={audio.voice.levels}
+            myUid={audio.voice.info ? audio.voice.info.uid : null}
+            voiceLive={audio.voice.status === 'live'}
           />
         </section>
 
@@ -1559,7 +1489,7 @@ export default function App() {
               canWrite={!!me && me.is_admin}
               onToggleMic={toggleMic}
               isHost={!!me && leadId === me.id}
-              voice={voice}
+              voice={audio.voice}
               usage={usage}
             />
           )}
