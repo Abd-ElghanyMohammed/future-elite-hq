@@ -36,8 +36,10 @@ import {
   DUEL_SEATS,
   DUEL_SPOT,
   DUEL_TABLE,
+  DUEL_TABLES,
   DUEL_WALLS,
   seatAnchor,
+  seatsAt,
 } from '../../office/duelPlan.js';
 
 export { DUEL_ROOM, DUEL_SEATS, DUEL_SPOT, DUEL_TABLE, DUEL_WALLS, seatAnchor };
@@ -193,16 +195,24 @@ export function DuelRoom({
           volume; with one they are a dark room you can see into. */}
       <pointLight position={[0, 2.3, 0]} intensity={1.6} distance={11} decay={2} color="#b9c6dc" />
 
-      <DuelTable />
-      {/* the tools laid out on the felt: the gun, the coin and the items. The
-          room without these is an empty table in a dark room, which is what the
-          first clip showed. */}
-      <DuelTableProps items={items} top={DUEL_TABLE.h} />
-      {/* the case the match ends on: beyond the right end of the table, on its
-          trolley, where a member sitting down still has it in frame */}
-      {over && <CashCase x={DUEL_TABLE.w / 2 + 0.62} z={-0.1} ry={-0.85} />}
-      {DUEL_SEATS.map((s) => (
-        <DuelChair key={s.seat} x={s.x - DUEL_SPOT.x} z={s.z - DUEL_SPOT.z} facing={s.facing} />
+      {/* three tables in a row: two pairs can be playing at once, each pair at
+          its own table, and a member walking in can see which are free */}
+      {DUEL_TABLES.map((table) => (
+        <group key={`table${table.index}`}>
+          <DuelTable x={table.x - DUEL_SPOT.x} z={table.z - DUEL_SPOT.z} />
+          <group position={[table.x - DUEL_SPOT.x, 0, table.z - DUEL_SPOT.z]}>
+            <DuelTableProps items={items} top={DUEL_TABLE.h} />
+            {over && <CashCase x={DUEL_TABLE.w / 2 + 0.62} z={-0.1} ry={-0.85} />}
+          </group>
+          {seatsAt(table.index).map((s) => (
+            <DuelChair
+              key={`${table.index}-${s.seat}`}
+              x={s.x - DUEL_SPOT.x}
+              z={s.z - DUEL_SPOT.z}
+              facing={s.facing}
+            />
+          ))}
+        </group>
       ))}
 
       {/* anything a match wants inside the room: figures, props, a shell on the

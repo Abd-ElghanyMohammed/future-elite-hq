@@ -402,6 +402,7 @@ export default function OfficeScene({
       {!film && duelSeat !== null && (
         <DuelSeatView
           seat={duelSeat}
+          table={duelMatch && duelMatch.table !== undefined && duelMatch.table !== null ? duelMatch.table : 0}
           over={!!duelMatch && duelMatch.phase === 'over'}
           panel={
             <DuelPanel

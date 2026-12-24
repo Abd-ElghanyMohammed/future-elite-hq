@@ -65,11 +65,11 @@ function Ground() {
 }
 
 function TopView() {
-  const from = useMemo(() => [0, 3.1, DUEL_SPOT.z + 1.9], []);
-  const at = useMemo(() => [0, 0.75, DUEL_SPOT.z - 0.1], []);
+  const from = useMemo(() => [0, 11, DUEL_SPOT.z + 9], []);
+  const at = useMemo(() => [0, 0.6, DUEL_SPOT.z - 0.4], []);
   return (
     <div className="duel-seat-view">
-      <Canvas dpr={[1, 2]} shadows camera={{ position: from, fov: 42, near: 0.05, far: 200 }} gl={{ antialias: true }}>
+      <Canvas dpr={[1, 2]} shadows camera={{ position: from, fov: 46, near: 0.05, far: 300 }} gl={{ antialias: true }}>
         <Aim from={from} at={at} />
         <color attach="background" args={['#0b0d10']} />
         <ambientLight intensity={0.32} />

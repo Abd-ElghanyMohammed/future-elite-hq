@@ -277,5 +277,6 @@ def match_view(match: dict, seat: int | None = None) -> dict:
         "game": public_view(match["game"], you) if match["game"] else None,
         "stats": statbook.rows(match),
         "ready": sorted(match.get("ready") or []),
+        "table": match.get("table", 0),
         "updatedAt": match["updatedAt"],
     }

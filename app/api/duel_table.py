@@ -33,6 +33,8 @@ log = logging.getLogger(__name__)
 # A frame is small: everything that matters is state the server already holds.
 MAX_FRAME_BYTES = 2048
 
+DUEL_TABLE_COUNT = 3
+
 ERRORS = {
     "NOT_SEATED": "not_seated",
     "NOT_YOUR_TURN": "not_your_turn",
@@ -85,6 +87,18 @@ class _Table:
                 {"type": "duel.online", "members": members, "tables": self.open_tables()},
             )
 
+    def free_table(self) -> int:
+        """The lowest table nobody is at. Three tables, three matches at once."""
+        taken = {
+            m.get("table")
+            for m in self.matches.values()
+            if m.get("phase") in ("lobby", "playing", "between")
+        }
+        for index in range(DUEL_TABLE_COUNT):
+            if index not in taken:
+                return index
+        return DUEL_TABLE_COUNT - 1
+
     def open_tables(self) -> list:
         """Every match with a seat still free, so a member walking in can tell
         whether they are joining somebody or starting their own. Each match is
@@ -98,7 +112,9 @@ class _Table:
             if not free:
                 continue
             host = next((s["name"] for s in match["seats"] if s["memberId"]), "")
-            out.append({"id": match["id"], "host": host, "open": len(free)})
+            out.append(
+                {"id": match["id"], "host": host, "open": len(free), "table": match.get("table")}
+            )
         return out
 
     async def send_state(self, match: dict) -> None:
@@ -292,6 +308,7 @@ async def _accept(member, payload: dict) -> None:
         match = take_seat_in_match(
             match, 0, member_id=host, name=table.names.get(host, ""), now=_now_ms()
         )
+        match["table"] = table.free_table()
         match = take_seat_in_match(
             match, 1, member_id=me, name=member.display_name or member.username, now=_now_ms()
         )
