@@ -13,26 +13,30 @@
  */
 export const PROP_SPOTS = {
   /* across the table, not down it: seen from the film camera a gun pointing at
-   * the lens reads as a wedge with a block on top, and its length has to be
-   * visible from the only camera that films it */
+   * the lens reads as a wedge, and its length has to be visible from the only
+   * camera that films it */
   shotgun: { x: -0.02, z: 0.02, ry: Math.PI / 2 - 0.2 },
 
-  /* the far side, from the camera's left: the glass, the cigarettes, the pills,
-   * the jammer, the inverter and the coin */
+  /* the far side: the glass, the pack, the pills, the jammer, the coin, the
+   * inverter, and the counter at the end where it can be read */
   glass: { x: -0.78, z: 0.4, ry: 0.3 },
-  cigarettes: { x: -0.45, z: 0.44, ry: 0.5 },
-  pills: { x: -0.15, z: 0.42, ry: 0.9 },
-  jammer: { x: 0.15, z: 0.42, ry: 0.6 },
+  cigarettes: { x: -0.52, z: 0.4, ry: 0.4 },
+  pills: { x: -0.3, z: 0.42, ry: 0.9 },
+  jammer: { x: -0.05, z: 0.42, ry: 0.6 },
+  coin: { x: 0.2, z: 0.4, ry: 0.4 },
   inverter: { x: 0.48, z: 0.42, ry: -0.25 },
-  coin: { x: 0.8, z: 0.36, ry: 0.4 },
+  counter: { x: 0.78, z: 0.4, ry: 0 },
 
-  /* the camera side: the saw lying along the table, the two cans, the phone and
-   * the syringe */
-  saw: { x: -0.62, z: -0.44, ry: Math.PI / 2 + 0.15 },
-  beer: { x: -0.25, z: -0.42, ry: 0.35 },
-  beer2: { x: 0.02, z: -0.45, ry: -0.6 },
-  phone: { x: 0.34, z: -0.42, ry: 0.15 },
-  adrenaline: { x: 0.62, z: -0.42, ry: Math.PI / 2 },
+  /* the shells sit between the gun and the far row, where a handful would be
+   * put down after loading */
+  shells: { x: 0.5, z: 0.22, ry: 0.2 },
+
+  /* the camera side: the saw, the two cans, the phone and the syringe */
+  saw: { x: -0.7, z: -0.4, ry: 0 },
+  beer: { x: -0.3, z: -0.42, ry: 0.35 },
+  beer2: { x: -0.05, z: -0.45, ry: -0.6 },
+  phone: { x: 0.25, z: -0.42, ry: 0.15 },
+  adrenaline: { x: 0.55, z: -0.42, ry: Math.PI / 2 },
 };
 
 /* The felt, as the props see it: the table less the rail. */

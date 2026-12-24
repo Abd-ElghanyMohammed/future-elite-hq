@@ -29,6 +29,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 export const DUEL_MODEL_IDS = [
   'shotgun',
   'saw',
+  'shells',
+  'counter',
   'beer',
   'cigarettes',
   'pills',

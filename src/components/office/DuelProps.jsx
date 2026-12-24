@@ -375,6 +375,8 @@ export function CodeProp({ kind, x = 0, z = 0, ry = 0, ...rest }) {
     case 'inverter': return <Inverter x={x} z={z} ry={ry} />;
     case 'jammer': return <Jammer x={x} z={z} ry={ry} />;
     case 'coin': return <Coin x={x} z={z} ry={ry} {...rest} />;
+    /* the shells and the counter arrived as models only: there is no primitive
+       version of either, and a wrong box is worse than a gap */
     default: return null;
   }
 }
@@ -412,6 +414,8 @@ export function DuelTableProps({ items = [], top = 0.75 }) {
       <PropFor kind="shotgun" {...PROP_SPOTS.shotgun} />
       <PropFor kind="coin" {...PROP_SPOTS.coin} y={0.006} />
       <PropFor kind="beer2" {...PROP_SPOTS.beer2} />
+      <PropFor kind="shells" {...PROP_SPOTS.shells} />
+      <PropFor kind="counter" {...PROP_SPOTS.counter} />
       {items.map((id) => {
         const spot = PROP_SPOTS[id];
         if (!spot) return null;
