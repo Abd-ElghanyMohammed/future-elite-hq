@@ -43,16 +43,16 @@
           "live": 1,
           "sawed": 2
         },
-        "faded": 0,
-        "hpMax": 3,
+        "faded": 2,
+        "hpMax": 6,
         "itemSlots": 4
       },
       "sawed": true,
       "seats": [
         {
-          "faded": 0,
-          "hp": 3,
-          "hpMax": 3,
+          "faded": 2,
+          "hp": 6,
+          "hpMax": 6,
           "index": 0,
           "items": [
             "beer",
@@ -63,9 +63,9 @@
           "seated": true
         },
         {
-          "faded": 0,
-          "hp": 2,
-          "hpMax": 3,
+          "faded": 2,
+          "hp": 5,
+          "hpMax": 6,
           "index": 1,
           "items": [
             "saw"
@@ -94,7 +94,10 @@
       "glass",
       "beer",
       "saw",
-      "cuffs"
+      "phone",
+      "inverter",
+      "adrenaline",
+      "jammer"
     ],
     "phase": "playing",
     "ready": [],
@@ -109,16 +112,19 @@
         "live": 1,
         "sawed": 2
       },
-      "faded": 0,
-      "hp": 3,
-      "hpMax": 3,
+      "faded": 2,
+      "hp": 6,
+      "hpMax": 6,
       "itemSlots": 4,
       "items": [
         "cigarettes",
         "glass",
         "beer",
         "saw",
-        "cuffs"
+        "phone",
+        "inverter",
+        "adrenaline",
+        "jammer"
       ],
       "itemsPerLoad": 2
     },
@@ -196,16 +202,16 @@
           "live": 1,
           "sawed": 2
         },
-        "faded": 0,
-        "hpMax": 2,
+        "faded": 2,
+        "hpMax": 4,
         "itemSlots": 4
       },
       "sawed": false,
       "seats": [
         {
-          "faded": 0,
-          "hp": 2,
-          "hpMax": 2,
+          "faded": 2,
+          "hp": 4,
+          "hpMax": 4,
           "index": 0,
           "items": [],
           "memberId": "m-a",
@@ -213,9 +219,9 @@
           "seated": true
         },
         {
-          "faded": 0,
-          "hp": 2,
-          "hpMax": 2,
+          "faded": 2,
+          "hp": 4,
+          "hpMax": 4,
           "index": 1,
           "items": [],
           "memberId": "m-b",
@@ -242,7 +248,10 @@
       "glass",
       "beer",
       "saw",
-      "cuffs"
+      "phone",
+      "inverter",
+      "adrenaline",
+      "jammer"
     ],
     "phase": "playing",
     "ready": [],
@@ -257,16 +266,19 @@
         "live": 1,
         "sawed": 2
       },
-      "faded": 0,
-      "hp": 2,
-      "hpMax": 2,
+      "faded": 2,
+      "hp": 4,
+      "hpMax": 4,
       "itemSlots": 4,
       "items": [
         "cigarettes",
         "glass",
         "beer",
         "saw",
-        "cuffs"
+        "phone",
+        "inverter",
+        "adrenaline",
+        "jammer"
       ],
       "itemsPerLoad": 0
     },
@@ -348,16 +360,16 @@
           "live": 1,
           "sawed": 2
         },
-        "faded": 0,
-        "hpMax": 3,
+        "faded": 2,
+        "hpMax": 6,
         "itemSlots": 4
       },
       "sawed": true,
       "seats": [
         {
-          "faded": 0,
-          "hp": 3,
-          "hpMax": 3,
+          "faded": 2,
+          "hp": 6,
+          "hpMax": 6,
           "index": 0,
           "items": [
             "beer",
@@ -368,9 +380,9 @@
           "seated": true
         },
         {
-          "faded": 0,
-          "hp": 2,
-          "hpMax": 3,
+          "faded": 2,
+          "hp": 5,
+          "hpMax": 6,
           "index": 1,
           "items": [
             "saw"
@@ -399,7 +411,10 @@
       "glass",
       "beer",
       "saw",
-      "cuffs"
+      "phone",
+      "inverter",
+      "adrenaline",
+      "jammer"
     ],
     "phase": "playing",
     "ready": [],
@@ -414,16 +429,19 @@
         "live": 1,
         "sawed": 2
       },
-      "faded": 0,
-      "hp": 3,
-      "hpMax": 3,
+      "faded": 2,
+      "hp": 6,
+      "hpMax": 6,
       "itemSlots": 4,
       "items": [
         "cigarettes",
         "glass",
         "beer",
         "saw",
-        "cuffs"
+        "phone",
+        "inverter",
+        "adrenaline",
+        "jammer"
       ],
       "itemsPerLoad": 2
     },
@@ -505,16 +523,16 @@
           "live": 1,
           "sawed": 2
         },
-        "faded": 0,
-        "hpMax": 3,
+        "faded": 2,
+        "hpMax": 6,
         "itemSlots": 4
       },
       "sawed": true,
       "seats": [
         {
-          "faded": 0,
-          "hp": 3,
-          "hpMax": 3,
+          "faded": 2,
+          "hp": 6,
+          "hpMax": 6,
           "index": 0,
           "items": [
             "beer",
@@ -525,9 +543,9 @@
           "seated": true
         },
         {
-          "faded": 0,
-          "hp": 2,
-          "hpMax": 3,
+          "faded": 2,
+          "hp": 5,
+          "hpMax": 6,
           "index": 1,
           "items": [
             "saw"
@@ -556,7 +574,10 @@
       "glass",
       "beer",
       "saw",
-      "cuffs"
+      "phone",
+      "inverter",
+      "adrenaline",
+      "jammer"
     ],
     "phase": "playing",
     "ready": [],
@@ -571,16 +592,19 @@
         "live": 1,
         "sawed": 2
       },
-      "faded": 0,
-      "hp": 3,
-      "hpMax": 3,
+      "faded": 2,
+      "hp": 6,
+      "hpMax": 6,
       "itemSlots": 4,
       "items": [
         "cigarettes",
         "glass",
         "beer",
         "saw",
-        "cuffs"
+        "phone",
+        "inverter",
+        "adrenaline",
+        "jammer"
       ],
       "itemsPerLoad": 2
     },
@@ -652,16 +676,16 @@
         "live": 1,
         "sawed": 2
       },
-      "faded": 0,
-      "hpMax": 3,
+      "faded": 2,
+      "hpMax": 6,
       "itemSlots": 4
     },
     "sawed": true,
     "seats": [
       {
-        "faded": 0,
-        "hp": 3,
-        "hpMax": 3,
+        "faded": 2,
+        "hp": 6,
+        "hpMax": 6,
         "index": 0,
         "items": [
           "beer",
@@ -672,9 +696,9 @@
         "seated": true
       },
       {
-        "faded": 0,
-        "hp": 2,
-        "hpMax": 3,
+        "faded": 2,
+        "hp": 5,
+        "hpMax": 6,
         "index": 1,
         "items": [
           "saw"
@@ -728,16 +752,16 @@
         "live": 1,
         "sawed": 2
       },
-      "faded": 0,
-      "hpMax": 2,
+      "faded": 2,
+      "hpMax": 4,
       "itemSlots": 4
     },
     "sawed": false,
     "seats": [
       {
-        "faded": 0,
-        "hp": 2,
-        "hpMax": 2,
+        "faded": 2,
+        "hp": 4,
+        "hpMax": 4,
         "index": 0,
         "items": [],
         "memberId": "m-a",
@@ -745,9 +769,9 @@
         "seated": true
       },
       {
-        "faded": 0,
-        "hp": 2,
-        "hpMax": 2,
+        "faded": 2,
+        "hp": 4,
+        "hpMax": 4,
         "index": 1,
         "items": [],
         "memberId": "m-b",
@@ -800,16 +824,16 @@
         "live": 1,
         "sawed": 2
       },
-      "faded": 0,
-      "hpMax": 3,
+      "faded": 2,
+      "hpMax": 6,
       "itemSlots": 4
     },
     "sawed": true,
     "seats": [
       {
-        "faded": 0,
-        "hp": 3,
-        "hpMax": 3,
+        "faded": 2,
+        "hp": 6,
+        "hpMax": 6,
         "index": 0,
         "items": [
           "beer",
@@ -820,9 +844,9 @@
         "seated": true
       },
       {
-        "faded": 0,
-        "hp": 2,
-        "hpMax": 3,
+        "faded": 2,
+        "hp": 5,
+        "hpMax": 6,
         "index": 1,
         "items": [
           "saw"
@@ -877,16 +901,16 @@
         "live": 1,
         "sawed": 2
       },
-      "faded": 0,
-      "hpMax": 3,
+      "faded": 2,
+      "hpMax": 6,
       "itemSlots": 4
     },
     "sawed": true,
     "seats": [
       {
-        "faded": 0,
-        "hp": 3,
-        "hpMax": 3,
+        "faded": 2,
+        "hp": 6,
+        "hpMax": 6,
         "index": 0,
         "items": [
           "beer",
@@ -897,9 +921,9 @@
         "seated": true
       },
       {
-        "faded": 0,
-        "hp": 2,
-        "hpMax": 3,
+        "faded": 2,
+        "hp": 5,
+        "hpMax": 6,
         "index": 1,
         "items": [
           "saw"

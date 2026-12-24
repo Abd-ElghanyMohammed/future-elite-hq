@@ -42,7 +42,7 @@ from .duel import (
     item_blocked,
     reload,
     spend_item,
-    use_cuffs,
+    use_jammer,
 )
 from . import stats as statbook
 from .match import holder_for_load, load_started, round_finished, round_rules
@@ -218,9 +218,9 @@ def _apply_effect(state: dict, by: int, item: str, events: list, rng) -> dict:
             }
         )
         return next_state
-    if item == "cuffs":
+    if item == "jammer":
         events.append({"kind": "cuff", "seat": 1 - by})
-        return use_cuffs(state, by)
+        return use_jammer(state, by)
     if item == "glass":
         events.append({"kind": "reveal", "seat": by, "shell": chambered(state)})
         return {**state, "revealedTo": by}

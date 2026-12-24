@@ -53,6 +53,7 @@ export default function DuelInvite({
   error = null,
   self = null,
   onInvite = null,
+  onCancel = null,
   onAccept = null,
   onJoin = null,
   onDecline = null,
@@ -181,6 +182,9 @@ export default function DuelInvite({
           {waitingFor && (
             <Row>
               <span className="duel-invite-note">Waiting for {waitingFor} to join the table.</span>
+              <button type="button" className="board-btn ghost" onClick={() => onCancel && onCancel()}>
+                Cancel
+              </button>
             </Row>
           )}
           {!waitingFor && tables.length > 0 && (

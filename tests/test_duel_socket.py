@@ -246,6 +246,34 @@ def test_an_invite_dies_with_the_member_it_was_for():
     run(scenario())
 
 
+def test_the_host_can_take_an_invite_back():
+    """A host waiting on an answer has no other way out: the panel offers no
+    Invite control while it waits, so a quiet socket would cost a reload."""
+
+    async def scenario():
+        a, b = two_seats()
+        await duel_ws._invite(member("a", "A"), {"to": "b"})
+        assert len(duel_ws.table.invites) == 1
+        await duel_ws._cancel(member("a", "A"), {"to": "b"})
+        assert duel_ws.table.invites == {}
+        assert b.last("duel.withdrawn") is not None
+
+    run(scenario())
+
+
+def test_a_member_cannot_take_back_an_invite_that_is_not_theirs():
+    async def scenario():
+        a, b = two_seats()
+        c = FakeSocket()
+        duel_ws.table.sockets["c"] = c
+        duel_ws.table.names["c"] = "C"
+        await duel_ws._invite(member("a", "A"), {"to": "b"})
+        await duel_ws._cancel(member("c", "C"), {"to": "b"})
+        assert len(duel_ws.table.invites) == 1, "somebody else took the invite back"
+        assert b.last("duel.withdrawn") is None
+
+    run(scenario())
+
 def main() -> None:
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
     for test in tests:

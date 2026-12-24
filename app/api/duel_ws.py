@@ -22,6 +22,7 @@ from .duel_table import (
     MAX_FRAME_BYTES,
     _accept,
     _action,
+    _cancel,
     _decline,
     _invite,
     _join,
@@ -122,6 +123,8 @@ async def duel_socket(websocket: WebSocket, token: str | None = Query(default=No
                 await _join(member, payload)
             elif kind == "duel.decline":
                 await _decline(member, payload)
+            elif kind == "duel.cancel":
+                await _cancel(member, payload)
             elif kind == "duel.ready":
                 await _ready(member, payload)
             elif kind == "duel.action":

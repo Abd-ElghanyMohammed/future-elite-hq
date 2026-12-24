@@ -337,6 +337,26 @@ async def _expire(challenge: str) -> None:
         )
 
 
+async def _cancel(member, payload: dict) -> None:
+    """The host takes an invite back.
+
+    Without this the host is stuck: once they are waiting the panel offers no
+    Invite control, so a socket that went quiet costs a reload. The invitee is
+    told as well, so their panel stops offering a seat that is no longer there.
+    """
+    to = str(payload.get("to") or "")
+    me = str(member.id)
+    async with table.lock:
+        gone = [i for i in table.invites.values() if i["from"] == me and (not to or i["to"] == to)]
+        for invite in gone:
+            table.invites.pop(invite["id"], None)
+    for invite in gone:
+        await table.send(
+            invite["to"],
+            {"type": "duel.withdrawn", "challenge": invite["id"]},
+        )
+
+
 async def _decline(member, payload: dict) -> None:
     challenge = str(payload.get("challenge") or "")
     async with table.lock:

@@ -62,6 +62,11 @@ export function reduce(state, message, { self = null } = {}) {
       };
     case SERVER.INVITED:
       return { ...state, invite: message.challenge || null, error: null };
+    case SERVER.WITHDRAWN:
+      /* the host took the invite back: the seat it offered is not there any
+       * more, so stop offering it */
+      if (message.challenge && (!state.invite || state.invite.id !== message.challenge)) return state;
+      return { ...state, invite: null };
     case SERVER.STATE:
       return { ...state, connected: true, match: message.match || null, invite: null, error: null };
     case SERVER.ENDED:

@@ -25,12 +25,27 @@ from .duel import RULES as DUEL_RULES
 from . import stats as statbook
 
 ITEMS_PER_LOAD = [0, 2, 4]
-HP_BY_ROUND = [2, 3, 4]
+HP_BY_ROUND = [2, 4, 4]
 
-BASE_ITEMS = ["cigarettes", "cuffs", "glass", "beer", "saw"]
+BASE_ITEMS = ["cigarettes", "jammer", "glass", "beer", "saw"]
 LATER_ITEMS = ["adrenaline", "phone", "inverter"]
-MULTIPLAYER_POOL = ["cigarettes", "glass", "beer", "saw", "cuffs"]
-MULTIPLAYER_LATER = ["adrenaline", "phone", "inverter"]
+# The pool is the one he published: cigarettes, glass, beer, saw, burner phone,
+# inverter, adrenaline, jammer. Handcuffs are out, and the jammer is the item
+# that takes the other seat's turn.
+MULTIPLAYER_POOL = [
+    "cigarettes",
+    "glass",
+    "beer",
+    "saw",
+    "phone",
+    "inverter",
+    "adrenaline",
+    "jammer",
+]
+MULTIPLAYER_LATER = []
+# Two charges sit under the health a round gives, and they never heal back: once
+# only they are left, a cigarette does nothing and the next damage ends the round.
+FADED_CHARGES = 2
 
 INVITE_SECONDS = 60
 STEAL_SECONDS = 7
@@ -78,9 +93,11 @@ def round_rules(match: dict) -> dict:
     per_load = MATCH["itemsPerLoadByRound"][min(round_no, len(MATCH["itemsPerLoadByRound"])) - 1]
     advanced = round_no >= MATCH["advancedFromRound"]
     return {
-        "hp": hp,
-        "hpMax": hp,
-        "faded": DUEL_RULES["faded"],
+        # his numbers are the health a round gives; the two faded charges sit on
+        # top of them and are the part that never comes back
+        "hp": hp + FADED_CHARGES,
+        "hpMax": hp + FADED_CHARGES,
+        "faded": FADED_CHARGES,
         "itemsPerLoad": per_load,
         "items": [*MULTIPLAYER_POOL, *MULTIPLAYER_LATER] if advanced else list(MULTIPLAYER_POOL),
         "itemSlots": MATCH["itemSlots"],

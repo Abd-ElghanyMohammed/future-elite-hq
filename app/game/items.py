@@ -46,11 +46,11 @@ def item_blocked(state: dict, seat: int, item_id: str) -> str | None:
     # invention.
     if item_id == "saw" and state["sawed"]:
         return "the barrel is already sawed"
-    if item_id == "cuffs" and state["cuffed"] == 1 - seat:
-        return "they are already cuffed"
+    if item_id == "jammer" and state["cuffed"] == 1 - seat:
+        return "they are already jammed"
     # Not on two of your own turns in a row. With two seats a skip hands the
     # turn straight back, so without this the other seat would never act.
-    if item_id == "cuffs" and state["cuffLastBy"] == seat:
+    if item_id == "jammer" and state["cuffLastBy"] == seat:
         return "not on two of your own turns in a row"
     # The burner phone needs two shells left after the current one. The tube
     # holds the chambered shell too, so a load of two leaves only one behind it.

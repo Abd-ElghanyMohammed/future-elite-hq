@@ -19,7 +19,7 @@ export default function DuelPanel({ active = false, me = null, onMatch = null, o
   /* Who this member has asked to the table. The server tells the invitee; the
    * host is told nothing until the invite is taken, so the name is kept here for
    * the waiting line and dropped the moment a match exists. */
-  const [waitingFor, setWaitingFor] = useState('');
+  const [waiting, setWaiting] = useState(null);
   const socket = useRef(null);
   const self = me && me.id ? me.id : null;
 
@@ -31,7 +31,12 @@ export default function DuelPanel({ active = false, me = null, onMatch = null, o
       onInvited: (challenge) => setState((prev) => reduce(prev, { type: 'duel.invited', challenge })),
       onState: (match) => setState((prev) => reduce(prev, { type: 'duel.state', match })),
       onEnded: (match, winner) => setState((prev) => reduce(prev, { type: 'duel.ended', match, winner })),
-      onError: (code, detail) => setState((prev) => reduce(prev, { type: 'duel.error', code, detail })),
+      onError: (code, detail) => {
+        /* an invite that failed is over: the panel goes back to the list, so a
+         * bad socket costs one click and not a reload */
+        setWaiting(null);
+        setState((prev) => reduce(prev, { type: 'duel.error', code, detail }));
+      },
       onClose: () => setState((prev) => ({ ...prev, connected: false })),
     });
     socket.current = client;
@@ -54,7 +59,7 @@ export default function DuelPanel({ active = false, me = null, onMatch = null, o
   }, [state.match, onMatch]);
 
   useEffect(() => {
-    if (state.match) setWaitingFor('');
+    if (state.match) setWaiting(null);
   }, [state.match]);
 
   /* The room draws the tables, and the room is a different canvas, so what each
@@ -82,8 +87,12 @@ export default function DuelPanel({ active = false, me = null, onMatch = null, o
     () => ({
       onInvite: (member) => {
         const ok = send(build.invite(member.id));
-        if (ok) setWaitingFor((member && member.name) || 'them');
+        if (ok) setWaiting({ id: member.id, name: (member && member.name) || 'them' });
         return ok;
+      },
+      onCancel: () => {
+        if (waiting) send(build.cancel(waiting.id));
+        setWaiting(null);
       },
       onAccept: (invite) => send(build.accept(invite.id)),
       onJoin: (openTable) => send(build.join(openTable.id)),
@@ -93,8 +102,8 @@ export default function DuelPanel({ active = false, me = null, onMatch = null, o
       onShoot: (at) => send(build.action(matchId, { kind: 'shoot', at })),
       onItem: (item) => send(build.action(matchId, { kind: 'item', item })),
     }),
-    // matchId is the only value the handlers close over
-    [matchId],
+    // matchId and the invite waiting on an answer are what the handlers close over
+    [matchId, waiting],
   );
 
   return (
@@ -110,7 +119,7 @@ export default function DuelPanel({ active = false, me = null, onMatch = null, o
       error={state.error}
       self={self}
       socketSelf={state.self}
-      waitingFor={waitingFor}
+      waitingFor={waiting ? waiting.name : ''}
         {...handlers}
       />
     </>
