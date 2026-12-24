@@ -336,13 +336,13 @@ export function Greeter({ onOpen = null, position = null, facing = null }) {
       </mesh>
 
       {/* the gold chain: fat links, and a pendant that hangs in the gap */}
-      <mesh position={[0, 1.22, 0.19]} rotation={[0.32, 0, 0]} scale={[1, 1.15, 1]}>
-        <torusGeometry args={[0.115, 0.019, 6, 16]} />
-        <meshLambertMaterial color={GOLD} flatShading emissive="#6b4c14" />
+      <mesh position={[0, 1.17, 0.235]} rotation={[0.42, 0, 0]} scale={[1, 1.05, 1]}>
+        <torusGeometry args={[0.1, 0.016, 6, 16]} />
+        <meshLambertMaterial color={GOLD} flatShading emissive="#4a3410" />
       </mesh>
-      <mesh position={[0, 1.06, 0.235]} rotation={[0.32, 0, 0]}>
-        <boxGeometry args={[0.07, 0.09, 0.022]} />
-        <meshLambertMaterial color={GOLD} flatShading emissive="#6b4c14" />
+      <mesh position={[0, 1.04, 0.27]} rotation={[0.35, 0, 0]}>
+        <boxGeometry args={[0.055, 0.07, 0.018]} />
+        <meshLambertMaterial color={GOLD} flatShading emissive="#4a3410" />
       </mesh>
 
       {/* narrow shoulders, pulled forward: the hunch starts here */}

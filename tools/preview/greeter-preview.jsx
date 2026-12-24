@@ -27,7 +27,8 @@ const SHOTS = {
   face: { pos: [GREETER.x + FX * 1.32, HEAD_Y + 0.05, GREETER.z + FZ * 1.32], look: [GREETER.x, HEAD_Y - 0.09, GREETER.z], fov: 30 },
   /* head and shoulders */
   bust: { pos: [GREETER.x + FX * 1.9, HEAD_Y + 0.06, GREETER.z + FZ * 1.9], look: [GREETER.x, HEAD_Y - 0.24, GREETER.z], fov: 32 },
-  door: { pos: [GREETER.camera.x, GREETER.camera.y, GREETER.camera.z], look: [GREETER.lookAt.x, GREETER.lookAt.y, GREETER.lookAt.z], fov: 45 },
+  /* the whole figure, head to sneakers, with the doorway behind him */
+  door: { pos: [GREETER.x + FX * 3.15, 1.68, GREETER.z + FZ * 3.15], look: [GREETER.x, 1.05, GREETER.z], fov: 46 },
   wide: { pos: [DUEL_DOOR.x + 2.1, 1.75, DUEL_DOOR.z - 2.9], look: [DUEL_DOOR.x - 1.5, 1.15, DUEL_DOOR.z - 0.9], fov: 60 },
 };
 
