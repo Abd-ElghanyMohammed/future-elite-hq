@@ -22,9 +22,10 @@ export const BRIEFING = [
   {
     id: 'opening',
     kind: 'say',
-    ar: '{name}، إنت جاي تلعب هنا؟ بجد؟ ناس بتدفع دمها على الترابيزة دي، وإنت لسه بتتعلم تمشي. ارجع من حيث جيت، أحسنلك.',
-    m: '{name}، إنت جاي تلعب هنا؟ بجد؟ ناس بتدفع دمها على الترابيزة دي، وإنت لسه بتتعلم تمشي. ارجع من حيث جيت، أحسنلك.',
-    f: '{name}، إنتي جاية تلعبي هنا؟ بجد؟ ناس بتدفع دمها على الترابيزة دي، وإنتي لسه بتتعلمي تمشي. ارجعي من حيث جيتي، أحسنلك.',
+    greet: true,
+    ar: 'بص في عيني. انت ابن ناس ومكانك مش هنا، بلاش تلعب أحسنلك.',
+    m: 'بص في عيني. انت ابن ناس ومكانك مش هنا، بلاش تلعب أحسنلك.',
+    f: 'بصي في عيني. انتي بنت ناس ومكانك مش هنا، بلاش تلعبي، أحسنلك.',
   },
   /* the fork: nothing is said here, the card asks */
   { id: 'choice', kind: 'choice' },
@@ -62,7 +63,7 @@ export const BRIEFING = [
   },
   {
     id: 'items-base',
-    ar: 'السجاير ترجّعلك صحة واحدة. الكلبش يخلي خصمك يخسر دوره، بس مش مرتين ورا بعض. الزجاجة المكبّرة توريك الطلقة اللي في الماسورة. البيرة تطلّع الطلقة وتوريها للاتنين. والمنشار يخلي الطلقة الحي الجاية تدوّي دبل.',
+    ar: 'سجائر كليوباترا ترجّعلك صحة واحدة. الكلبش يخلي خصمك يخسر دوره، بس مش مرتين ورا بعض. الزجاجة المكبّرة توريك الطلقة اللي في الماسورة. البيرة تطلّع الطلقة وتوريها للاتنين. والمنشار يخلي الطلقة الحي الجاية تدوّي دبل.',
   },
   {
     id: 'items-advanced',
@@ -74,9 +75,9 @@ export const BRIEFING = [
   },
   {
     id: 'close',
-    ar: 'ده كل اللي محتاجه. اقعد على الترابيزة… وربنا معاك.',
-    m: 'ده كل اللي محتاجه. اقعد على الترابيزة… وربنا معاك.',
-    f: 'ده كل اللي محتاجه. اقعدي على الترابيزة… وربنا معاكي.',
+    ar: 'ده كل اللي محتاجه. العب، وربنا معاك.',
+    m: 'ده كل اللي محتاجه. العب، وربنا معاك.',
+    f: 'ده كل اللي محتاجه. العبي، وربنا معاكي.',
   },
 ];
 
@@ -86,6 +87,13 @@ export const BRIEFING_COUNT = BRIEFING.length;
  * the card, and counting it would make the counter say a line that is never
  * said. */
 export const SPOKEN_COUNT = BRIEFING.filter((line) => line.kind !== 'choice').length;
+
+/* The greeting: the recorded line cannot know who is standing there, so the name
+ * is said first, on its own, and the clip runs on from the second sentence. */
+export function greetingFor(name = '') {
+  const who = typeof name === 'string' ? name.trim() : '';
+  return who ? `أهلاً ${who}.` : '';
+}
 
 export function isChoice(line) {
   return !!line && line.kind === 'choice';

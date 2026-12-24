@@ -1436,5 +1436,11 @@ main { height: 100%; }
 .greeter-row { display: flex; gap: 8px; margin-top: 12px; }
 /* the fork is a question, not one of his lines: it is the app asking */
 .greeter-ask { color: #f6e3bd; min-height: 0; margin-bottom: 4px; }
+/* the greeting, said before the recorded line starts */
+.greeter-hello {
+  margin: 8px 0 0; font-size: clamp(13px, 2.8vw, 15px); letter-spacing: .02em;
+  color: #ffcf94; text-align: right;
+  font-family: 'Segoe UI', 'Noto Naskh Arabic', 'Geeza Pro', Tahoma, sans-serif;
+}
 .greeter-row .board-btn { min-width: 84px; }
 .greeter-row .board-btn[disabled] { opacity: .45; }

@@ -16,7 +16,7 @@ import {
 import { DUEL_DOOR, DUEL_ROOM, DUEL_SPOT, DUEL_SEATS } from '../src/office/duelPlan.js';
 import {
   BRIEFING, BRIEFING_COUNT, SPOKEN_COUNT, lineAt, clipName, clipOf, textOf, variantOf,
-  isChoice, fill,
+  isChoice, fill, greetingFor,
 } from '../src/office/duelBriefing.js';
 
 let pass = 0;
@@ -97,8 +97,9 @@ const rulesText = BRIEFING.map((l) => l.ar || '').join(' ');
 check('the briefing states the two-round win', rulesText.includes('جولتين من تلاتة'));
 check('the briefing states the four-shell default', rulesText.includes('بأربعة'));
 check('the briefing states the health ladder', rulesText.includes('اتنين في الأولى') && rulesText.includes('أربعة في التالتة'));
-check('the briefing names the five base items', ['السجاير', 'الكلبش', 'الزجاجة المكبّرة', 'البيرة', 'المنشار']
+check('the briefing names the five base items', ['سجائر كليوباترا', 'الكلبش', 'الزجاجة المكبّرة', 'البيرة', 'المنشار']
   .every((item) => rulesText.includes(item)));
+check('the items line names the brand the recording says', rulesText.includes('سجائر كليوباترا'));
 check('the briefing names the three advanced items', ['الأدرينالين', 'التليفون', 'العاكس']
   .every((item) => rulesText.includes(item)));
 
@@ -109,7 +110,9 @@ const consent = BRIEFING.find((l) => l.id === 'consent');
 const close = BRIEFING.find((l) => l.id === 'close');
 
 check('he greets them first', BRIEFING[0] && BRIEFING[0].id === 'opening', BRIEFING[0] && BRIEFING[0].id);
-check('the greeting uses the player name', opening && opening.m.includes('{name}') && opening.f.includes('{name}'));
+check('the recorded greeting carries no name', opening && !opening.m.includes('{name}') && !opening.f.includes('{name}'));
+check('the name is a greeting of its own', greetingFor('نور') === 'أهلاً نور.', greetingFor('نور'));
+check('a record with no name has no greeting', greetingFor('') === '' && greetingFor(null) === '');
 check('the greeting does not invite them to sit',
   opening && !opening.m.includes('اقعد') && !opening.f.includes('اقعدي'), opening && opening.m);
 check('the fork is the second step', BRIEFING[1] && isChoice(BRIEFING[1]), BRIEFING[1] && BRIEFING[1].id);
@@ -122,10 +125,9 @@ check('the close is last', BRIEFING[BRIEFING_COUNT - 1].id === 'close');
 check('the counter skips the question', SPOKEN_COUNT === BRIEFING_COUNT - 1, `${SPOKEN_COUNT} of ${BRIEFING_COUNT}`);
 
 /* the name goes into the line, and a record with no name still reads */
-const named = textOf(opening, 'girl', 'نور');
-check('a girl is greeted by name in the feminine', named.startsWith('نور، إنتي'), named);
-check('a boy is greeted by name in the masculine', textOf(opening, 'boy', 'عمر').startsWith('عمر، إنت '), textOf(opening, 'boy', 'عمر'));
-check('no placeholder is left when the record has no name', !textOf(opening, 'boy', '').includes('{name}'));
+check('a girl gets the feminine opening', textOf(opening, 'girl', 'نور').startsWith('بصي في عيني'), textOf(opening, 'girl', 'نور'));
+check('a boy gets the masculine opening', textOf(opening, 'boy', 'عمر').startsWith('بص في عيني'), textOf(opening, 'boy', 'عمر'));
+check('the opening is the same words whatever the name', textOf(opening, 'boy', '') === textOf(opening, 'boy', 'عمر'));
 check('an unknown gender takes the masculine wording', textOf(opening, null, 'نور') === textOf(opening, 'boy', 'نور'));
 check('fill leaves a line with no placeholder alone', fill('اللعبة اتنين بس', 'نور') === 'اللعبة اتنين بس');
 

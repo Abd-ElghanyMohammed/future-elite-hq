@@ -18,7 +18,7 @@ import * as THREE from 'three';
 import DuelRoom from './DuelRoom.jsx';
 import { GREETER } from '../../office/greeterPlan.js';
 import {
-  BRIEFING, BRIEFING_COUNT, SPOKEN_COUNT, isChoice, lineAt, textOf,
+  BRIEFING, BRIEFING_COUNT, SPOKEN_COUNT, greetingFor, isChoice, lineAt, textOf,
 } from '../../office/duelBriefing.js';
 import { speakLine, stopVoice } from '../../lib/greeterVoice.js';
 
@@ -140,6 +140,10 @@ export function DuelGreeterView({ onClose = null, onChoice = null, gender = null
           </>
         ) : (
           <>
+            {/* the name is said on its own, because no recording can know it */}
+            {line && line.greet && greetingFor(name) && (
+              <p className="greeter-hello" dir="rtl">{greetingFor(name)}</p>
+            )}
             <p className="greeter-line">{line ? textOf(line, gender, name) : ''}</p>
             <div className="greeter-row">
               <button type="button" className="board-btn" onClick={next}>

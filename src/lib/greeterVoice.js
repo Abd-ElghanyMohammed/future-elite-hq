@@ -11,7 +11,7 @@
  * theme does: eleven lines of speech inlined would be half a megabyte parsed on
  * every page load for a man most members will only walk past.
  */
-import { clipOf, textOf } from '../office/duelBriefing.js';
+import { clipOf, textOf, greetingFor } from '../office/duelBriefing.js';
 
 let audio = null;
 let utterance = null;
@@ -97,14 +97,64 @@ export function stopVoice() {
 }
 
 /* Say one line. Returns nothing: the card watches the sequence, not the sound.
- * A clip that is missing, refused or unplayable falls back to the device's own
- * voice in the same call, so a member never presses next and gets silence. */
+/* Say one short thing in the device voice: the greeting, which no recording can
+ * know in advance, because it is the player's name. */
+function sayWords(text, gender, { onEnd = null, id = 'greeting' } = {}) {
+  const synth = typeof window !== 'undefined' ? window.speechSynthesis : null;
+  if (!synth || typeof window.SpeechSynthesisUtterance === 'undefined') {
+    if (onEnd) onEnd();
+    return;
+  }
+  const voice = arabicVoice(synth);
+  const u = new window.SpeechSynthesisUtterance(text);
+  if (voice) u.voice = voice;
+  u.lang = voice && voice.lang ? voice.lang : 'ar-EG';
+  u.rate = 0.9;
+  u.pitch = 0.62;                    // the same low voice the clips are in
+  utterance = u;
+  note('native', { id }, gender);
+  /* A device with no voice installed accepts the utterance and never ends it,
+   * which would leave the recorded line waiting for ever. The clip starts on
+   * its own after a beat, so a silent synthesiser costs a pause, not the line. */
+  let done = false;
+  const finish = () => {
+    if (done) return;
+    done = true;
+    if (utterance === u) utterance = null;
+    if (onEnd) onEnd();
+  };
+  u.onend = finish;
+  u.onerror = finish;
+  const guard = setTimeout(finish, 2600);
+  const clear = () => clearTimeout(guard);
+  u.addEventListener?.('end', clear);
+  try {
+    synth.speak(u);
+  } catch {
+    clear();
+    finish();
+  }
+}
+
 export function speakLine(line, gender = null, name = '', { onEnd = null } = {}) {
   stopVoice();
   if (!line || !line.ar) {
     if (onEnd) onEnd();
     return;
   }
+  /* the greeting first, in the device voice, then the recorded line: the clip
+   * cannot know who is standing there, and the name is the one word it lacks */
+  const hello = line.greet ? greetingFor(name) : '';
+  if (hello) {
+    sayWords(hello, gender, { onEnd: () => playClip(line, gender, name, onEnd) });
+    return;
+  }
+  playClip(line, gender, name, onEnd);
+}
+
+/* A clip that is missing, refused or unplayable falls back to the device's own
+ * voice in the same call, so a member never presses next and gets silence. */
+function playClip(line, gender, name, onEnd) {
   const url = urlFor(line, gender);
   if (!url || typeof Audio === 'undefined') {
     speakNative(line, gender, name, onEnd);
