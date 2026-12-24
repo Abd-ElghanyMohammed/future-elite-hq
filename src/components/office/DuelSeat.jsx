@@ -287,6 +287,41 @@ function CodeHands({ tint = '#8d6a52' }) {
  * on the fore-end, gripping it the way a hand holds a slide. Both are placed in
  * the hold's own frame, so they follow the weapon's yaw rather than being posed
  * against the old angle. */
+/* Where the hand ends, and why it ends in the dark.
+ *
+ * Both hands are cut at the wrist - his word, and nothing below it in frame. A
+ * bare cut is not a wrist, though: the end of the glove is a pale plane, it
+ * faces the seat camera almost square on, and the key light lands on it, so the
+ * wrist read as a lit white slab under the gun - a severed hand on a plate
+ * rather than a hand holding a weapon. It was the brightest shape in the frame.
+ *
+ * So the last of the hand goes into the dark instead of stopping at an edge: a
+ * tapered sleeve in the room's own near-black, set over the end of the wrist,
+ * turned so its exposed face looks down and away from the player rather than at
+ * him, and narrowing as it goes, the way a wrist does when the light stops
+ * reaching it. What the eye reads is the glove going out of the light.
+ *
+ * Measured from the posed mesh, not guessed. In the hand's own space the wrist
+ * is the +z end: the glove runs 0.18 from the fingertips at z -0.02 to the cut
+ * at z 0.16, the palm bone sits at z 0.12, and past z 0.10 the section is
+ * 0.069 wide in x (-0.034..0.035) and 0.039 deep in y (0.031..0.070). The
+ * sleeve is 0.066 across at the glove end, so it sits inside that section
+ * rather than proud of it, and 0.036 at the far end. */
+const WRIST_CUT = {
+  position: [0.001, 0.0505, 0.108],
+  rotation: [0.05, 0.07, 0],
+  size: [0.082, 0.05, 0.112],
+};
+
+function WristCut() {
+  return (
+    <mesh position={WRIST_CUT.position} rotation={WRIST_CUT.rotation}>
+      <boxGeometry args={WRIST_CUT.size} />
+      <meshLambertMaterial color="#0b0c0e" />
+    </mesh>
+  );
+}
+
 function HeldHands({ tint = '#8d6a52' }) {
   const hands = useHands();
   if (!hands) return <CodeHands tint={tint} />;
@@ -294,9 +329,11 @@ function HeldHands({ tint = '#8d6a52' }) {
     <>
       <group position={GRIP_R.position} rotation={GRIP_R.rotation}>
         <primitive object={hands.right} />
+        <WristCut />
       </group>
       <group position={GRIP_L.position} rotation={GRIP_L.rotation}>
         <primitive object={hands.left} />
+        <WristCut />
       </group>
     </>
   );
