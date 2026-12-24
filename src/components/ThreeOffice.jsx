@@ -33,7 +33,7 @@ import { layOut, cameraOffset, azimuthFor } from '../office/layout.js';
 import { ROOM_D, ROOM_W, ROOMS as PLAN_ROOMS } from '../office/plan.js';
 import { setSeats as setCollisionSeats } from '../office/collide.js';
 import { ZONES } from '../office/World.jsx';
-import { ROOMS } from '../lib/meeting.js';
+import { ROOMS, meetingSeats, meetingRoomCentre } from '../lib/meeting.js';
 import { uidForMember } from '../lib/voice.js';
 
 // Where a member steps out to when their look is being edited: forward of
