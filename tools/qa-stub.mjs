@@ -33,6 +33,7 @@ const names = ['Mohamed hamdi', 'Nour', 'Sara', 'Ali', 'Hana', 'Youssef', 'Maria
 const users = ['mohamed', 'nour', 'sara', 'ali', 'hana', 'youssef', 'mariam', 'omar',
   'layla', 'karim', 'dina', 'tarek', 'salma', 'hesham', 'rana', 'amr'];
 
+const loginFails = {};
 const MEMBERS = names.map((n, i) => ({
   id: 'm' + i,
   display_name: n,
@@ -111,7 +112,20 @@ const server = http.createServer(async (q, r) => {
 
   if (p === '/api/auth/login') {
     const b = parse();
+    // 'x' is the password every gate uses. Anything else is a wrong password,
+    // and four of them in a row get the 429 the real server sends, so the login
+    // screen's ladder can be walked without a real backend.
+    if (String(b.password || '') !== 'x') {
+      const k = String(b.username || '').toLowerCase();
+      loginFails[k] = (loginFails[k] || 0) + 1;
+      if (loginFails[k] >= 4) {
+        loginFails[k] = 0;
+        return json(r, { detail: 'too_many_attempts', code: 'too_many_attempts', retry_after_seconds: 60 }, 429);
+      }
+      return json(r, { detail: 'Wrong username or password', code: 'bad_credentials' }, 401);
+    }
     const u = byUser.get(String(b.username || '').toLowerCase()) || MEMBERS[0];
+    loginFails[String(b.username || '').toLowerCase()] = 0;
     return json(r, { token: u.id, member: u, must_change_password: false, profile_completed: true });
   }
   if (p === '/api/me') return json(r, who(q));

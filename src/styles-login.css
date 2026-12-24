@@ -1,0 +1,29 @@
+/* The login screen's own styles, taken from the shipped bundle so the design
+ * is the one he approved rather than an approximation of it. */
+@keyframes bubbleIn{0%{opacity:0;transform:translate(-50%,4px)}to{opacity:1;transform:translate(-50%)}}
+.login-wrap{min-height:100%;display:grid;place-items:center;padding:24px}
+.login-card{width:100%;max-width:360px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:26px 22px;display:flex;flex-direction:column;gap:14px}
+.login-card h1{margin:0;font-size:22px}
+.login-card label,.admin-form label{display:flex;flex-direction:column;gap:6px;font-size:11px;letter-spacing:1.4px;color:var(--muted)}
+.login-card input,.admin-form input,.composer textarea{background:#0e1526;border:1px solid var(--line);border-radius:9px;color:var(--text);padding:10px 12px;font-size:14px;font-family:inherit;outline:none}
+.login-card input:focus,.admin-form input:focus,.composer textarea:focus{border-color:var(--accent)}
+@media (max-width: 900px){input,textarea,select,.login-card input,.admin-form input,.composer textarea,.meet-custom,.at-field input,.meeting-composer input,.meeting-head select{font-size:16px}}
+.login-stage{position:relative;min-height:100dvh;overflow:hidden;display:grid}
+.login-bg{position:absolute;top:0;right:0;bottom:0;left:0;display:block}
+.login-bg img{width:100%;height:100%;object-fit:cover;object-position:52% 46%;display:block}
+.login-veil{position:absolute;top:0;right:0;bottom:0;left:0;background:radial-gradient(120% 80% at 50% 0%,#0a101c1a,#060a128c 82%),linear-gradient(180deg,#060a1238,#060a126b);-webkit-backdrop-filter:blur(1.5px) saturate(112%);backdrop-filter:blur(1.5px) saturate(112%)}
+.login-wrap-scene{position:relative;z-index:2;align-content:center}
+.login-wrap-scene .login-card{background:#0d1320d1;-webkit-backdrop-filter:blur(16px) saturate(140%);backdrop-filter:blur(16px) saturate(140%);border:1px solid rgba(255,255,255,.14);box-shadow:0 24px 60px #03070f8c}
+.login-tries{margin:-4px 0 0}
+.login-card.login-locked{gap:8px;padding:20px 20px 18px}
+.login-card.login-locked h1{font-size:19px}
+.login-count{font-size:40px;line-height:1.05;letter-spacing:.5px;font-variant-numeric:tabular-nums;color:var(--text);padding:4px 0 2px}
+.login-greeter{position:absolute;left:0;right:0;bottom:0;height:44vh;z-index:1;pointer-events:none;transition:filter .4s ease}
+.login-greeter.is-annoyed{filter:saturate(.9)}
+.login-mute{position:absolute;z-index:3;top:14px;right:14px;padding:8px 14px;border-radius:999px;font-size:12px;letter-spacing:.4px;color:var(--text);background:#0f1523b3;border:1px solid rgba(255,255,255,.16);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.login-mute.is-muted{color:var(--muted)}
+@media (min-width: 820px){.login-wrap-scene{justify-items:start;padding-left:7vw}.login-greeter{left:auto;right:5vw;bottom:3vh;width:40vw;height:62vh}}
+@media (max-width: 819px){.login-wrap-scene{align-content:start;padding-top:7vh;padding-bottom:46vh}.login-card{max-width:100%}}
+.login-bubble{position:absolute;left:50%;z-index:4;top:var(--bubble-top, auto);bottom:var(--bubble-bottom, calc(100% - 6px) );transform:translate(-50%);width:max-content;max-width:min(330px,86vw);background:#111827f2;color:#eef2f8;border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:10px 14px;font-size:15px;line-height:1.55;direction:rtl;text-align:right;font-family:Noto Naskh Arabic,Geeza Pro,Segoe UI,Noto Sans Arabic,system-ui,sans-serif;box-shadow:0 14px 34px #03070f80;animation:bubbleIn .18s ease-out both}
+.login-bubble:after{content:"";position:absolute;left:50%;bottom:-7px;width:13px;height:13px;transform:translate(-50%) rotate(45deg);background:#111827f2;border-right:1px solid rgba(255,255,255,.18);border-bottom:1px solid rgba(255,255,255,.18)}
+@media (max-width: 819px){.login-bubble{font-size:14px}}
