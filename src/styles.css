@@ -1382,6 +1382,8 @@ main { height: 100%; }
   text-shadow: 0 2px 12px rgba(0, 0, 0, .9);
 }
 .duel-stats-head { font-size: 15px; font-weight: 600; letter-spacing: .2em; margin-bottom: 8px; }
+/* why the match ended when nobody fired: the seat that left, and for how long */
+.duel-stats-note { font-size: 11px; line-height: 1.5; letter-spacing: .04em; color: rgba(246, 243, 234, .92); margin-bottom: 10px; max-width: 34ch; }
 .duel-stats-row { display: flex; align-items: baseline; gap: 6px; font-size: 11px; letter-spacing: .16em; padding: 2px 0; }
 .duel-stats-label { color: rgba(246, 243, 234, .92); }
 .duel-stats-leader { flex: 1; border-bottom: 1px dotted rgba(246, 243, 234, .4); transform: translateY(-3px); }

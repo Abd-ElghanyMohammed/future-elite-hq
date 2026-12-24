@@ -101,9 +101,27 @@ function Stats({ match }) {
   const you = match.you;
   const row = match.stats && you !== null && you !== undefined ? match.stats[you] || {} : {};
   const won = match.winner === you;
+  /* A match can end without a shot being fired: a seat that leaves is held for
+   * sixty seconds and then forfeits. With nothing said, that reads as the game
+   * giving up on the player, so the screen names who left, how long their seat
+   * was held, and who takes the match. */
+  const held = (match.away || []).find(Boolean);
+  const forfeitSeat =
+    held && match.cancelledBy === null && match.winner !== null && match.winner !== undefined
+      ? 1 - match.winner
+      : null;
+  const forfeitSeatRow = forfeitSeat !== null && match.seats ? match.seats[forfeitSeat] : null;
+  const winnerRow = match.winner !== null && match.winner !== undefined && match.seats
+    ? match.seats[match.winner]
+    : null;
+  const forfeit = forfeitSeatRow
+    ? `${forfeitSeatRow.name || 'The other player'} left the table and did not come back within ` +
+      `${match.holdSeconds || 60} seconds. ${(winnerRow && winnerRow.name) || 'The other player'} takes the match.`
+    : null;
   return (
     <div className="duel-stats" aria-label="Match totals">
       <div className="duel-stats-head">{won ? 'CONGRATULATIONS' : 'THE MATCH IS OVER'}</div>
+      {forfeit && <div className="duel-stats-note">{forfeit}</div>}
       {STAT_LINES.map(([label, key]) => (
         <div className="duel-stats-row" key={key}>
           <span className="duel-stats-label">{label}</span>
