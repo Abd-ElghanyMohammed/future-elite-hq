@@ -369,20 +369,22 @@ function Aim() {
 
 /* The winners board beside the table: the same rows the lobby shows, standing in
  * the plaza where the match was played, so the result is read where it happened
- * rather than in a panel over the office. It faces the table and is sized to be
- * read from where a player stands when they finish. */
+ * rather than in a panel over the office. It is a noticeboard read from across
+ * the plaza, so its face is three metres wide and the type on it is sized for
+ * that distance rather than for someone standing at the panel: three results at
+ * a size that carries, instead of five that do not. */
 export function TtBoard({ x = 0, z = 0, results, error, loading = false }) {
-  const rows = (results || []).slice(0, 4);
+  const rows = (results || []).slice(0, 3);
   return (
     <group position={[x, 0, z]} rotation={[0, -Math.PI / 2, 0]}>
-      {[-0.78, 0.78].map((dx) => (
+      {[-1.4, 1.4].map((dx) => (
         <mesh key={dx} position={[dx, 0.42, 0]} castShadow>
-          <boxGeometry args={[0.08, 1.0, 0.08]} />
+          <boxGeometry args={[0.1, 1.0, 0.1]} />
           <meshLambertMaterial color="#3f434a" />
         </mesh>
       ))}
       <mesh position={[0, 1.4, 0]} castShadow>
-        <boxGeometry args={[2.3, 1.3, 0.06]} />
+        <boxGeometry args={[3.2, 1.8, 0.07]} />
         <meshLambertMaterial color="#0f1c2b" />
       </mesh>
       <Html position={[0, 1.4, 0.05]} center transform distanceFactor={5.6} zIndexRange={[18, 0]} style={{ pointerEvents: 'none' }}>
