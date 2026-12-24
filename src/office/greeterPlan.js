@@ -34,8 +34,8 @@ export const GREETER = (() => {
     near: 2.4,
     /* where the briefing is read from: in front of him, at a standing eye
        height, looking at the hood rather than at his feet */
-    camera: { x: x + fx * 3.3, y: 1.72, z: z + fz * 3.3 },
-    lookAt: { x, y: 1.18, z },
+    camera: { x: x + fx * 2.5, y: 1.7, z: z + fz * 2.5 },
+    lookAt: { x, y: 1.4, z },
   };
 })();
 

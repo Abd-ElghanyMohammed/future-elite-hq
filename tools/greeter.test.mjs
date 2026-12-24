@@ -7,6 +7,8 @@
  * a briefing list drifts from the voice that reads it, or grows a line nobody
  * can say in one breath. Both are checked as numbers, because both are numbers.
  */
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   GREETER,
   atGreeter,
@@ -93,6 +95,13 @@ check('the briefing names the five base items', ['السجاير', 'الكلبش
   .every((item) => rulesText.includes(item)));
 check('the briefing names the three advanced items', ['الأدرينالين', 'التليفون', 'العاكس']
   .every((item) => rulesText.includes(item)));
+
+/* every line has a recorded clip beside the bundle, so the card speaks in the
+ * recorded voice and never falls back to the device */
+for (const line of BRIEFING) {
+  const file = path.join(process.cwd(), 'public', clipName(line.id));
+  check(`clip for ${line.id} is in the build`, fs.existsSync(file), file);
+}
 
 console.log(`${pass} checks passed, ${fail} failed`);
 if (fail) process.exit(1);

@@ -19,8 +19,15 @@ import '../../src/styles.css';
 
 const state = new URLSearchParams(location.search).get('state') || 'door';
 
+const FX = Math.sin(GREETER.facing);
+const FZ = Math.cos(GREETER.facing);
+const HEAD_Y = 1.56;
 const SHOTS = {
-  door: { pos: [GREETER.camera.x, GREETER.camera.y, GREETER.camera.z], look: [GREETER.lookAt.x, GREETER.lookAt.y, GREETER.lookAt.z], fov: 48 },
+  /* the face alone, filling the frame */
+  face: { pos: [GREETER.x + FX * 1.32, HEAD_Y + 0.05, GREETER.z + FZ * 1.32], look: [GREETER.x, HEAD_Y - 0.09, GREETER.z], fov: 30 },
+  /* head and shoulders */
+  bust: { pos: [GREETER.x + FX * 1.9, HEAD_Y + 0.06, GREETER.z + FZ * 1.9], look: [GREETER.x, HEAD_Y - 0.24, GREETER.z], fov: 32 },
+  door: { pos: [GREETER.camera.x, GREETER.camera.y, GREETER.camera.z], look: [GREETER.lookAt.x, GREETER.lookAt.y, GREETER.lookAt.z], fov: 45 },
   wide: { pos: [DUEL_DOOR.x + 2.1, 1.75, DUEL_DOOR.z - 2.9], look: [DUEL_DOOR.x - 1.5, 1.15, DUEL_DOOR.z - 0.9], fov: 60 },
 };
 
