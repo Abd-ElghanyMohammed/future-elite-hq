@@ -49,9 +49,11 @@ export default function DuelInvite({
   invite = null,
   match = null,
   waitingFor = '',
+  socketSelf = null,
   error = null,
   self = null,
   onInvite = null,
+  onCancel = null,
   onAccept = null,
   onJoin = null,
   onDecline = null,
@@ -80,6 +82,16 @@ export default function DuelInvite({
   return (
     <div className="duel-invite" role="region" aria-label="Duel table">
       {error && <Row><span className="duel-invite-error">{error.detail || error.code}</span></Row>}
+
+      {/* the socket says who it is signed in as: if that is not the account this
+          screen belongs to, say so instead of letting every action fail quietly */}
+      {socketSelf && self && socketSelf !== self && (
+        <Row>
+          <span className="duel-invite-error">
+            This table is connected as a different account. Reload this tab to sign in again.
+          </span>
+        </Row>
+      )}
 
       {mode === 'offline' && (
         <Row><span className="duel-invite-note">Connecting to the table…</span></Row>
@@ -170,6 +182,9 @@ export default function DuelInvite({
           {waitingFor && (
             <Row>
               <span className="duel-invite-note">Waiting for {waitingFor} to join the table.</span>
+              <button type="button" className="board-btn ghost" onClick={() => onCancel && onCancel()}>
+                Cancel
+              </button>
             </Row>
           )}
           {!waitingFor && tables.length > 0 && (

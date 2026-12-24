@@ -14,7 +14,8 @@ import sys
 from pathlib import Path
 
 from app.game import rules
-from app.game.duel import check_tube, give_item, public_view
+from app.game import facts
+from app.game.duel import check_tube, damage, give_item, public_view
 from app.game.match import begin_round, match_view, new_match, round_rules, take_seat_in_match
 
 TUBE = ["live", "blank", "live", "blank"]
@@ -91,7 +92,8 @@ def test_the_deal_never_passes_the_four_a_seat_can_hold_and_draws_from_the_round
     pool = round_rules(match)["items"]
     dealt = rules.deal_items(match=match, seat=0, rng=fixed(0.999))
     assert all(item in pool for item in dealt)
-    assert "medicine" not in dealt and "jammer" not in dealt
+    # expired medicine and handcuffs are not in his pool; the jammer is
+    assert "medicine" not in dealt and "cuffs" not in dealt
 
     round_match = started(round_no=3)
     game = round_match["game"]
@@ -165,6 +167,9 @@ def test_the_last_shell_of_a_load_reloads_alternates_the_holder_and_keeps_the_he
 
 def test_a_round_ends_on_a_live_shell_that_takes_the_last_health_and_the_match_banks_it():
     match = started(["live", "blank", "live", "blank"], round_no=1)
+    # one point left, where the next damage ends the round (round one has no
+    # faded band at all)
+    match["game"]["seats"][1]["hp"] = 1
     _m, sawed, _e, _p = rules.use_item(
         match=match, game=give_item(match["game"], 0, "saw"), by=0, item="saw"
     )
@@ -179,6 +184,7 @@ def test_a_round_ends_on_a_live_shell_that_takes_the_last_health_and_the_match_b
 def test_the_second_round_win_ends_the_match_not_the_round():
     match = started(["live", "blank", "live", "blank"], round_no=1)
     match = {**match, "roundWins": [1, 0]}
+    match["game"]["seats"][1]["hp"] = 1
     _m, sawed, _e, _p = rules.use_item(
         match=match, game=give_item(match["game"], 0, "saw"), by=0, item="saw"
     )
@@ -194,12 +200,13 @@ def test_the_second_round_win_ends_the_match_not_the_round():
 def test_a_cigarette_heals_one_and_clamps_at_the_maximum():
     match = started(round_no=3)
     hurt = copy.deepcopy(match)
-    hurt["game"]["seats"][0]["hp"] = 2
+    # one point above the faded band, which is the lowest a cigarette still works
+    hurt["game"]["seats"][0]["hp"] = hurt["game"]["seats"][0]["faded"] + 1
     _m, healed, _e, problem = rules.use_item(
         match=hurt, game=give_item(hurt["game"], 0, "cigarettes"), by=0, item="cigarettes"
     )
     assert problem is None
-    assert healed["seats"][0]["hp"] == 3
+    assert healed["seats"][0]["hp"] == hurt["game"]["seats"][0]["faded"] + 2
     _m2, full, _e2, _p2 = rules.use_item(
         match=match, game=give_item(match["game"], 0, "cigarettes"), by=0, item="cigarettes"
     )
@@ -207,10 +214,10 @@ def test_a_cigarette_heals_one_and_clamps_at_the_maximum():
     assert "cigarettes" not in full["seats"][0]["items"]
 
 
-def test_the_handcuffs_skip_the_other_seat_and_set_the_no_repeat_mark():
+def test_the_jammer_skips_the_other_seat_and_sets_the_no_repeat_mark():
     match = started(round_no=2)
     _m, game, _e, problem = rules.use_item(
-        match=match, game=give_item(match["game"], 0, "cuffs"), by=0, item="cuffs"
+        match=match, game=give_item(match["game"], 0, "jammer"), by=0, item="jammer"
     )
     assert problem is None
     assert game["cuffed"] == 1
@@ -376,3 +383,106 @@ def test_the_view_fixture_the_client_attacks_is_what_the_server_sends():
 
     on_disk = json.loads((root / "tools" / "fixtures" / "duel-views.json").read_text())
     assert on_disk == json.loads(json.dumps(make_duel_views.views()))
+
+def test_the_pool_is_the_eight_he_published_and_arrives_in_two_parts():
+    """His list, over the code and over the doc: handcuffs out, jammer in. Round
+    two deals the four that need no explaining; the third round deals all eight,
+    which is what the greeter tells the room."""
+    base = ["cigarettes", "glass", "beer", "saw"]
+    later = ["phone", "inverter", "adrenaline", "jammer"]
+    assert sorted(round_rules(started(round_no=1))["items"]) == sorted(base)
+    assert sorted(round_rules(started(round_no=2))["items"]) == sorted(base)
+    assert sorted(round_rules(started(round_no=3))["items"]) == sorted(base + later)
+    assert "cuffs" not in facts.ITEMS
+
+
+def test_round_two_never_deals_an_advanced_item_and_round_three_can():
+    advanced = {"phone", "inverter", "adrenaline", "jammer"}
+    two = started(round_no=2)
+    for step in range(60):
+        dealt = rules.deal_items(match=two, seat=0, rng=lambda step=step: step / 60)
+        assert not (set(dealt) & advanced), f"round two dealt {dealt}"
+
+    three = started(round_no=3)
+    seen = set()
+    for step in range(60):
+        seen.update(rules.deal_items(match=three, seat=0, rng=lambda step=step: step / 60))
+    assert seen & advanced, "round three never deals an advanced item"
+
+
+def test_handcuffs_are_in_no_pool_and_no_deal():
+    for round_no in (1, 2, 3):
+        match = started(round_no=round_no)
+        assert "cuffs" not in round_rules(match)["items"]
+        for step in range(25):
+            dealt = rules.deal_items(match=match, seat=0, rng=lambda step=step: step / 25)
+            assert "cuffs" not in dealt
+
+
+def test_round_three_deals_four_items_a_load():
+    match = started(round_no=3)
+    dealt = rules.deal_items(match=match, seat=0, rng=fixed(0.5))
+    assert len(dealt) == 4
+
+
+def test_the_faded_charges_belong_to_round_three_and_to_no_other_round():
+    """His health, in his words: round one 2, round two 4, round three 4 normal
+    plus 2 faded. Rounds one and two have no faded band at all."""
+    for round_no, want_hp, want_faded in ((1, 2, 0), (2, 4, 0), (3, 6, 2)):
+        match = started(round_no=round_no)
+        seat = match["game"]["seats"][0]
+        assert seat["hp"] == seat["hpMax"] == want_hp
+        assert seat["faded"] == want_faded
+        assert round_rules(match)["faded"] == want_faded
+
+
+def test_a_cigarette_heals_and_clamps_in_rounds_one_and_two():
+    for round_no in (1, 2):
+        match = started(round_no=round_no)
+        seat = match["game"]["seats"][0]
+        hurt = copy.deepcopy(match["game"])
+        hurt["seats"][0]["hp"] = seat["hpMax"] - 1
+        _m, healed, _e, problem = rules.use_item(
+            match=match, game=give_item(hurt, 0, "cigarettes"), by=0, item="cigarettes"
+        )
+        assert problem is None
+        assert healed["seats"][0]["hp"] == seat["hpMax"]
+
+
+def test_at_the_faded_band_a_cigarette_heals_nothing_and_damage_ends_the_round():
+    match = started(round_no=3)
+    seat = match["game"]["seats"][0]
+    assert seat["faded"] == 2
+
+    # a wound inside the healable band still heals
+    game = copy.deepcopy(match["game"])
+    game["seats"][0]["hp"] = seat["hpMax"] - 1
+    _m, healed, _e, _p = rules.use_item(
+        match=match, game=give_item(game, 0, "cigarettes"), by=0, item="cigarettes"
+    )
+    assert healed["seats"][0]["hp"] == seat["hpMax"]
+
+    # at the band a cigarette does nothing at all
+    game2 = copy.deepcopy(match["game"])
+    game2["seats"][0]["hp"] = 2
+    _m, same, _e, _p = rules.use_item(
+        match=match, game=give_item(game2, 0, "cigarettes"), by=0, item="cigarettes"
+    )
+    assert same["seats"][0]["hp"] == 2
+
+    # and one point there ends the round, where four would have survived
+    shot = damage(game2, 0, 1)
+    assert shot["phase"] == "over"
+    assert shot["seats"][0]["hp"] == 0
+
+
+def main() -> None:
+    tests = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
+    for test in tests:
+        test()
+        print(f"pass  {test.__name__}")
+    print(f"{len(tests)} rule checks passed")
+
+
+if __name__ == "__main__":
+    main()

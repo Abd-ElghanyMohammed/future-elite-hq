@@ -100,4 +100,24 @@ test('the client knows the code the host gets when an invite is declined', () =>
   for (const code of Object.values(ERRORS)) assert.equal(typeof code, 'string');
 });
 
+test('a withdrawn invite stops being offered', () => {
+  const invited = reduce(
+    { ...EMPTY, connected: true },
+    { type: SERVER.INVITED, challenge: { id: 'c1', from: 'm-b', name: 'B', expires: 1 } },
+  );
+  assert.equal(panelMode(invited), 'invited');
+  const gone = reduce(invited, { type: SERVER.WITHDRAWN, challenge: 'c1' });
+  assert.equal(gone.invite, null);
+  assert.equal(panelMode(gone), 'idle');
+});
+
+test('a withdrawal for another invite leaves this one alone', () => {
+  const invited = reduce(
+    { ...EMPTY, connected: true },
+    { type: SERVER.INVITED, challenge: { id: 'c1', from: 'm-b', name: 'B', expires: 1 } },
+  );
+  const other = reduce(invited, { type: SERVER.WITHDRAWN, challenge: 'c2' });
+  assert.equal(other.invite.id, 'c1');
+});
+
 process.stdout.write(`\n${passed} checks passed\n`);

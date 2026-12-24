@@ -35,7 +35,7 @@ const match = {
   you: 0,
   bestOf: 3,
   seats: [
-    { name: 'A', hp: 3, hpMax: 4, items: ['beer', 'glass', 'cuffs'] },
+    { name: 'A', hp: 3, hpMax: 4, items: ['beer', 'glass', 'jammer'] },
     { name: 'B', hp: 2, hpMax: 4, items: [] },
   ],
   game: { tube: { live: 2, blank: 1, left: 3 }, sawed: false, cuffed: null, turn: 0, phase: 'turn' },

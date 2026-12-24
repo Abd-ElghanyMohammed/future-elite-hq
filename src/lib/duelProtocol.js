@@ -17,6 +17,7 @@ export const CLIENT = {
   ACCEPT: 'duel.accept',     // { challenge }     take an invite
   JOIN: 'duel.join',         // { game }          take the free seat at an open table
   DECLINE: 'duel.decline',   // { challenge }
+  CANCEL: 'duel.cancel',     // { to }            take an invite of mine back
   READY: 'duel.ready',       // { game }          my character is at the table
   ACTION: 'duel.action',     // { game, action }  shoot, or use an item
   REMATCH: 'duel.rematch',   // { match }         yes to the rematch on offer
@@ -30,6 +31,7 @@ export const SERVER = {
   STATE: 'duel.state',       // { match }         matchView: the score, the round, and the round redacted for the recipient
   EVENT: 'duel.event',       // { game, event }   one thing that happened, for sound and motion
   ENDED: 'duel.ended',       // { match, winner }
+  WITHDRAWN: 'duel.withdrawn', // { challenge }   the invite you were shown is gone
   ERROR: 'duel.error',       // { code, detail }
   PONG: 'duel.pong',
 };
@@ -60,6 +62,7 @@ export const build = {
   accept: (challenge) => (isId(challenge) ? { type: CLIENT.ACCEPT, challenge } : null),
   join: (game) => (isId(game) ? { type: CLIENT.JOIN, game } : null),
   decline: (challenge) => (isId(challenge) ? { type: CLIENT.DECLINE, challenge } : null),
+  cancel: (to) => (isId(to) ? { type: CLIENT.CANCEL, to } : null),
   ready: (game) => (isId(game) ? { type: CLIENT.READY, game } : null),
   leave: (game) => (isId(game) ? { type: CLIENT.LEAVE, game } : null),
   rematch: (match) => (isId(match) ? { type: CLIENT.REMATCH, match } : null),

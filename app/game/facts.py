@@ -6,7 +6,8 @@ SEATS = 2
 
 LIMITS = {
     "tube": {"min": 2, "max": 8},
-    "hp": {"min": 2, "max": 5},
+    # the highest a round gives is four, and the two faded charges sit on top
+    "hp": {"min": 2, "max": 6},
     "itemSlots": 4,
     "itemsPerLoad": {"min": 2, "max": 5},
 }
@@ -17,8 +18,8 @@ ITEMS = {
         "mode": "base",
         "effect": "restore one health, never past the maximum",
     },
-    "cuffs": {
-        "name": "Handcuffs",
+    "jammer": {
+        "name": "Jammer",
         "mode": "base",
         "effect": (
             "the other seat loses their next turn; it cannot be used on the same opponent "

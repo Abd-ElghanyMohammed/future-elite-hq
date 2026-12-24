@@ -1,8 +1,8 @@
 {
-  "build": "9264e2741fb5",
-  "commit": "9264e2741fb543ec935b681a926249bc02b2fe2d",
-  "branch": "test/duel-full",
+  "build": "5c98941f115d",
+  "commit": "5c98941f115d03d3cb8714edf22395d116a22390",
+  "branch": "ship/duel-into-app",
   "dirty": true,
-  "builtAt": "2026-12-24T15:46:45.157Z",
-  "parent": "534dd49f6d1f8c711732418e832b91b4205ae721"
+  "builtAt": "2026-12-24T16:06:13.459Z",
+  "parent": "a93a21c3ff56f7257c3ce41b9e1383cdf40882f4"
 }

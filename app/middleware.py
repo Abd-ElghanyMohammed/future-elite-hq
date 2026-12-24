@@ -21,6 +21,11 @@ from .config import _normalise_origin
 # page may not be framed. The only cross-origin host the app uses is Agora, for
 # voice meetings; the API, the websocket and the config file are all its own
 # origin, so the retired hosts that used to be listed here are gone.
+# blob: is in connect-src because three's GLB loader reads a texture embedded in
+# a model by fetching a blob: URL it builds itself; with that fetch refused, every
+# map in every model comes back null and a screen shows the raw white factors it
+# was modelled with. img-src already allowed blob:, so this only widens what the
+# page may fetch from itself.
 CONTENT_SECURITY_POLICY = (
     "default-src 'self'; "
     "script-src 'self' 'unsafe-inline'; "
@@ -28,7 +33,8 @@ CONTENT_SECURITY_POLICY = (
     "img-src 'self' data: blob: https://raw.githubusercontent.com; "
     "media-src 'self' data: blob:; "
     "font-src 'self' data:; "
-    "connect-src 'self' https://futureelitehq.alwaysdata.net wss://futureelitehq.alwaysdata.net https://raw.githubusercontent.com "
+    "connect-src 'self' blob: https://futureelitehq.alwaysdata.net wss://futureelitehq.alwaysdata.net "
+    "https://raw.githubusercontent.com "
     "https://*.agora.io wss://*.agora.io https://*.agoraio.cn wss://*.agoraio.cn; "
     "worker-src 'self' blob:; "
     "frame-ancestors 'none'; "

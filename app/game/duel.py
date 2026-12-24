@@ -37,7 +37,7 @@ RULES = {
     "faded": 0,
     "itemSlots": LIMITS["itemSlots"],
     "itemsPerLoad": LIMITS["itemsPerLoad"]["min"],
-    "items": ["cigarettes", "cuffs", "glass", "beer", "saw"],
+    "items": ["cigarettes", "jammer", "glass", "beer", "saw"],
     "damage": {"live": 1, "sawed": 2},
 }
 
@@ -312,15 +312,15 @@ def advance_turn(state: dict, *, keep: bool = False, now: int | None = None) -> 
     return next_state
 
 
-def use_cuffs(state: dict, seat: int, now: int | None = None) -> dict:
-    """Apply the handcuffs: the skip and the no-repeat mark in one place."""
+def use_jammer(state: dict, seat: int, now: int | None = None) -> dict:
+    """Apply the jammer: the skip and the no-repeat mark in one place."""
     if not is_seat(seat):
         return state
     next_state = copy.deepcopy(state)
     next_state["cuffed"] = 1 - seat
     next_state["cuffLastBy"] = seat
     next_state["updatedAt"] = state["updatedAt"] if now is None else now
-    return append_log(next_state, kind="item", seat=seat, now=next_state["updatedAt"], item="cuffs")
+    return append_log(next_state, kind="item", seat=seat, now=next_state["updatedAt"], item="jammer")
 
 
 def end_game(state: dict, seat: int, reason: str = "health", now: int | None = None) -> dict:

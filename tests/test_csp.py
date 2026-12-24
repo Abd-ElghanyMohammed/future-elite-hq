@@ -12,9 +12,11 @@ from urllib.parse import urlsplit
 
 AGORA_HOSTS = {"*.agora.io", "*.agoraio.cn"}
 
-# Hosts that used to be in the policy and must not come back: the config file the
-# front end no longer fetches from GitHub, and the retired alwaysdata deployment.
-RETIRED_HOSTS = ("raw.githubusercontent.com", "alwaysdata.net")
+# The app is served by the API on alwaysdata and reads its build stamp and
+# config from the repository, so those two hosts are part of the policy now.
+API_HOST = "futureelitehq.alwaysdata.net"
+CONFIG_HOST = "raw.githubusercontent.com"
+ALLOWED_HOSTS = AGORA_HOSTS | {API_HOST, CONFIG_HOST}
 
 
 def _policy(client) -> str:
@@ -36,19 +38,21 @@ def test_the_policy_is_served_on_every_response(client):
     assert _policy(client)
 
 
-def test_no_retired_host_is_named_anywhere_in_the_policy(client):
-    policy = _policy(client)
-    for host in RETIRED_HOSTS:
-        assert host not in policy, f"{host} is back in the policy: {policy}"
+def test_the_api_origin_is_named_for_both_schemes(client):
+    """The page calls the API and the duel socket on the host that serves it."""
+    connect = _directives(_policy(client))["connect-src"]
+    assert f"https://{API_HOST}" in connect
+    assert f"wss://{API_HOST}" in connect
 
 
 def test_images_are_own_origin_only(client):
     img = _directives(_policy(client))["img-src"]
-    assert set(img) == {"'self'", "data:", "blob:"}
+    assert set(img) == {"'self'", "data:", "blob:", f"https://{CONFIG_HOST}"}
 
 
-def test_every_external_host_named_is_agora(client):
-    """Anything with a scheme and a host in the policy has to be Agora."""
+def test_every_external_host_named_is_allowed(client):
+    """Anything with a scheme and a host in the policy has to be one of the few
+    hosts the app actually uses: Agora, its own API origin, or the config file."""
     named = []
     for tokens in _directives(_policy(client)).values():
         for token in tokens:
@@ -57,7 +61,7 @@ def test_every_external_host_named_is_agora(client):
             named.append(urlsplit(token).netloc or token)
     assert named, "the policy names no external host at all"
     for host in named:
-        assert host in AGORA_HOSTS, f"{host} is not an Agora host: {named}"
+        assert host in ALLOWED_HOSTS, f"{host} is not an allowed host: {named}"
 
 
 def test_scripts_and_frames_stay_closed(client):
@@ -67,3 +71,9 @@ def test_scripts_and_frames_stay_closed(client):
     assert directives["object-src"] == ["'none'"]
     assert directives["base-uri"] == ["'none'"]
     assert directives["default-src"] == ["'self'"]
+
+def test_blob_urls_may_be_fetched(client):
+    """A model's textures live inside the GLB, and three reads them by fetching a
+    blob: URL it builds itself. With blob: missing here that fetch is refused,
+    every map comes back null, and a screen shows its raw white factors."""
+    assert "blob:" in _directives(_policy(client))["connect-src"]

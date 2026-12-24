@@ -25,12 +25,27 @@ from .duel import RULES as DUEL_RULES
 from . import stats as statbook
 
 ITEMS_PER_LOAD = [0, 2, 4]
-HP_BY_ROUND = [2, 3, 4]
+HP_BY_ROUND = [2, 4, 4]
 
-BASE_ITEMS = ["cigarettes", "cuffs", "glass", "beer", "saw"]
+BASE_ITEMS = ["cigarettes", "jammer", "glass", "beer", "saw"]
 LATER_ITEMS = ["adrenaline", "phone", "inverter"]
-MULTIPLAYER_POOL = ["cigarettes", "glass", "beer", "saw", "cuffs"]
-MULTIPLAYER_LATER = ["adrenaline", "phone", "inverter"]
+# The pool is the one he published: cigarettes, glass, beer, saw, burner phone,
+# inverter, adrenaline, jammer. Handcuffs are out, and the jammer is the item
+# that takes the other seat's turn.
+#
+# It arrives in two parts, which is the original's shape and what the greeter
+# says out loud ("من الجولة التالتة بينزل الأدرينالين"): round two deals from the
+# four that need no explaining, and the third round - the only round he gives a
+# count for, four a load - deals from all eight.
+BASE_POOL = ["cigarettes", "glass", "beer", "saw"]
+LATER_POOL = ["phone", "inverter", "adrenaline", "jammer"]
+MULTIPLAYER_POOL = [*BASE_POOL, *LATER_POOL]
+MULTIPLAYER_LATER = list(LATER_POOL)
+# Faded charges, by round. They are his, and they are the third round's alone: the
+# health a round gives is the round's number plus the faded charges on top, and a
+# faded charge never heals back. Once only the faded are left, a cigarette does
+# nothing and the next damage ends the round. Rounds one and two have none.
+FADED_BY_ROUND = [0, 0, 2]
 
 INVITE_SECONDS = 60
 STEAL_SECONDS = 7
@@ -75,14 +90,17 @@ def round_rules(match: dict) -> dict:
     """The rules this round is played under."""
     round_no = max(1, min(MATCH["bestOf"], match["round"]))
     hp = MATCH["hpByRound"][min(round_no, len(MATCH["hpByRound"])) - 1]
+    faded = FADED_BY_ROUND[min(round_no, len(FADED_BY_ROUND)) - 1]
     per_load = MATCH["itemsPerLoadByRound"][min(round_no, len(MATCH["itemsPerLoadByRound"])) - 1]
     advanced = round_no >= MATCH["advancedFromRound"]
     return {
-        "hp": hp,
-        "hpMax": hp,
-        "faded": DUEL_RULES["faded"],
+        # his numbers are the health a round gives; the third round's two faded
+        # charges sit on top of them and are the part that never comes back
+        "hp": hp + faded,
+        "hpMax": hp + faded,
+        "faded": faded,
         "itemsPerLoad": per_load,
-        "items": [*MULTIPLAYER_POOL, *MULTIPLAYER_LATER] if advanced else list(MULTIPLAYER_POOL),
+        "items": [*MULTIPLAYER_POOL] if advanced else list(BASE_POOL),
         "itemSlots": MATCH["itemSlots"],
         "damage": {"live": 1, "sawed": 2},
     }

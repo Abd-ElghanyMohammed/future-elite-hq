@@ -15,6 +15,7 @@ import time
 import uuid
 
 from fastapi import WebSocket
+from starlette.websockets import WebSocketState
 
 from ..game import rules
 from ..game.match import (
@@ -69,15 +70,48 @@ class _Table:
         self.invites: dict[str, dict] = {}
         self.tasks: set[asyncio.Task] = set()
 
+    # -- who is connected -------------------------------------------------
+    def live(self, socket) -> bool:
+        """A socket is worth a frame only while it says it is open. Starlette
+        keeps that state; a fake socket in a test does not, and is taken at its
+        word."""
+        state = getattr(socket, "client_state", None)
+        return state is None or state == WebSocketState.CONNECTED
+
+    def drop(self, member_id: str, socket) -> None:
+        """Remove a socket, but only the one that is registered. Walking out of
+        the room and back in puts the new socket in place before the old one's
+        close runs, and that close must not take the new one's place away."""
+        if self.sockets.get(member_id) is socket:
+            self.sockets.pop(member_id, None)
+
+    def forget_invites(self, member_id: str) -> list[dict]:
+        """The invites that can no longer happen because a member has gone: the
+        ones addressed to them and the ones they were holding."""
+        gone = [i for i in self.invites.values() if i["to"] == member_id or i["from"] == member_id]
+        for invite in gone:
+            self.invites.pop(invite["id"], None)
+        return gone
+
     # -- sending ----------------------------------------------------------
-    async def send(self, member_id: str, payload: dict) -> None:
+    async def send(self, member_id: str, payload: dict) -> bool:
+        """True when the frame went out. A socket that has closed, or whose send
+        throws, is dropped rather than kept: a registry entry that outlives its
+        socket is how an invite disappears with nobody told. This never takes the
+        lock, because the invite handlers call it while holding it."""
         socket = self.sockets.get(member_id)
         if socket is None:
-            return
+            return False
+        if not self.live(socket):
+            self.drop(member_id, socket)
+            return False
         try:
             await socket.send_json(payload)
         except Exception:
             log.debug("duel: could not send to %s", member_id)
+            self.drop(member_id, socket)
+            return False
+        return True
 
     async def online(self) -> None:
         members = [{"id": mid, "name": self.names.get(mid, "")} for mid in self.sockets]
@@ -86,6 +120,7 @@ class _Table:
                 mid,
                 {
                     "type": "duel.online",
+                    "me": mid,
                     "members": members,
                     "tables": self.open_tables(),
                     "slots": self.table_states(),
@@ -259,7 +294,7 @@ async def _invite(member, payload: dict) -> None:
         challenge = uuid.uuid4().hex
         expires = _now_ms() + INVITE_SECONDS * 1000
         table.invites[challenge] = {"id": challenge, "from": me, "to": to, "expires": expires}
-    await table.send(
+    delivered = await table.send(
         to,
         {
             "type": "duel.invited",
@@ -271,6 +306,20 @@ async def _invite(member, payload: dict) -> None:
             },
         },
     )
+    if not delivered:
+        # the socket we held for them was gone: drop the invite and say so, so
+        # the inviter waits for somebody who is really there
+        async with table.lock:
+            table.invites.pop(challenge, None)
+        await table.send(
+            me,
+            {
+                "type": "duel.error",
+                "code": ERRORS["NO_SUCH_MEMBER"],
+                "detail": "They are not online.",
+            },
+        )
+        return
     table.later(INVITE_SECONDS + 1, lambda: _expire(challenge))
 
 
@@ -285,6 +334,26 @@ async def _expire(challenge: str) -> None:
                 "code": ERRORS["INVITE_EXPIRED"],
                 "detail": "Nobody took the invite.",
             },
+        )
+
+
+async def _cancel(member, payload: dict) -> None:
+    """The host takes an invite back.
+
+    Without this the host is stuck: once they are waiting the panel offers no
+    Invite control, so a socket that went quiet costs a reload. The invitee is
+    told as well, so their panel stops offering a seat that is no longer there.
+    """
+    to = str(payload.get("to") or "")
+    me = str(member.id)
+    async with table.lock:
+        gone = [i for i in table.invites.values() if i["from"] == me and (not to or i["to"] == to)]
+        for invite in gone:
+            table.invites.pop(invite["id"], None)
+    for invite in gone:
+        await table.send(
+            invite["to"],
+            {"type": "duel.withdrawn", "challenge": invite["id"]},
         )
 
 
@@ -304,8 +373,24 @@ async def _accept(member, payload: dict) -> None:
     challenge = str(payload.get("challenge") or "")
     me = str(member.id)
     async with table.lock:
+        invite = table.invites.get(challenge)
+        if invite and invite["to"] != me:
+            # the invite exists and is addressed to another member: this socket
+            # is not the account it thinks it is
+            await table.send(
+                me,
+                {
+                    "type": "duel.error",
+                    "code": ERRORS["INVITE_EXPIRED"],
+                    "detail": (
+                        "That invite is for another member. This tab may be signed in as a "
+                        "different account than the one you think."
+                    ),
+                },
+            )
+            return
         invite = table.invites.pop(challenge, None)
-        if not invite or invite["to"] != me:
+        if not invite:
             await table.send(
                 me,
                 {

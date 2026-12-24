@@ -4,6 +4,20 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>duel preview</title>
+    <script>
+      /* The host serves a CSP whose connect-src names no blob:, so GLTFLoader's
+       * default ImageBitmapLoader cannot fetch the blob: URL it builds for a
+       * texture embedded in a GLB. ?blockblob=1 reproduces that refusal here,
+       * so the room can be looked at under the host's own rule. */
+      if (new URLSearchParams(location.search).get('blockblob') === '1') {
+        const real = window.fetch.bind(window);
+        window.fetch = (input, init) => {
+          const url = typeof input === 'string' ? input : (input && input.url) || '';
+          if (url.startsWith('blob:')) return Promise.reject(new TypeError('Failed to fetch'));
+          return real(input, init);
+        };
+      }
+    </script>
   </head>
   <body style="margin:0;background:#0b0d10">
     <div id="root"></div>
