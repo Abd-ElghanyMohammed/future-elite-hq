@@ -55,6 +55,8 @@
           "hpMax": 4,
           "index": 0,
           "items": [
+            "cigarettes",
+            "cigarettes",
             "beer",
             "glass"
           ],
@@ -68,6 +70,8 @@
           "hpMax": 4,
           "index": 1,
           "items": [
+            "cigarettes",
+            "cigarettes",
             "saw"
           ],
           "memberId": "m-b",
@@ -356,6 +360,8 @@
           "hpMax": 4,
           "index": 0,
           "items": [
+            "cigarettes",
+            "cigarettes",
             "beer",
             "glass"
           ],
@@ -369,6 +375,8 @@
           "hpMax": 4,
           "index": 1,
           "items": [
+            "cigarettes",
+            "cigarettes",
             "saw"
           ],
           "memberId": "m-b",
@@ -511,6 +519,8 @@
           "hpMax": 4,
           "index": 0,
           "items": [
+            "cigarettes",
+            "cigarettes",
             "beer",
             "glass"
           ],
@@ -524,6 +534,8 @@
           "hpMax": 4,
           "index": 1,
           "items": [
+            "cigarettes",
+            "cigarettes",
             "saw"
           ],
           "memberId": "m-b",
@@ -656,6 +668,8 @@
         "hpMax": 4,
         "index": 0,
         "items": [
+          "cigarettes",
+          "cigarettes",
           "beer",
           "glass"
         ],
@@ -669,6 +683,8 @@
         "hpMax": 4,
         "index": 1,
         "items": [
+          "cigarettes",
+          "cigarettes",
           "saw"
         ],
         "memberId": "m-b",
@@ -804,6 +820,8 @@
         "hpMax": 4,
         "index": 0,
         "items": [
+          "cigarettes",
+          "cigarettes",
           "beer",
           "glass"
         ],
@@ -817,6 +835,8 @@
         "hpMax": 4,
         "index": 1,
         "items": [
+          "cigarettes",
+          "cigarettes",
           "saw"
         ],
         "memberId": "m-b",
@@ -881,6 +901,8 @@
         "hpMax": 4,
         "index": 0,
         "items": [
+          "cigarettes",
+          "cigarettes",
           "beer",
           "glass"
         ],
@@ -894,6 +916,8 @@
         "hpMax": 4,
         "index": 1,
         "items": [
+          "cigarettes",
+          "cigarettes",
           "saw"
         ],
         "memberId": "m-b",

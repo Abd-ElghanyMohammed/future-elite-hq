@@ -45,7 +45,7 @@ from .duel import (
     use_jammer,
 )
 from . import stats as statbook
-from .match import holder_for_load, load_started, round_finished, round_rules
+from .match import deal_hand, holder_for_load, load_started, round_finished, round_rules
 
 # The size of a load is not in the rules document. Four is our judgement for
 # now, and the caller passes the number it wants.
@@ -76,21 +76,10 @@ def load_tube(*, count: int = DEFAULT_LOAD, rng=random.random) -> list[str]:
 def deal_items(*, match: dict, seat: int = 0, rng=random.random) -> list[str]:
     """The items a load deals, per the round's rules.
 
-    None in round one, two from round two, four from round three, drawn from the
-    round's pool. Duplicates are allowed - the pool is a bag, not a hand of
-    cards - and nothing is dealt past the four a seat can hold.
+    The draw itself lives in `match.deal_hand`, which a real round now uses, so a
+    test of this helper and the game itself cannot drift apart.
     """
-    if not match:
-        return []
-    rules = round_rules(match)
-    pool = rules["items"]
-    if not pool:
-        return []
-    game = match.get("game")
-    held = len(game["seats"][seat]["items"]) if game and game.get("seats") else 0
-    room = max(0, rules["itemSlots"] - held)
-    count = min(rules["itemsPerLoad"], room)
-    return [pool[min(len(pool) - 1, max(0, int(rng() * len(pool))))] for _ in range(count)]
+    return deal_hand(match, seat, rng)
 
 
 def _reload_round(
