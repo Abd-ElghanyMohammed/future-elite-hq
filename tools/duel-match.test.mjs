@@ -84,7 +84,7 @@ test('no items in round one, two in round two, four in round three', () => {
   assert.ok(!roundRules({ ...m, round: 2 }).items.includes('cuffs'), 'the multiplayer pool drops handcuffs');
   assert.ok(!roundRules({ ...m, round: 3 }).items.includes('medicine'), 'and expired medicine');
   assert.ok(roundRules({ ...m, round: 2 }).items.includes('jammer'), 'and adds the jammer');
-  assert.equal(roundRules({ ...m, round: 3 }).itemSlots, 4);
+  assert.equal(roundRules({ ...m, round: 3 }).itemSlots, 8, 'eight in hand, as the original allows');
 });
 
 test('the numbers are named constants, and the research is what is in them', () => {

@@ -282,7 +282,7 @@ decompiled code. Every one is a constant or a model function, and where an
 earlier brief said something different the document wins - the places where they
 disagree are listed at the end of this section.
 
-- **Hand.** Four item slots a seat (`MATCH.itemSlots`).
+- **Hand.** Eight item slots a seat, as the original allows (`MATCH.itemSlots`).
 - **Loads.** Two to eight shells, live is `max(1, floor(total / 2))`, blanks the
   rest: never more than four live, never more live than blank (`checkTube`).
 - **Items per load.** None in round one, two in round two, four in the final
@@ -323,6 +323,8 @@ Kept here so nobody re-litigates it from a stale note:
   chain. `advanceTurn({ keep: true })` is that path and it is load-bearing.
 - **The turn timer (90 s) and the rematch offer (60 s)** were both asked for
   earlier and both are gone: the document forbids the first and has no second.
+- **Four item slots** was our earlier number; he ruled eight, which is the
+  original's, and eight is what the model carries.
 - **A cuff or jammer on the last shell** was refused by us rather than wasted;
   the document says wasted, so it is allowed and spent.
 - **The burner phone refusing positions seven and eight** was in one brief and

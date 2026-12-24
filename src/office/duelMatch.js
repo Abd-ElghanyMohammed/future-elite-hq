@@ -94,7 +94,9 @@ export const MATCH = {
   hpByRound: HP_BY_ROUND,
   itemsPerLoadByRound: ITEMS_PER_LOAD,
   advancedFromRound: 3,
-  itemSlots: 4,
+  /* Eight, not four: the original allows eight in hand and his ruling is that
+   * everything follows the original. */
+  itemSlots: 8,
   holdSeconds: 60,
 };
 
