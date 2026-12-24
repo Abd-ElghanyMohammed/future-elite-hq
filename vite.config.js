@@ -28,6 +28,14 @@ export default defineConfig({
     host: '127.0.0.1',
     port: 5173,
     proxy: {
+      // Looking at the greeter in the preview harness without the app behind it:
+      // the answer store answers on its own port, so its two paths go straight
+      // there. Production goes through the app's own /api/greeter proxy.
+      '/api/greeter': {
+        target: process.env.GREETER_SERVICE || 'http://127.0.0.1:8099',
+        changeOrigin: true,
+        rewrite: (path) => path.replace('/api/greeter/audio/', '/audio/').replace('/api/greeter/ask', '/ask'),
+      },
       '/api': { target: API, changeOrigin: true },
       '/ws': { target: API, changeOrigin: true, ws: true },
     },

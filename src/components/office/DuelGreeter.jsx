@@ -20,7 +20,8 @@ import { GREETER } from '../../office/greeterPlan.js';
 import {
   BRIEFING, BRIEFING_COUNT, SPOKEN_COUNT, greetingFor, isAsk, isCheck, isChoice, lineAt, textOf,
 } from '../../office/duelBriefing.js';
-import { CHECK_QUESTION, explainAgain } from '../../office/duelExplainer.js';
+import { CHECK_QUESTION } from '../../office/duelExplainer.js';
+import { askAndPlay } from '../../lib/greeterAsk.js';
 import { speakLine, speakText, stopVoice } from '../../lib/greeterVoice.js';
 
 /* Point the canvas's own camera at his hood. */
@@ -42,7 +43,7 @@ export function DuelGreeterView({ onClose = null, onChoice = null, gender = null
      told already, so the second explanation is not the first one again */
   const [asked, setAsked] = useState('');
   const [explain, setExplain] = useState(null);
-  const [history, setHistory] = useState([]);
+  const [waiting, setWaiting] = useState(false);
   const line = lineAt(index);
   const fork = isChoice(line);
   const check = isCheck(line);
@@ -78,21 +79,27 @@ export function DuelGreeterView({ onClose = null, onChoice = null, gender = null
     setStopped(false);
     setIndex(index + 1);
   };
-  /* "explain it another way", or the answer to what they typed: one call into
-   * the explainer, whichever it is */
-  const askAgain = () => {
-    const out = explainAgain({
-      rule: (line && line.about) || [],
-      question: asked,
-      history,
-      gender,
-      name,
-    });
-    setHistory((h) => h.concat(out.id));
-    setExplain(out);
+  /* "explain it another way", or the answer to what they typed. Both go to the
+   * same store: nothing typed asks the step he just covered, and what they typed
+   * asks the store itself. The words and the clip both come back from there -
+   * this card never decides what he says, and never speaks an answer itself. */
+  const askAgain = async () => {
+    if (waiting) return;
+    const typed = asked.trim();
+    const about = (line && line.about) || [];
+    const stepId = about.length ? about[about.length - 1] : '';
+    if (!typed && !stepId) return;
+    setWaiting(true);
     setAsked('');
-    speakText(out.ar, gender, { onEnd: () => setSpeaking(false) });
-    setSpeaking(true);
+    setExplain(null);
+    await askAndPlay(typed ? { q: typed } : { step: stepId }, {
+      onAnswer: (answer) => {
+        setExplain({ ar: answer.text, kind: answer.kind, outcome: answer.outcome });
+        setSpeaking(true);
+      },
+      onEnd: () => setSpeaking(false),
+    });
+    setWaiting(false);
   };
   const stop = () => {
     stopVoice();

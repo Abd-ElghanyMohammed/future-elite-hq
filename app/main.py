@@ -25,6 +25,7 @@ from .api import (
     desktop,
     duel_ws,
     files,
+    greeter,
     health,
     live_meetings,
     meetings,
@@ -203,6 +204,7 @@ def create_app() -> FastAPI:
         desktop,
         files,
         tt,
+        greeter,
         duel_ws,
         ws,
     )

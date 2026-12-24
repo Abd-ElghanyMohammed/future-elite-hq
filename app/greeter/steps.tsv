@@ -1,0 +1,14 @@
+step	answer_id
+close	re_close
+coin	re_coin
+consent	re_consent
+health	re_health
+items	re_items
+items-advanced	re_items-advanced
+items-base	re_items-base
+items-saw	re_items-saw
+load	re_load
+match	re_match
+opening	re_opening
+reload	re_reload
+turn	re_turn
