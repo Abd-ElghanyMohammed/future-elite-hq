@@ -5,41 +5,35 @@
  * the front of the room carrying the department name, and a camera that frames
  * the whole room from the room's own corners rather than from guessed numbers.
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useThree, useFrame } from '@react-three/fiber';
 import { OrbitControls, ContactShadows, Html } from '@react-three/drei';
 import * as THREE from 'three';
-import Figure from './Figure.jsx';
 import { play } from '../lib/sound.js';
 import { summonPlaces } from '../lib/summons.js';
 import { lookOf } from '../office/look.js';
 import { postText, postTitle, postAuthorName } from '../lib/posts.js';
 import { toneOf } from '../lib/notes.js';
-import LookPanel from './LookPanel.jsx';
-import TableTennis, { TtTable, TtLobby, TtBoard, TtWinners, TT_SPOT } from './TableTennis.jsx';
-import { WalkSurface, WalkMarker, BoardNear, TtNear, DeskNear } from './office/Nearby.jsx';
-import { CameraRig, FirstPerson } from './office/Camera.jsx';
+import { BoardNear, TtNear, DeskNear } from './office/Nearby.jsx';
+import { FirstPerson } from './office/Camera.jsx';
 import { TRACE } from '../office/trace.js';
-import { shortArc, insideRect, crosses, routeFor, walkable, TAG_EDGE, MEET_ROOMS } from '../office/walk.js';
+import { crosses, walkable } from '../office/walk.js';
 import { WOOD_A, WOOD_B, WALL, WALL_BAND, SKIRT, CEIL, SCALE_MAX, SCALE_MIN, POS_Y_MAX, ELEV, CAM_R, ROOM_DOOR } from '../office/palette.js';
 import { boardNoteLayout } from '../office/notes.js';
 import { drawBoard, Walls, Floor, Window, MeetingBoard, SceneGuard } from './office/Rooms.jsx';
 import { Desk, Whiteboard, stageSpot, pick, BOARD_W, BOARD_H, BOARD_Y, BOARD_X, BOARD_Z, BOARD_STAND, BOARD_READ_FROM, BOARD_LOOK, BOARD_CW, BOARD_CH, NOTE_PAPER, SKIN, HAIR, SHIRT } from './office/Props.jsx';
-import { Character, spreadTags, NameTag, MicBadge } from './office/Character.jsx';
+import { spreadTags } from './office/Character.jsx';
 import OfficeScene from './office/OfficeScene.jsx';
 import OfficeHud from './office/OfficeHud.jsx';
 import { Bookshelf, SideTable, FloorLamp, RoomRug, DepartmentLabel } from './office/Furniture.jsx';
 import { WALL_H } from '../office/plan.js';
-import DeskComputer from './DeskComputer.jsx';
-import { sendTt, onTtMessage } from '../lib/ttLink.js';
+import { onTtMessage } from '../lib/ttLink.js';
 import { api } from '../lib/api.js';
-import { layOut, frameBox, cameraOffset, azimuthFor, DESK_W, DESK_D } from '../office/layout.js';
-import {
-  BUILDING, CORRIDOR, FLOORS, HALF_D, HALF_W, ROOM_D, ROOM_W, ROOMS as PLAN_ROOMS, WALLS, aisleOf,
-} from '../office/plan.js';
-import { blocked, route as planRoute, setSeats as setCollisionSeats, step as collideStep } from '../office/collide.js';
-import World, { WORLD, ZONES, WorldFoliage, WorldLabels } from '../office/World.jsx';
-import { meetingSeats, meetingRoomCentre, ROOMS } from '../lib/meeting.js';
+import { layOut, cameraOffset, azimuthFor } from '../office/layout.js';
+import { ROOM_D, ROOM_W, ROOMS as PLAN_ROOMS } from '../office/plan.js';
+import { setSeats as setCollisionSeats } from '../office/collide.js';
+import { ZONES } from '../office/World.jsx';
+import { ROOMS } from '../lib/meeting.js';
 import { uidForMember } from '../lib/voice.js';
 
 // Where a member steps out to when their look is being edited: forward of
