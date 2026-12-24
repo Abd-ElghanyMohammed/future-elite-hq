@@ -1,8 +1,8 @@
 {
-  "build": "0aaec3489849",
-  "commit": "0aaec348984940cb704165a703080e1c53f624e8",
-  "branch": "fix/session-snapshot",
-  "dirty": true,
-  "builtAt": "2026-12-24T17:50:28.982Z",
-  "parent": "30bda111448b69d15c17612bac624bca3d3b5687"
+  "build": "fe0fe6ba205c",
+  "commit": "fe0fe6ba205c9198ad98d31eb13b27350e636bd5",
+  "branch": "ship/duel-merged",
+  "dirty": false,
+  "builtAt": "2026-12-24T18:44:47.418Z",
+  "parent": "ee8442713fba00a34586cadcb80d7799905ec180"
 }
