@@ -281,6 +281,10 @@ export default function App() {
     if (joinedId === meeting.id) return null;
     if (leftMeeting === meeting.id) return null;
     if (inviteHidden === meeting.id) return null;
+    // the host is never invited to his own meeting: he opened it, so he is in
+    // it. This used to show whenever the meeting reached the page as a message
+    // rather than through his own press of Start - a reload, or another client
+    if (meeting.host && meeting.host === me.id) return null;
     if (meeting.people && meeting.people.length && !meeting.people.includes(me.id)) return null;
     if ((meeting.endsAt || 0) - Date.now() <= 0) return null;
     return meeting;
