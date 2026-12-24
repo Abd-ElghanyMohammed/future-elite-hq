@@ -16,6 +16,44 @@ import { clipOf, textOf, greetingFor } from '../office/duelBriefing.js';
 let audio = null;
 let utterance = null;
 
+/* Is he talking right now? The figure reads this to move his head and his free
+ * hand while a line is playing and to go quiet the moment it stops: a man
+ * gesturing in silence is worse than a man standing still. The clips own this
+ * flag - it goes up when a clip or the device voice starts and down when it
+ * ends, fails or is cut off - so the motion follows the sound and nothing else.
+ */
+let speaking = false;
+const speakingListeners = new Set();
+
+function setSpeaking(next) {
+  const value = !!next;
+  if (value === speaking) return;
+  speaking = value;
+  speakingListeners.forEach((fn) => {
+    try {
+      fn(value);
+    } catch {
+      /* a listener that throws must not take the voice with it */
+    }
+  });
+}
+
+/* Subscribe to that flag. The listener is called at once with the state now, so
+ * a figure that mounts mid-sentence starts moving without waiting for the end. */
+export function onSpeakingChange(fn) {
+  speakingListeners.add(fn);
+  try {
+    fn(speaking);
+  } catch {
+    /* see above */
+  }
+  return () => speakingListeners.delete(fn);
+}
+
+export function isSpeaking() {
+  return speaking;
+}
+
 /* What the voice did, for a scripted check: the same QA hook the walk and the
  * door use, because "it spoke" is not something a screenshot can show. */
 function note(mode, line, gender) {
@@ -50,6 +88,7 @@ function arabicVoice(synth) {
 
 function speakNative(line, gender, name, onEnd) {
   note('native', line, gender);
+  setSpeaking(true);
   const synth = typeof window !== 'undefined' ? window.speechSynthesis : null;
   if (!synth || typeof window.SpeechSynthesisUtterance === 'undefined') {
     if (onEnd) onEnd();
@@ -64,6 +103,7 @@ function speakNative(line, gender, name, onEnd) {
   u.pitch = 0.7;
   u.onend = () => {
     if (utterance === u) utterance = null;
+    setSpeaking(false);
     if (onEnd) onEnd();
   };
   utterance = u;
@@ -77,6 +117,7 @@ function speakNative(line, gender, name, onEnd) {
 
 /* Stop whatever is speaking, clip or voice. Safe to call when nothing is. */
 export function stopVoice() {
+  setSpeaking(false);
   if (audio) {
     try {
       audio.pause();
@@ -113,6 +154,7 @@ function sayWords(text, gender, { onEnd = null, id = 'greeting' } = {}) {
   u.pitch = 0.62;                    // the same low voice the clips are in
   utterance = u;
   note('native', { id }, gender);
+  setSpeaking(true);
   /* A device with no voice installed accepts the utterance and never ends it,
    * which would leave the recorded line waiting for ever. The clip starts on
    * its own after a beat, so a silent synthesiser costs a pause, not the line. */
@@ -121,6 +163,7 @@ function sayWords(text, gender, { onEnd = null, id = 'greeting' } = {}) {
     if (done) return;
     done = true;
     if (utterance === u) utterance = null;
+    setSpeaking(false);
     if (onEnd) onEnd();
   };
   u.onend = finish;
@@ -133,6 +176,54 @@ function sayWords(text, gender, { onEnd = null, id = 'greeting' } = {}) {
   } catch {
     clear();
     finish();
+  }
+}
+
+/* Play one clip by URL: what the answer store hands back. Same voice path as
+ * everything else - the talking motion follows it because the speaking flag
+ * does - and a clip that will not play ends the answer instead of hanging. */
+export function speakUrl(url, { onEnd = null } = {}) {
+  stopVoice();
+  if (!url || typeof Audio === 'undefined') {
+    if (onEnd) onEnd(false);
+    return;
+  }
+  let el;
+  try {
+    el = new Audio(url);
+  } catch {
+    if (onEnd) onEnd(false);
+    return;
+  }
+  audio = el;
+  setSpeaking(true);
+  note('clip', { id: 'answer' }, null);
+  el.preload = 'auto';
+  el.onended = () => {
+    if (audio === el) audio = null;
+    setSpeaking(false);
+    if (onEnd) onEnd(true);
+  };
+  el.onerror = () => {
+    if (audio !== el) return;
+    audio = null;
+    setSpeaking(false);
+    if (onEnd) onEnd(false);
+  };
+  try {
+    const p = el.play();
+    if (p && typeof p.catch === 'function') {
+      p.catch(() => {
+        if (audio !== el) return;
+        audio = null;
+        setSpeaking(false);
+        if (onEnd) onEnd(false);
+      });
+    }
+  } catch {
+    audio = null;
+    setSpeaking(false);
+    if (onEnd) onEnd(false);
   }
 }
 
@@ -179,9 +270,11 @@ function playClip(line, gender, name, onEnd) {
   }
   audio = el;
   note('clip', line, gender);
+  setSpeaking(true);
   el.preload = 'auto';
   el.onended = () => {
     if (audio === el) audio = null;
+    setSpeaking(false);
     if (onEnd) onEnd();
   };
   /* the clip is not there yet: the device speaks instead, once, and not again
@@ -189,6 +282,7 @@ function playClip(line, gender, name, onEnd) {
   el.onerror = () => {
     if (audio !== el) return;
     audio = null;
+    setSpeaking(false);
     speakNative(line, gender, name, onEnd);
   };
   try {

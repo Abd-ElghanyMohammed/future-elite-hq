@@ -203,5 +203,39 @@ check('no line is left without its clip except the ones still waiting to be reco
   missing.length === PENDING.length && missing.every((id) => PENDING.includes(id)),
   missing.join(', ') || 'none');
 
+/* The name he was given, and the crown over it: the room's owner asked for both,
+ * and a name that only exists in a plan file is a name nobody sees. */
+const greeterSource = fs.readFileSync(path.join(process.cwd(), 'src/components/office/Greeter.jsx'), 'utf8');
+check('he carries the name he was given, both parts', /عمو جمعة/.test(greeterSource) && /\(بوت\)/.test(greeterSource));
+check('the name is pinned above his head, clear of the face', /position=\{\[0, 2\.\d+, 0\]\}/.test(greeterSource));
+check('a crown is drawn over the name', /function Crown\(/.test(greeterSource) && /#f0bd4d/.test(greeterSource));
+check('the label rides on him rather than on the camera', /<NameLabel \/>/.test(greeterSource));
+
+/* The talking is the voice's, not a loop's: it has to start with a clip and stop
+ * with it, or he gestures at silence. */
+const voiceSource = fs.readFileSync(path.join(process.cwd(), 'src/lib/greeterVoice.js'), 'utf8');
+check('the voice publishes whether it is speaking', /export function onSpeakingChange/.test(voiceSource));
+check('a clip turns the talking on', /note\('clip', line, gender\);\n  setSpeaking\(true\);/.test(voiceSource));
+check('the end of a clip turns it off', /el\.onended = \(\) => \{[^}]*setSpeaking\(false\);/.test(voiceSource));
+check('the device voice counts too', /note\('native', line, gender\);\n  setSpeaking\(true\);/.test(voiceSource));
+check('cutting him off stops the talking', /export function stopVoice\(\) \{\n  setSpeaking\(false\);/.test(voiceSource));
+check('the figure listens to the voice', /onSpeakingChange\(\(v\) =>/.test(greeterSource));
+check('each arm hangs from its own shoulder joint', /ref=\{armL\}/.test(greeterSource) && /ref=\{armR\}/.test(greeterSource));
+check('the talking pose is blended in, not switched', /talk\.current \+=/.test(greeterSource));
+check('the lantern hangs from the hand that holds it', /<Lantern swing=\{swing\} offset=/.test(greeterSource));
+
+/* The answer store: one matcher, four outcomes, and a figure who never goes
+ * silent. The wiring must not carry its own copy of the rules. */
+const askSource = fs.readFileSync(path.join(process.cwd(), 'src/lib/greeterAsk.js'), 'utf8');
+check('the five outcomes are read off the store\'s kind', ['store_hit', 'miss', 'guard', 'ambiguous', 'step_explain']
+  .every((k) => askSource.includes(k)));
+check('a guard is not the refusal: it has its own line', /kind === 'guard'\) return 'off_topic'/.test(askSource)
+  && !/REFUSED = new Set\(\['guard'/.test(askSource));
+check('a dead service still gets a refusal out of him', /kind: 'service_down'/.test(askSource) && /refusalUrl\(\)/.test(askSource));
+check('the refusal clip travels with the app', fs.existsSync(path.join(process.cwd(), 'public/audio/greeter/not_in_rules.mp3')));
+check('the clip is played, never spoken from text', /speakUrl\(url/.test(askSource) && !/speechSynthesis/.test(askSource));
+check('the store is asked, not re-implemented', !/function (route|match|score)/.test(askSource));
+check('the client goes through the app\'s one API client', /api\.greeterAsk/.test(askSource));
+
 console.log(`${pass} checks passed, ${fail} failed`);
 if (fail) process.exit(1);

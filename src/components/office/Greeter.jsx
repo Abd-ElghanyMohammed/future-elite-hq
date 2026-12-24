@@ -19,11 +19,13 @@
  * Where he stands is in ../../office/greeterPlan.js, derived from the doorway,
  * because the room's outside is being redrawn and the door will move.
  */
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { GREETER, atGreeter } from '../../office/greeterPlan.js';
 import { DUEL_SPOT } from '../../office/duelPlan.js';
+import { onSpeakingChange } from '../../lib/greeterVoice.js';
 
 const JACKET = '#2b3037';
 const JACKET_DARK = '#16181b';
@@ -48,9 +50,9 @@ const cloth = (color, extra = {}) => (
 /* The lantern: a frame of four posts round a warm glass, with the light itself
  * inside it. The light is the reason the figure reads in a room lit only over
  * the table - without it he is a black shape at the door. */
-function Lantern({ swing }) {
+function Lantern({ swing, offset = [0.29, 0.73, 0.09] }) {
   return (
-    <group ref={swing} position={[0.29, 0.73, 0.09]}>
+    <group ref={swing} position={offset}>
       {/* the ring the hand holds */}
       <mesh position={[0, 0.13, 0]} rotation={[Math.PI / 2, 0, 0]}>
         <torusGeometry args={[0.05, 0.008, 5, 8]} />
@@ -250,26 +252,115 @@ function Head({ hoodRef, headRef }) {
   );
 }
 
+/* Who he is. The room's owner gave him a name and wants it over his head, with
+ * a crown over the name. A dark plate with gold on it, not a member's white tag,
+ * because he is not a member; and pinned above the hood rather than beside the
+ * face, so at the briefing's own camera he is still the thing in the frame. */
+const GREETER_NAME = 'عمو جمعة';
+const GREETER_ROLE = '(بوت)';
+
+function Crown() {
+  return (
+    <svg width="34" height="23" viewBox="0 0 19 13" aria-hidden="true" style={{ display: 'block', marginBottom: 1, filter: 'drop-shadow(0 1px 3px rgba(0,0,0,0.65))' }}>
+      <path d="M1.2 11.8 L1.9 3.2 L5.9 6.5 L9.5 1 L13.1 6.5 L17.1 3.2 L17.8 11.8 Z" fill="#f0bd4d" stroke="#5f4410" strokeWidth="0.8" strokeLinejoin="round" />
+      <circle cx="9.5" cy="8.8" r="1.3" fill="#9c2331" stroke="#5f4410" strokeWidth="0.4" />
+    </svg>
+  );
+}
+
+function NameLabel() {
+  return (
+    <Html position={[0, 2.12, 0]} center zIndexRange={[19, 0]} style={{ pointerEvents: 'none' }}>
+      <div className="greeter-name" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
+        <Crown />
+        <div
+          className="greeter-name-pill"
+          style={{
+            background: 'rgba(18,15,12,0.9)',
+            color: '#f2d79b',
+            border: '1px solid rgba(217,166,60,0.55)',
+            borderRadius: 999,
+            padding: '3px 10px',
+            fontSize: 13,
+            fontWeight: 700,
+            lineHeight: 1.2,
+            whiteSpace: 'nowrap',
+            boxShadow: '0 2px 8px rgba(0,0,0,0.45)',
+            fontFamily: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif',
+          }}
+        >
+          {GREETER_NAME} <span style={{ opacity: 0.78 }}>{GREETER_ROLE}</span>
+        </div>
+      </div>
+    </Html>
+  );
+}
+
 export function Greeter({ onOpen = null, position = null, facing = null }) {
   const root = useRef();
   const hood = useRef();
   const head = useRef();
   const swing = useRef();
+  const armL = useRef();
+  const armR = useRef();
+  const talk = useRef(0);
+  const speaking = useRef(false);
+  const frames = useRef(0);
   const phase = useMemo(() => Math.random() * Math.PI * 2, []);
+
+  /* the clips own this: it is true while a line is playing and false the moment
+   * it stops, so he never gestures at nothing */
+  useEffect(() => onSpeakingChange((v) => {
+    speaking.current = v;
+  }), []);
 
   useFrame(({ clock }) => {
     const t = clock.elapsedTime + phase;
+    /* how far into the gesture he is. A blend rather than a switch, so he leans
+     * into a line and settles back out of it instead of snapping */
+    talk.current += ((speaking.current ? 1 : 0) - talk.current) * 0.12;
+    const tk = talk.current;
     if (root.current) {
       /* the hunch is the pose, the sway is the breath: never enough to look
-       * like a walk, always enough that he is not a statue */
-      root.current.rotation.x = 0.06 + Math.sin(t * 0.85) * 0.014;
+       * like a walk, always enough that he is not a statue. Talking leans him a
+       * little further in, the way somebody does when they want you to get it */
+      root.current.rotation.x = 0.06 + Math.sin(t * 0.85) * 0.014 + tk * 0.03;
+      root.current.rotation.z = Math.sin(t * 1.1 + 0.6) * 0.012 * tk;
       root.current.position.y = Math.sin(t * 0.85) * 0.009;
     }
     if (hood.current) hood.current.rotation.z = Math.sin(t * 0.47) * 0.022;
-    if (head.current) head.current.rotation.y = Math.sin(t * 0.31) * 0.17;
+    if (head.current) {
+      /* quiet: the slow turn of a man with nothing to do. Talking: he faces you,
+       * nods on the beats and tilts, and it all dies away when the clip ends */
+      head.current.rotation.y = Math.sin(t * 0.31) * 0.17 * (1 - 0.7 * tk) + Math.sin(t * 1.9) * 0.1 * tk;
+      head.current.rotation.x = Math.sin(t * 2.7) * 0.055 * tk + Math.sin(t * 0.5) * 0.012;
+      head.current.rotation.z = Math.sin(t * 1.3 + 0.7) * 0.05 * tk;
+    }
+    if (armL.current) {
+      /* the free hand: up and out from the shoulder, the way a man counts a
+       * rule off on his fingers, and back down when he stops */
+      armL.current.rotation.x = -0.12 * tk + Math.sin(t * 2.2) * 0.22 * tk;
+      /* negative z swings the hand away from the body, which is the half of the
+       * gesture that can be seen: the other half hides behind his own jacket */
+      armL.current.rotation.z = 0.05 - tk * (0.24 + Math.sin(t * 1.7 + 1.1) * 0.14);
+    }
+    if (armR.current) {
+      /* the lantern hand barely moves, or the light would swing like a bell */
+      armR.current.rotation.x = Math.sin(t * 0.9 + 0.3) * 0.012 + Math.sin(t * 2.4) * 0.045 * tk;
+    }
     if (swing.current) {
       swing.current.rotation.z = Math.sin(t * 1.05) * 0.17;
       swing.current.rotation.x = Math.sin(t * 0.73 + 0.4) * 0.09;
+    }
+    /* a scripted check has to be able to see the difference between talking and
+     * not without reading pixels: what he is doing, in numbers */
+    frames.current = (frames.current + 1) % 6;
+    if (!frames.current && typeof window !== 'undefined' && window.__fe) {
+      window.__fe.pose = {
+        talking: Math.round(tk * 1000) / 1000,
+        headY: Math.round((head.current ? head.current.rotation.y : 0) * 1000) / 1000,
+        armX: Math.round((armL.current ? armL.current.rotation.x : 0) * 1000) / 1000,
+      };
     }
   });
 
@@ -354,30 +445,38 @@ export function Greeter({ onOpen = null, position = null, facing = null }) {
         {cloth(JACKET, { emissive: '#141619' })}
       </mesh>
 
-      {/* sleeves: thick and short, ending in ribbed cuffs */}
-      <mesh position={[-0.235, 1.13, 0.02]} rotation={[0.14, 0, 0.1]} castShadow>
-        <cylinderGeometry args={[0.108, 0.09, 0.56, 6]} />
-        {cloth(JACKET, { emissive: '#141619' })}
-      </mesh>
-      <mesh position={[0.235, 1.13, 0.02]} rotation={[0.06, 0, -0.08]} castShadow>
-        <cylinderGeometry args={[0.108, 0.09, 0.56, 6]} />
-        {cloth(JACKET, { emissive: '#141619' })}
-      </mesh>
-      {[-1, 1].map((s) => (
-        <mesh key={`cuff${s}`} position={[s * 0.26, 0.85, 0.03]}>
+      {/* arms: each hangs from its own shoulder joint, so the free one can move
+          while he talks without the sleeve sliding off the body */}
+      <group ref={armL} position={[-0.235, 1.42, 0.03]}>
+        <mesh position={[0, -0.29, -0.01]} rotation={[0.14, 0, 0.1]} castShadow>
+          <cylinderGeometry args={[0.108, 0.09, 0.56, 6]} />
+          {cloth(JACKET, { emissive: '#141619' })}
+        </mesh>
+        <mesh position={[-0.025, -0.57, 0]}>
           <cylinderGeometry args={[0.09, 0.09, 0.06, 6]} />
           {cloth(JACKET_DARK, { emissive: '#0e0f11' })}
         </mesh>
-      ))}
-      {/* hands */}
-      <mesh position={[-0.275, 0.79, 0.04]}>
-        <boxGeometry args={[0.085, 0.11, 0.1]} />
-        {cloth(SKIN, { emissive: '#33251a' })}
-      </mesh>
-      <mesh position={[0.28, 0.8, 0.05]}>
-        <boxGeometry args={[0.085, 0.11, 0.1]} />
-        {cloth(SKIN, { emissive: '#33251a' })}
-      </mesh>
+        <mesh position={[-0.04, -0.63, 0.01]}>
+          <boxGeometry args={[0.085, 0.11, 0.1]} />
+          {cloth(SKIN, { emissive: '#33251a' })}
+        </mesh>
+      </group>
+      <group ref={armR} position={[0.235, 1.42, 0.03]}>
+        <mesh position={[0, -0.29, -0.01]} rotation={[0.06, 0, -0.08]} castShadow>
+          <cylinderGeometry args={[0.108, 0.09, 0.56, 6]} />
+          {cloth(JACKET, { emissive: '#141619' })}
+        </mesh>
+        <mesh position={[0.025, -0.57, 0]}>
+          <cylinderGeometry args={[0.09, 0.09, 0.06, 6]} />
+          {cloth(JACKET_DARK, { emissive: '#0e0f11' })}
+        </mesh>
+        <mesh position={[0.045, -0.62, 0.02]}>
+          <boxGeometry args={[0.085, 0.11, 0.1]} />
+          {cloth(SKIN, { emissive: '#33251a' })}
+        </mesh>
+        {/* the lantern hangs from this hand, so the hand takes it with it */}
+        <Lantern swing={swing} offset={[0.055, -0.69, 0.06]} />
+      </group>
 
       {/* the bandana, pulled down round the neck: the face has to be seen */}
       <mesh position={[0, 1.36, 0.02]} rotation={[0.12, 0, 0]} castShadow>
@@ -389,9 +488,9 @@ export function Greeter({ onOpen = null, position = null, facing = null }) {
         {cloth(BANDANA, { emissive: '#2a0d0f' })}
       </mesh>
 
-      <Lantern swing={swing} />
-
       <Head hoodRef={hood} headRef={head} />
+
+      <NameLabel />
 
       {/* the spill of his lantern on the floor: what makes a dark corner look
           occupied from across the room */}

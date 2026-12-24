@@ -333,6 +333,10 @@ export const api = {
   meta: () => once('meta', 30000, () => send('/api/meta', { auth: false })),
   login: (username, password) => send('/api/auth/login', { method: 'POST', body: { username, password }, auth: false }),
   me: () => send('/api/me'),
+  // the greeter's answer store: one question in, one recorded answer out. The
+  // clip is fetched by URL from the same host, so this returns the row and the
+  // card plays it; nothing here decides what the answer is.
+  greeterAsk: (payload) => send('/api/greeter/ask', { method: 'POST', body: payload }),
   members: () => send('/api/members'),
   adminMembers: () => send('/api/admin/members'),
   createMember: (payload) => send('/api/admin/members', { method: 'POST', body: payload }),

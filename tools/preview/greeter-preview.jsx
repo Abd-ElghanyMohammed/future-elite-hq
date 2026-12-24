@@ -16,6 +16,8 @@ import DuelRoom from '../../src/components/office/DuelRoom.jsx';
 import DuelGreeterView from '../../src/components/office/DuelGreeter.jsx';
 import { DuelStandingView } from '../../src/components/office/DuelSeat.jsx';
 import { GREETER } from '../../src/office/greeterPlan.js';
+import { BRIEFING } from '../../src/office/duelBriefing.js';
+import { speakLine } from '../../src/lib/greeterVoice.js';
 import { DUEL_DOOR } from '../../src/office/duelPlan.js';
 import '../../src/styles.css';
 
@@ -23,6 +25,7 @@ const params = new URLSearchParams(location.search);
 const state = params.get('state') || 'door';
 const gender = params.get('gender') || null;   // ?gender=girl to see her wording
 const who = params.get('name') || 'نور';       // ?name= to see a line with no name
+const say = params.get('say') === '1';        // ?say=1 to hear a line from the door camera
 
 const FX = Math.sin(GREETER.facing);
 const FZ = Math.cos(GREETER.facing);
@@ -47,6 +50,16 @@ function Aim({ shot }) {
   return null;
 }
 
+/* Preview only: speak one line while the door camera is up, so the talking
+ * motion can be looked at from where the hands are visible. */
+function Say({ gender: g, name }) {
+  useEffect(() => {
+    const id = setTimeout(() => speakLine(BRIEFING[0], g, name), 600);
+    return () => clearTimeout(id);
+  }, [g, name]);
+  return null;
+}
+
 function Room({ shot }) {
   return (
     <Canvas dpr={[1, 2]} shadows camera={{ position: shot.pos, fov: shot.fov, near: 0.05, far: 200 }} gl={{ antialias: true }}>
@@ -55,6 +68,7 @@ function Room({ shot }) {
       <ambientLight intensity={0.34} />
       <pointLight position={[GREETER.x + 1.1, 2.5, GREETER.z + 1.7]} intensity={2.4} distance={6} decay={2} color="#b9c6dc" />
       <DuelRoom />
+      {say ? <Say gender={gender} name={who} /> : null}
     </Canvas>
   );
 }
