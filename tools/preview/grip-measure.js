@@ -7,7 +7,7 @@
  */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { HELD_SHOTGUN, GRIP_R, GRIP_L } from '../../src/components/office/DuelSeat.jsx';
+import { HELD_SHOTGUN, GRIP_R } from '../../src/components/office/DuelSeat.jsx';
 import { loadHands, handsInstance } from '../../src/office/duelHands.js';
 
 const out = [];
@@ -48,7 +48,7 @@ await loadHands();
 const hands = handsInstance();
 say(`hands ${hands ? 'loaded' : 'MISSING'}`);
 
-for (const [name, rig, grip, section] of [['right', hands.right, GRIP_R, wrist], ['left', hands.left, GRIP_L, fore]]) {
+for (const [name, rig, grip, section] of [['right', hands.right, GRIP_R, wrist]]) {
   const group = new THREE.Group();
   group.position.set(...grip.position);
   group.rotation.set(...grip.rotation);

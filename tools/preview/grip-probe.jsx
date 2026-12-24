@@ -10,7 +10,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { Canvas, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { HELD_SHOTGUN, GRIP_R, GRIP_L } from '../../src/components/office/DuelSeat.jsx';
+import { HELD_SHOTGUN, GRIP_R } from '../../src/components/office/DuelSeat.jsx';
 import { loadHands, handsInstance } from '../../src/office/duelHands.js';
 import { loadModel } from '../../src/office/duelModels.js';
 import '../../src/styles.css';
@@ -46,7 +46,6 @@ function Hands() {
   return (
     <>
       <group position={GRIP_R.position} rotation={GRIP_R.rotation}><primitive object={hands.right} /></group>
-      <group position={GRIP_L.position} rotation={GRIP_L.rotation}><primitive object={hands.left} /></group>
     </>
   );
 }

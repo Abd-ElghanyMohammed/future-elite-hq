@@ -145,22 +145,27 @@ function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false }) {
           the right to the wrist under the stock, the left across to the wrist
           under the fore-end. They used to run along the gun's own line, which
           is what put an arm over the top of it. */}
-      <mesh
-        position={up ? [0.165, -0.16, 0.58] : [0.15, 0.01, 0.42]}
-        rotation={up ? [0.62, 0, 0] : [-0.16, 0.14, 0]}
-        castShadow
-      >
-        <boxGeometry args={[0.085, 0.085, up ? 0.42 : 0.5]} />
-        <meshLambertMaterial color={sleeve} />
-      </mesh>
-      <mesh
-        position={up ? [-0.06, -0.14, 0.79] : [-0.12, 0.01, 0.56]}
-        rotation={up ? [0.36, -0.62, 0] : [-0.1, -0.5, 0]}
-        castShadow
-      >
-        <boxGeometry args={[0.08, 0.08, up ? 0.44 : 0.46]} />
-        <meshLambertMaterial color={sleeve} />
-      </mesh>
+      {/* One forearm, and only the lower part of it: it comes up out of the
+          bottom of the frame to the wrist and is cut there, so there is no
+          elbow and no upper arm in a first-person view. */}
+      {!up && (
+        <>
+          <mesh position={[0.15, 0.01, 0.42]} rotation={[-0.16, 0.14, 0]} castShadow>
+            <boxGeometry args={[0.085, 0.085, 0.5]} />
+            <meshLambertMaterial color={sleeve} />
+          </mesh>
+          <mesh position={[-0.12, 0.01, 0.56]} rotation={[-0.1, -0.5, 0]} castShadow>
+            <boxGeometry args={[0.08, 0.08, 0.46]} />
+            <meshLambertMaterial color={sleeve} />
+          </mesh>
+        </>
+      )}
+      {up && (
+        <mesh position={[0.09, -0.24, 0.60]} rotation={[0.12, 0, 0]} castShadow>
+          <boxGeometry args={[0.088, 0.34, 0.088]} />
+          <meshLambertMaterial color={sleeve} />
+        </mesh>
+      )}
       {!up && (
         <>
           {/* resting: two hands lying on the felt, close together and low, so
@@ -236,8 +241,7 @@ function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false }) {
  * converging on the other player. */
 export const HOLD = { position: [-0.473, 0.984, 0.066], rotation: [-0.13, 0.22, 0] };
 
-export const GRIP_R = { position: [0.165, -0.091, 0.701], rotation: [-Math.PI / 2, 0, Math.PI / 2] };
-export const GRIP_L = { position: [0.198, -0.07, 0.972], rotation: [0, -Math.PI / 2, 0] };
+export const GRIP_R = { position: [0.09, 0.075, 0.63], rotation: [Math.PI / 2, 0, 0] };
 
 function CodeHands({ tint = '#8d6a52' }) {
   return (
@@ -261,18 +265,17 @@ function CodeHands({ tint = '#8d6a52' }) {
   );
 }
 
+/* One hand, the way the dealer holds it: on the stock wrist behind the
+ * receiver, the back of the glove toward the player, the fingers over the top
+ * and down the far side, the forearm coming up out of the bottom of the frame.
+ * The support hand is gone - he settled that: one hand, not two. */
 function HeldHands({ tint = '#8d6a52' }) {
   const hands = useHands();
   if (!hands) return <CodeHands tint={tint} />;
   return (
-    <>
-      <group position={GRIP_R.position} rotation={GRIP_R.rotation}>
-        <primitive object={hands.right} />
-      </group>
-      <group position={GRIP_L.position} rotation={GRIP_L.rotation}>
-        <primitive object={hands.left} />
-      </group>
-    </>
+    <group position={GRIP_R.position} rotation={GRIP_R.rotation}>
+      <primitive object={hands.right} />
+    </group>
   );
 }
 

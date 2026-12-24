@@ -137,7 +137,13 @@ function PorchView() {
 function HoldView({ seat }) {
   const [shot, setShot] = useState(null);
   useEffect(() => {
-    const id = setInterval(() => setShot({ kind: 'shot', by: seat, at: Date.now() }), 400);
+    /* re-sent inside the 900 ms hold, so the frame is taken of the weapon up */
+    let n = 0;
+    const id = setInterval(() => {
+      n += 1;
+      document.title = `hold ${n}`;
+      setShot({ kind: 'shot', by: seat, at: Date.now(), n });
+    }, 300);
     return () => clearInterval(id);
   }, [seat]);
   return <DuelSeatView seat={seat} shot={shot} panel={null} />;
