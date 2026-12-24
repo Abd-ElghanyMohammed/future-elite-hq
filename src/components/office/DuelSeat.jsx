@@ -186,6 +186,14 @@ function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false }) {
       )}
       {up && (
         <>
+          {/* The room's one lamp is over the table, so a weapon raised to eye
+              height sits in its shadow and the whole shape merges with the dark.
+              These two travel with the hold and do nothing else: a warm rim from
+              the pendant's own direction, and a cool fill from the player's side
+              so the receiver, the barrel and both hands separate from the room.
+              They are short-range on purpose - they light the gun, not the room. */}
+          <pointLight position={[0.35, 1.3, 1.4]} intensity={3.2} distance={3} decay={2} color="#ffe8c8" />
+          <pointLight position={[-0.1, 0.8, -0.7]} intensity={1.4} distance={2.4} decay={2} color="#c8d6e8" />
           <HeldHands tint={tint} />
           <HeldWeapon />
         </>
@@ -226,7 +234,7 @@ function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false }) {
  * receiver and the fore-end, a hand on each, the trigger hand at the edge of
  * the frame and the fore-end hand in toward the middle, and the muzzle still
  * converging on the other player. */
-export const HOLD = { position: [-0.276, 1.052, 0.018], rotation: [-0.067, 0.05, 0] };
+export const HOLD = { position: [-0.473, 0.984, 0.066], rotation: [-0.13, 0.22, 0] };
 
 export const GRIP_R = { position: [0.165, -0.091, 0.701], rotation: [-Math.PI / 2, 0, Math.PI / 2] };
 export const GRIP_L = { position: [0.198, -0.07, 0.972], rotation: [0, -Math.PI / 2, 0] };
