@@ -19,10 +19,10 @@ import path from 'node:path';
 
 const DIR = 'public/models/duel';
 const FELT_TOP = 0.75;            // DuelTableProps mounts the props at this height
-const FELT = { halfX: 1.075, halfZ: 0.575 };
-const LAY_ON_SIDE = { shotgun: { axis: 'z' }, cuffs: { axis: 'x' } };
 
-const spots = await import('../src/office/duelSpots.js').then((m) => m.PROP_SPOTS);
+
+
+const { PROP_SPOTS: spots, FELT, MODEL_OF, LAY_ON_SIDE } = await import('../src/office/duelSpots.js');
 
 let pass = 0;
 let fail = 0;
@@ -59,11 +59,13 @@ function roll({ min, max }, axis) {
   return { min, max };
 }
 
-const MODEL_OF = { glass: 'magnifier', beer2: 'beer' };
+
 const reported = {};
 const round = (v) => Math.round(v * 1000) / 1000;
 
 for (const [kind, spot] of Object.entries(spots)) {
+  /* a prop with no model is built in code and has no GLB to measure */
+  if (MODEL_OF[kind] === null) continue;
   const file = `${MODEL_OF[kind] || kind}.glb`;
   if (!fs.existsSync(path.join(DIR, file))) {
     check(`${kind}: a model exists`, false, file);
@@ -79,6 +81,8 @@ for (const [kind, spot] of Object.entries(spots)) {
   const y = [round(world.min[1]), round(world.max[1])];
   check(`${kind}: rests on the felt`, Math.abs(world.min[1] - FELT_TOP) < 0.001, `min y ${y[0]}`);
   check(`${kind}: sits above the felt, not through it`, world.max[1] > FELT_TOP, `max y ${y[1]}`);
+  /* the counter and the case stand on the rail, not on the felt */
+  if (spot.railY) continue;
   check(
     `${kind}: its footprint is inside the felt`,
     world.min[0] > -FELT.halfX && world.max[0] < FELT.halfX

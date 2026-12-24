@@ -44,6 +44,7 @@ from .duel import (
     spend_item,
     use_cuffs,
 )
+from . import stats as statbook
 from .match import holder_for_load, load_started, round_finished, round_rules
 
 # The size of a load is not in the rules document. Four is our judgement for
@@ -98,7 +99,7 @@ def _reload_round(
     """A fresh load inside the same round: the tube goes in, the holder comes
     from the match's alternation, and health is left alone."""
     first = holder_for_load(match)
-    next_match = load_started(match)
+    next_match = statbook.bump(load_started(match), first, "loaded", count)
     tube = load_tube(count=count, rng=rng)
     state, _problem = reload(game, tube=tube, first=first)
     live = sum(1 for s in tube if s == "live")
@@ -152,6 +153,8 @@ def resolve_shot(
     fired, shell = fire(game)
     if not shell:
         return match, game, [], "there is nothing chambered"
+
+    match = statbook.bump(statbook.bump(match, by, "shots"), by, "ejected")
 
     target = by if at == "self" else 1 - by
     events = [{"kind": "shot", "by": by, "at": at, "shell": shell}]
@@ -271,6 +274,7 @@ def use_item(
 
     events = [{"kind": "item", "seat": by, "item": item}]
     next_game = spend_item(game, by, item)
+    applied = item
 
     if item == "adrenaline":
         other = 1 - by
@@ -283,12 +287,18 @@ def use_item(
             pick = theirs[min(len(theirs) - 1, max(0, int(rng() * len(theirs))))]
         taken = spend_item(next_game, other, pick)
         events.append({"kind": "steal", "seat": by, "item": pick})
+        applied = pick
         if pick == "adrenaline":
             next_game = give_item(taken, by, pick) if can_carry(taken, by) else taken
         else:
             next_game = _apply_effect(taken, by, pick, events, rng)
     else:
         next_game = _apply_effect(next_game, by, item, events, rng)
+
+    if applied == "cigarettes":
+        match = statbook.bump(match, by, "cigarettes")
+    elif applied == "beer":
+        match = statbook.bump(statbook.bump(match, by, "ejected"), by, "beerMl", statbook.BEER_ML)
 
     # The end of a load always ends the turn, and a beer can be the thing that
     # ends it - whether the seat used it or stole it with adrenaline.

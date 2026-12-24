@@ -33,7 +33,13 @@ function SeatAim({ anchor }) {
   return null;
 }
 
-export function DuelSeatView({ seat = 0, onStand = null, panel = null, items = ['beer', 'cigarettes', 'glass', 'saw'] }) {
+export function DuelSeatView({
+  seat = 0,
+  over = false,
+  onStand = null,
+  panel = null,
+  items = ['beer', 'cigarettes', 'glass', 'saw'],
+}) {
   const anchor = useMemo(() => seatAnchor(seat), [seat]);
   if (!anchor) return null;
   return (
@@ -47,7 +53,7 @@ export function DuelSeatView({ seat = 0, onStand = null, panel = null, items = [
         <SeatAim anchor={anchor} />
         <color attach="background" args={['#0b0d10']} />
         <ambientLight intensity={0.32} />
-        <DuelRoom items={items} />
+        <DuelRoom items={items} over={over} />
       </Canvas>
       {panel}
       {onStand && (

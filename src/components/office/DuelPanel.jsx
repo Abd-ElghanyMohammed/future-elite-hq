@@ -12,8 +12,9 @@ import { build } from '../../lib/duelProtocol.js';
 import { openDuelSocket } from '../../lib/duelSocket.js';
 import { EMPTY, close, panelMode, reduce } from '../../lib/duelClient.js';
 import DuelInvite from './DuelInvite.jsx';
+import DuelHud from './DuelHud.jsx';
 
-export default function DuelPanel({ active = false, me = null }) {
+export default function DuelPanel({ active = false, me = null, onMatch = null }) {
   const [state, setState] = useState(EMPTY);
   const socket = useRef(null);
   const self = me && me.id ? me.id : null;
@@ -42,6 +43,12 @@ export default function DuelPanel({ active = false, me = null }) {
     return socket.current.send(message);
   };
 
+  /* The room draws the case a match ends on, and the room is a different
+   * canvas, so the match's phase goes up to whoever mounts both. */
+  useEffect(() => {
+    if (onMatch) onMatch(state.match);
+  }, [state.match, onMatch]);
+
   const matchId = state.match && state.match.id ? state.match.id : null;
   const handlers = useMemo(
     () => ({
@@ -58,14 +65,18 @@ export default function DuelPanel({ active = false, me = null }) {
   );
 
   return (
-    <DuelInvite
+    <>
+      {/* the table's own layer: the item card, the plate, the shot, the totals */}
+      <DuelHud match={state.match} lastEvent={state.lastEvent} />
+      <DuelInvite
       mode={panelMode(state, self)}
       online={state.online}
       invite={state.invite}
       match={state.match}
       error={state.error}
       self={self}
-      {...handlers}
-    />
+        {...handlers}
+      />
+    </>
   );
 }

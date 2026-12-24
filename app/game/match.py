@@ -22,6 +22,7 @@ from .duel import (
     take_seat,
 )
 from .duel import RULES as DUEL_RULES
+from . import stats as statbook
 
 ITEMS_PER_LOAD = [0, 2, 4]
 HP_BY_ROUND = [2, 3, 4]
@@ -65,6 +66,7 @@ def new_match(*, id: str | None = None, now: int = 0) -> dict:
         "invitedAt": None,
         "cancelledBy": None,
         "winner": None,
+        "stats": [statbook.empty(), statbook.empty()],
         "updatedAt": now,
     }
 
@@ -150,7 +152,8 @@ def begin_round(
     state, problem = start(game, tube=tube, first=holder_for_load(base), now=stamp)
     if problem:
         return match, problem
-    return load_started({**base, "game": state}, stamp), None
+    loaded = load_started({**base, "game": state}, stamp)
+    return statbook.bump(loaded, holder_for_load(base), "loaded", len(tube)), None
 
 
 def round_finished(match: dict, now: int | None = None) -> dict:
@@ -272,5 +275,6 @@ def match_view(match: dict, seat: int | None = None) -> dict:
         "rules": rules,
         "items": [i for i in rules["items"] if i in ITEMS],
         "game": public_view(match["game"], you) if match["game"] else None,
+        "stats": statbook.rows(match),
         "updatedAt": match["updatedAt"],
     }

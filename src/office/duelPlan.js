@@ -34,7 +34,7 @@ const TABLE_TOP = 0.75;
 /* Wider and deeper than a dining table on purpose: the felt has to run off the
  * near and side edges in the film camera, and the items need room to lie at
  * angles across the marked grid without stacking on each other. */
-export const DUEL_TABLE = { x: DUEL_SPOT.x, z: DUEL_SPOT.z, w: 2.35, d: 1.35, h: TABLE_TOP };
+export const DUEL_TABLE = { x: DUEL_SPOT.x, z: DUEL_SPOT.z, w: 2.5, d: 1.25, h: TABLE_TOP };
 
 const SEAT_GAP = 1.55;   // from the table's centre to the middle of a chair
 const EYE = 1.24;        // eye height of a seated person, over the chair's back

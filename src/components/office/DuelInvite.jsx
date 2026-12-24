@@ -22,25 +22,13 @@ function Shot({ at, onShoot }) {
   );
 }
 
-/* The table's own numbers, as the server sends them: counts, never an order. */
-function Table({ match }) {
+/* What is in the gun, as the server sends it: counts, never an order. The
+ * round, the score and the healths moved to the plate at the side of the table,
+ * where the clip keeps them. */
+function Load({ match }) {
   const game = match.game;
-  const seats = match.seats || [];
-  const me = seats[match.you] || {};
-  const them = seats[1 - match.you] || {};
   return (
     <>
-      <Row>
-        <span className="duel-invite-note">
-          Round {match.round} · {match.roundWins[0]}–{match.roundWins[1]}
-        </span>
-      </Row>
-      <Row>
-        <span className="duel-invite-note">
-          You {me.hp ?? '–'}/{me.hpMax ?? '–'} · {them.name || 'them'} {them.hp ?? '–'}/
-          {them.hpMax ?? '–'}
-        </span>
-      </Row>
       {game && (
         <Row>
           <span className="duel-invite-note">
@@ -97,7 +85,7 @@ export default function DuelInvite({
 
       {mode === 'table' && match && (
         <>
-          <Table match={match} />
+          <Load match={match} />
           {match.phase === 'lobby' && (
             <Row>
               <button type="button" className="board-btn" onClick={() => onReady && onReady(match)}>

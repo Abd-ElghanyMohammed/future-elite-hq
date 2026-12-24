@@ -114,6 +114,9 @@ export default function OfficeScene({
   const [duelNear, setDuelNear] = useState(false);
   const [duelInside, setDuelInside] = useState(false);
   const [duelSeat, setDuelSeat] = useState(null);
+  /* the match as the panel last saw it: the room draws its end-of-match prop
+     from this, and the panel is the only thing holding a socket */
+  const [duelMatch, setDuelMatch] = useState(null);
   /* near is "the seat is offered", inside is "you are in the room": the room
    * cannot be seen from the office camera, so being inside it opens its own
    * view rather than leaving the member looking at a wall. */
@@ -361,7 +364,7 @@ export default function OfficeScene({
           </Canvas>
       {!film && duelSeat === null && duelInside && (
         <DuelStandingView
-          panel={<DuelPanel active={duelInside || duelSeat !== null} me={me} />}
+          panel={<DuelPanel active={duelInside || duelSeat !== null} me={me} onMatch={setDuelMatch} />}
           onSit={() => {
             const anchor = seatAnchor(0);
             goTo({ x: anchor.position[0], z: anchor.position[2] });
@@ -387,7 +390,8 @@ export default function OfficeScene({
       {!film && duelSeat !== null && (
         <DuelSeatView
           seat={duelSeat}
-          panel={<DuelPanel active me={me} />}
+          over={!!duelMatch && duelMatch.phase === 'over'}
+          panel={<DuelPanel active me={me} onMatch={setDuelMatch} />}
           onStand={() => setDuelSeat(null)}
         />
       )}

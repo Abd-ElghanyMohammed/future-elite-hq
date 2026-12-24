@@ -15,7 +15,7 @@ from pathlib import Path
 
 from app.game import rules
 from app.game.duel import check_tube, give_item, public_view
-from app.game.match import begin_round, new_match, round_rules, take_seat_in_match
+from app.game.match import begin_round, match_view, new_match, round_rules, take_seat_in_match
 
 TUBE = ["live", "blank", "live", "blank"]
 
@@ -321,6 +321,46 @@ def test_no_shot_ever_puts_the_order_in_a_view():
     assert isinstance(view["tube"], dict)
     assert sorted(view["tube"]) == ["blank", "left", "live"]
     assert '"live","blank"' not in str(view)
+
+
+# ---- the counters the end screen reads ------------------------------------
+
+
+def test_a_match_counts_what_each_seat_did():
+    """The end screen is five numbers, so the match keeps them: a shot is a shot
+    and a shell out of the tube, a beer is a shell and a drink, a cigarette is
+    one smoked, and every load lands on the seat it goes to."""
+    match = started()
+    first = match["game"]["turn"]
+    match, game, _events, problem = rules.resolve_shot(
+        match=match, game=match["game"], by=first, at="self"
+    )
+    assert problem is None
+    assert match["stats"][first] == {
+        "shots": 1, "ejected": 1, "loaded": 4, "cigarettes": 0, "beerMl": 0,
+    }
+    assert match["stats"][1 - first]["shots"] == 0
+
+    who = game["turn"]
+    game = give_item(give_item(game, who, "beer"), who, "cigarettes")
+    match, game, _events, problem = rules.use_item(
+        match=match, game=game, by=who, item="beer"
+    )
+    assert problem is None
+    match, game, _events, problem = rules.use_item(
+        match=match, game=game, by=game["turn"], item="cigarettes"
+    )
+    assert problem is None
+    assert match["stats"][who]["beerMl"] == 330
+    assert match["stats"][who]["cigarettes"] == 1
+
+
+def test_the_counters_reach_both_screens_as_plain_numbers():
+    match = started()
+    view = match_view(match, 0)
+    assert view["stats"] == match["stats"]
+    assert view["stats"][0] is not match["stats"][0]
+    assert view["stats"][0]["loaded"] == 4
 
 
 # ---- the fixture the client attacks ----------------------------------------

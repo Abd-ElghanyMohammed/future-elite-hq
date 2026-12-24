@@ -206,9 +206,11 @@ check('a failed load is a fallback, not a throw', /state = 'failed'/.test(loader
 check('every model id is in the flag', WANT.every((id) => loader.includes(`'${id}'`)));
 
 const props = read('src/components/office/DuelProps.jsx');
-check('the code props are kept behind the flag', /export function CodeProp\(/.test(props));
-check('PropFor asks for the model first', /const model = useDuelModel\(/.test(props) && /return <CodeProp/.test(props));
-check('the table ids map onto the file names', /glass: 'magnifier'/.test(props) && /beer2: 'beer'/.test(props));
+const codeProps = read('src/components/office/DuelCodeProps.jsx');
+const spots = read('src/office/duelSpots.js');
+check('the code props are kept behind the flag', /export function CodeProp\(/.test(codeProps));
+check('PropFor asks for the model first', /useDuelModel\(file\)/.test(props) && /return <CodeProp/.test(props));
+check('the table ids map onto the file names', /glass: 'magnifier'/.test(spots) && /beer2: 'beer'/.test(spots));
 
 /* ---- both cameras draw the room, so both draw the models ---- */
 const seat = read('src/components/office/DuelSeat.jsx');

@@ -14,7 +14,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { PROP_SPOTS, FELT } from '../src/office/duelSpots.js';
+import { PROP_SPOTS, FELT, MODEL_OF } from '../src/office/duelSpots.js';
 
 const root = process.cwd();
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'public/models/duel/manifest.json'), 'utf8'));
@@ -22,7 +22,7 @@ const sizeOf = {};
 for (const m of manifest) sizeOf[m.id] = m.size;
 
 /* the table's ids are not the file names in two places */
-const MODEL_OF = { glass: 'magnifier', beer2: 'beer' };
+
 
 let pass = 0;
 let fail = 0;
@@ -65,13 +65,14 @@ function apart(a, b) {
   return false;
 }
 
-const ids = Object.keys(PROP_SPOTS);
+const ids = Object.keys(PROP_SPOTS).filter((id) => MODEL_OF[id] !== null);
 const shapes = ids.map((id) => footprint(id, PROP_SPOTS[id])).filter(Boolean);
 check('every spot has a model to place', shapes.length === ids.length,
   ids.filter((id) => !shapes.some((f) => f.id === id)).join(', '));
 
 /* on the felt, with a little air from the rail */
 for (const f of shapes) {
+  if (PROP_SPOTS[f.id] && PROP_SPOTS[f.id].railY) continue;
   const overX = Math.abs(f.x) + radius(f, [1, 0]);
   const overZ = Math.abs(f.z) + radius(f, [0, 1]);
   check(`${f.id}: on the felt across the table`, overX <= FELT.halfX - 0.005,

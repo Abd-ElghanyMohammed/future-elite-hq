@@ -1343,3 +1343,59 @@ main { height: 100%; }
 .duel-invite-note { font-size: 13px; color: #e8edf7; text-shadow: 0 2px 10px rgba(4, 8, 18, 0.7); }
 .duel-invite-error { font-size: 13px; color: #ffd9d9; text-shadow: 0 2px 10px rgba(4, 8, 18, 0.7); }
 .duel-seat-view .duel-invite { bottom: calc(74px + env(safe-area-inset-bottom, 0px)); }
+
+/* The duel HUD: the item card, the plate, the totals and the shot.
+   The card sits over the near half of the table with nothing behind it - white
+   caps on a soft shadow, a title and one line - so the painted box on the felt
+   reads as its frame. Nothing here catches the pointer: the table is the game. */
+.duel-hud { position: absolute; inset: 0; z-index: 23; pointer-events: none; }
+.duel-card {
+  position: absolute; left: 50%; top: 43%; transform: translateX(-50%);
+  width: min(560px, 84vw); text-align: center;
+  font-family: 'Oswald', 'Barlow Condensed', 'Arial Narrow', 'Helvetica Neue', sans-serif;
+}
+.duel-card-title {
+  font-size: clamp(18px, 4.6vw, 24px); font-weight: 600; letter-spacing: .2em;
+  color: #f6f3ea; text-shadow: 0 2px 14px rgba(0, 0, 0, .9), 0 1px 3px rgba(0, 0, 0, .9);
+}
+.duel-card-line {
+  margin-top: 7px; font-size: clamp(11px, 2.7vw, 13px); letter-spacing: .17em;
+  color: rgba(246, 243, 234, .93);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, .9), 0 1px 2px rgba(0, 0, 0, .9);
+}
+.duel-plate {
+  position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+  min-width: 116px; padding: 9px 11px; border-radius: 10px;
+  background: rgba(10, 13, 18, .6); border: 1px solid rgba(126, 148, 176, .2);
+  color: #e9eef6; font-family: 'Oswald', 'Barlow Condensed', 'Arial Narrow', sans-serif;
+}
+.duel-plate-round { font-size: 10px; letter-spacing: .22em; color: #93a6bd; }
+.duel-plate-score { margin: 2px 0 5px; font-size: 22px; letter-spacing: .12em; }
+.duel-plate-score span { margin: 0 5px; color: #6f819a; font-size: 16px; }
+.duel-plate-hp { display: flex; flex-direction: column; gap: 2px; font-size: 10px; letter-spacing: .12em; }
+.duel-plate-me { color: #dfe8f4; }
+.duel-plate-them { color: #b9c6d8; }
+
+.duel-stats {
+  position: absolute; left: 18px; top: 16px; width: min(300px, 74vw);
+  color: #f6f3ea; font-family: 'Oswald', 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, .9);
+}
+.duel-stats-head { font-size: 15px; font-weight: 600; letter-spacing: .2em; margin-bottom: 8px; }
+.duel-stats-row { display: flex; align-items: baseline; gap: 6px; font-size: 11px; letter-spacing: .16em; padding: 2px 0; }
+.duel-stats-label { color: rgba(246, 243, 234, .92); }
+.duel-stats-leader { flex: 1; border-bottom: 1px dotted rgba(246, 243, 234, .4); transform: translateY(-3px); }
+.duel-stats-value { color: #fff; }
+
+.duel-flash { position: absolute; inset: 0; background: #fff; animation: duel-flash .55s ease-out forwards; }
+@keyframes duel-flash { 0% { opacity: .95; } 35% { opacity: .7; } 100% { opacity: 0; } }
+.duel-seat-view.shake { animation: duel-shake .55s ease-out; }
+@keyframes duel-shake {
+  0% { transform: translate(0, 0); }
+  15% { transform: translate(-7px, 5px); }
+  30% { transform: translate(6px, -4px); }
+  45% { transform: translate(-5px, -3px); }
+  60% { transform: translate(4px, 3px); }
+  80% { transform: translate(-2px, 1px); }
+  100% { transform: translate(0, 0); }
+}
