@@ -21,6 +21,7 @@ import { DUEL_DOOR, DUEL_SPOT, seatAnchor } from '../../office/duelPlan.js';
 import DuelRoom from './DuelRoom.jsx';
 import { useDuelModel } from '../../office/duelModels.js';
 import { useHands } from '../../office/duelHands.js';
+import { useFace } from '../../office/duelFace.js';
 
 /* Point the canvas's own camera at the other seat. This runs on the camera the
  * Canvas made, so there is no swap to get wrong. */
@@ -48,73 +49,71 @@ function SeatAim({ anchor }) {
 function SeatedOpponent({ x, z, facing, up = false }) {
   return (
     <group position={[x, 0, z]} rotation={[0, facing, 0]}>
-      <mesh position={[0, 0.92, 0]} castShadow>
-        <boxGeometry args={[0.46, 0.62, 0.28]} />
-        <meshLambertMaterial color="#2f3640" />
-      </mesh>
-      <mesh position={[0, 1.19, 0]} castShadow>
-        <boxGeometry args={[0.56, 0.13, 0.31]} />
-        <meshLambertMaterial color="#3a434f" />
-      </mesh>
-      <mesh position={[-0.26, 1.02, 0.13]} rotation={[0.55, 0, 0]} castShadow>
-        <boxGeometry args={[0.13, 0.44, 0.15]} />
-        <meshLambertMaterial color="#2a313a" />
-      </mesh>
-      <mesh position={[0.26, 1.02, 0.13]} rotation={[0.55, 0, 0]} castShadow>
-        <boxGeometry args={[0.13, 0.44, 0.15]} />
-        <meshLambertMaterial color="#2a313a" />
-      </mesh>
-      <mesh position={[0, 1.29, 0]}>
-        <cylinderGeometry args={[0.07, 0.08, 0.11, 12]} />
-        <meshLambertMaterial color="#8d6a52" />
-      </mesh>
-      <mesh position={[0, 1.43, 0]} castShadow>
-        <sphereGeometry args={[0.135, 20, 16]} />
-        <meshLambertMaterial color="#8d6a52" />
-      </mesh>
-      {/* the covered face: a bone mask, not a face with a slit in it. Two big
-          empty sockets, a hollow nose and a jagged row of teeth across the jaw.
-          Bone carries a little of its own light so it still reads in this room,
-          which is far darker than the game the shape comes from. */}
-      <group position={[0, 1.42, 0.1]}>
-        <mesh castShadow>
-          <boxGeometry args={[0.235, 0.255, 0.085]} />
-          <meshLambertMaterial color="#d9d2c2" emissive="#4a4740" emissiveIntensity={0.55} />
-        </mesh>
-        <mesh position={[0, 0.098, 0.028]}>
-          <boxGeometry args={[0.245, 0.05, 0.06]} />
-          <meshLambertMaterial color="#e6dfce" emissive="#4f4b42" emissiveIntensity={0.55} />
-        </mesh>
-        {/* the sockets: big, round and empty, so the shape reads as a skull */}
-        <mesh position={[-0.062, 0.036, 0.048]}>
-          <sphereGeometry args={[0.057, 18, 14]} />
-          <meshBasicMaterial color="#06070a" />
-        </mesh>
-        <mesh position={[0.062, 0.036, 0.048]}>
-          <sphereGeometry args={[0.057, 18, 14]} />
-          <meshBasicMaterial color="#06070a" />
-        </mesh>
-        <mesh position={[0, -0.028, 0.046]} rotation={[0, 0, Math.PI / 4]}>
-          <boxGeometry args={[0.045, 0.045, 0.02]} />
-          <meshBasicMaterial color="#06070a" />
-        </mesh>
-        {/* the grin: a dark band with teeth across it, alternating up and down */}
-        <mesh position={[0, -0.093, 0.046]}>
-          <boxGeometry args={[0.205, 0.072, 0.018]} />
-          <meshBasicMaterial color="#06070a" />
-        </mesh>
-        {[-4, -3, -2, -1, 0, 1, 2, 3, 4].map((i) => (
-          <mesh
-            key={`tooth${i}`}
-            position={[i * 0.022, -0.093 + (i % 2 === 0 ? 0.011 : -0.011), 0.054]}
-            rotation={[0, 0, i % 2 === 0 ? 0.36 : -0.36]}
-          >
-            <boxGeometry args={[0.013, 0.06, 0.012]} />
-            <meshLambertMaterial color="#efe9db" emissive="#4b4840" emissiveIntensity={0.5} />
-          </mesh>
-        ))}
-      </group>
+      {/* The face he approved, and nothing else.
+       *
+       * The figure here used to be built from primitives - a torso, shoulders,
+       * two arms, a neck, a head and a bone mask in code - because the room
+       * needed somebody sitting across the table and there was no character to
+       * put there. He had the face rebuilt and approved it, so the code mask and
+       * the body under it are gone: what sits in the chair now is the skull, at
+       * the height the old head sat at, and the dark does the rest.
+       */}
+      <SkullFace />
       <WeaponHands up={up} />
+    </group>
+  );
+}
+
+/* The approved skull, or the code mask if the file cannot be had.
+ *
+ * skull_mask_grime3.glb: one shell, 1182 vertices, a single baked material, and
+ * its origin on the base of the jaw. 0.246 wide, 0.294 tall, so it needs no
+ * scale in this room - it is a head. It sits where the old head sat, with its
+ * jaw at y 1.29 and its face on +z, the way every prop in the room faces. */
+function SkullFace() {
+  const face = useFace();
+  /* the shell's face is on its own -z, so it is turned to look at the table */
+  if (face) return <primitive object={face} position={[0, 1.29, 0.02]} rotation={[0, Math.PI, 0]} />;
+  return <CodeMask />;
+}
+
+function CodeMask() {
+  return (
+    <group position={[0, 1.42, 0.1]}>
+      <mesh castShadow>
+        <boxGeometry args={[0.235, 0.255, 0.085]} />
+        <meshLambertMaterial color="#d9d2c2" emissive="#4a4740" emissiveIntensity={0.55} />
+      </mesh>
+      <mesh position={[0, 0.098, 0.028]}>
+        <boxGeometry args={[0.245, 0.05, 0.06]} />
+        <meshLambertMaterial color="#e6dfce" emissive="#4f4b42" emissiveIntensity={0.55} />
+      </mesh>
+      <mesh position={[-0.062, 0.036, 0.048]}>
+        <sphereGeometry args={[0.057, 18, 14]} />
+        <meshBasicMaterial color="#06070a" />
+      </mesh>
+      <mesh position={[0.062, 0.036, 0.048]}>
+        <sphereGeometry args={[0.057, 18, 14]} />
+        <meshBasicMaterial color="#06070a" />
+      </mesh>
+      <mesh position={[0, -0.028, 0.046]} rotation={[0, 0, Math.PI / 4]}>
+        <boxGeometry args={[0.045, 0.045, 0.02]} />
+        <meshBasicMaterial color="#06070a" />
+      </mesh>
+      <mesh position={[0, -0.093, 0.046]}>
+        <boxGeometry args={[0.205, 0.072, 0.018]} />
+        <meshBasicMaterial color="#06070a" />
+      </mesh>
+      {[-4, -3, -2, -1, 0, 1, 2, 3, 4].map((i) => (
+        <mesh
+          key={`tooth${i}`}
+          position={[i * 0.022, -0.093 + (i % 2 === 0 ? 0.011 : -0.011), 0.054]}
+          rotation={[0, 0, i % 2 === 0 ? 0.36 : -0.36]}
+        >
+          <boxGeometry args={[0.013, 0.06, 0.012]} />
+          <meshLambertMaterial color="#efe9db" emissive="#4b4840" emissiveIntensity={0.5} />
+        </mesh>
+      ))}
     </group>
   );
 }
@@ -249,13 +248,13 @@ function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false }) {
  * butt's end cap in the middle of the frame as the largest shape in it. */
 export const HOLD = { position: [-0.72, 0.78, 0.22], rotation: [-0.235, 0.355, 0] };
 
-export const GRIP_R = { position: [0.09, 0.075, 0.63], rotation: [Math.PI / 2, 0, 0] };
+export const GRIP_R = { position: [0.09, 0.075, 0.618], rotation: [Math.PI / 2, 0, 0] };
 /* The support hand, on the fore-end. Same rotation as the lead hand so both
  * backs face the player and both read the same way; the left rig is the mirror
  * of the right, so the same turn gives a mirrored grip - fingers over the top
  * and round the far side, thumb on the near side. Placed in the hold's own
  * frame, so it follows the weapon's yaw instead of being posed before it. */
-export const GRIP_L = { position: [0.09, 0.045, 0.9], rotation: [Math.PI / 2, 0, 0] };
+export const GRIP_L = { position: [0.09, 0.034, 0.926], rotation: [Math.PI / 2, 0, 0] };
 
 function CodeHands({ tint = '#8d6a52' }) {
   return (
@@ -322,6 +321,119 @@ function WristCut() {
   );
 }
 
+/* The sections a hand closes on, in the hold's own frame.
+ *
+ * Both are read off the gun, not chosen: the stock's wrist is the 36 x 54 mm
+ * section behind the receiver whose right face sits at x 0.108 with its middle
+ * at y 0.029, and the fore-end is the 48.6 x 62 mm body from z 0.914 to 1.030
+ * whose underside is at y -0.0005 with its middle at x 0.09. Written as a centre
+ * and a half-extent so the finger solve has something to close on, and so a
+ * rebuilt gun only has to move these numbers.
+ */
+const SECTIONS = {
+  stock: { centre: [0.09, 0.0289, 0.6897], half: [0.018, 0.021, 0.022] },
+  fore: { centre: [0.09, 0.0196, 0.9977], half: [0.0242, 0.0244, 0.032] },
+};
+
+/* Put the fingers on the gun, joint by joint.
+ *
+ * The clip closes a hand on the gun it was authored against, and the gun in the
+ * seat view is a different section, so the fingers arrived near the surface and
+ * not on it - daylight under every one, which reads as a hand laid on a weapon
+ * rather than holding one. Posing that by eye is a number per finger per joint
+ * and it goes stale the moment the gun changes.
+ *
+ * So it is solved instead. Each of the four fingers turns its three joints about
+ * its own bending axis until the second joint and the fingertip sit on the
+ * section's surface: a coordinate descent, a coarse scan per joint, two passes,
+ * run once when the hand is posed. The axis is found rather than assumed - the
+ * rig's bones are not all wound the same way - by trying a turn about local x
+ * and about local z and keeping whichever brings the tip closer.
+ *
+ * The section is the only input that describes the gun, so a rebuilt gun
+ * re-solves the same fingers with no new pose work. */
+function GripSolve({ rig, grip, section }) {
+  useEffect(() => {
+    if (!rig || !section || !rig.parent) return;
+    const g = new THREE.Matrix4().compose(
+      new THREE.Vector3(grip.position[0], grip.position[1], grip.position[2]),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(grip.rotation[0], grip.rotation[1], grip.rotation[2])),
+      new THREE.Vector3(1, 1, 1),
+    );
+    const toGrip = g.clone().invert();
+    const spin = new THREE.Matrix4().extractRotation(toGrip);
+    const centre = new THREE.Vector3(section.centre[0], section.centre[1], section.centre[2]).applyMatrix4(toGrip);
+    const [hx, hy, hz] = section.half;
+    const gap = (p) => {
+      const q = p.clone().sub(centre).applyMatrix4(spin);
+      const dx = Math.abs(q.x) - hx;
+      const dy = Math.abs(q.y) - hy;
+      const dz = Math.abs(q.z) - hz;
+      const out = Math.hypot(Math.max(dx, 0), Math.max(dy, 0), Math.max(dz, 0));
+      return out + Math.min(Math.max(dx, dy, dz), 0);
+    };
+    const bones = [];
+    rig.traverse((o) => { if (o.isBone) bones.push(o); });
+    const fromGrip = new THREE.Matrix4().copy(rig.parent.matrixWorld).invert();
+    const place = (b) => new THREE.Vector3().setFromMatrixPosition(b.matrixWorld).applyMatrix4(fromGrip);
+    const tipOf = (b) => {
+      const dir = new THREE.Vector3(0, 1, 0).applyQuaternion(
+        new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().extractRotation(b.matrixWorld)),
+      );
+      return place(b).addScaledVector(dir, 0.026);
+    };
+    const settle = () => rig.updateMatrixWorld(true);
+    /* what the solve is worth, for a check: the gap left at each finger */
+    const report = (window.__gripGaps = window.__gripGaps || []);
+
+    for (const finger of ['index', 'middle', 'ring', 'pinky']) {
+      const chain = [1, 2, 3].map((i) => bones.find((b) => b.name === `${finger}_${i}` || b.name === `${finger}_${i}_1`));
+      if (chain.some((b) => !b)) continue;
+      const [j1, j2, j3] = chain;
+      const cost = () => Math.abs(gap(place(j2))) + Math.abs(gap(tipOf(j3)));
+
+      /* which way this finger bends: the axis that closes the gap */
+      const before = cost();
+      let bestTurn = Infinity;
+      let axis = new THREE.Vector3(1, 0, 0);
+      for (const candidate of [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, 1)]) {
+        const q = new THREE.Quaternion().setFromAxisAngle(candidate, 0.25);
+        j1.quaternion.multiply(q);
+        settle();
+        const after = cost();
+        j1.quaternion.multiply(q.clone().invert());
+        settle();
+        if (after < bestTurn) { bestTurn = after; axis = candidate.clone(); }
+      }
+      if (bestTurn >= before) axis = new THREE.Vector3(1, 0, 0);
+
+      const opened = cost();
+      /* two passes of a coarse scan per joint, each keeping its best turn */
+      for (let pass = 0; pass < 3; pass += 1) {
+        for (const joint of [j1, j2, j3]) {
+          let bestAngle = 0;
+          let best = cost();
+          for (let a = -1.1; a <= 1.101; a += 0.1) {
+            const q = new THREE.Quaternion().setFromAxisAngle(axis, a);
+            joint.quaternion.multiply(q);
+            settle();
+            const c = cost();
+            joint.quaternion.multiply(q.clone().invert());
+            settle();
+            if (c < best - 1e-5) { best = c; bestAngle = a; }
+          }
+          if (bestAngle !== 0) {
+            joint.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(axis, bestAngle));
+            settle();
+          }
+        }
+      }
+      report.push({ finger, axis: axis.x ? 'x' : 'z', before: +opened.toFixed(4), after: +cost().toFixed(4) });
+    }
+  }, [rig, grip, section]);
+  return null;
+}
+
 function HeldHands({ tint = '#8d6a52' }) {
   const hands = useHands();
   if (!hands) return <CodeHands tint={tint} />;
@@ -329,10 +441,12 @@ function HeldHands({ tint = '#8d6a52' }) {
     <>
       <group position={GRIP_R.position} rotation={GRIP_R.rotation}>
         <primitive object={hands.right} />
+        <GripSolve rig={hands.right} grip={GRIP_R} section={SECTIONS.stock} />
         <WristCut />
       </group>
       <group position={GRIP_L.position} rotation={GRIP_L.rotation}>
         <primitive object={hands.left} />
+        <GripSolve rig={hands.left} grip={GRIP_L} section={SECTIONS.fore} />
         <WristCut />
       </group>
     </>
