@@ -19,7 +19,9 @@
  *   DuelNear                 "is this member standing at the table", sampled
  *                            the way the table tennis prompt is
  */
-import { useRef } from 'react';
+import { useMemo, useRef } from 'react';
+import * as THREE from 'three';
+import { drawFelt, FELT_COLOURS } from '../../office/duelFelt.js';
 import { useFrame } from '@react-three/fiber';
 import DuelTableProps from './DuelProps.jsx';
 import {
@@ -48,7 +50,10 @@ function Slab({ p, s, c }) {
 /* The room itself: floor, four walls with one doorway, a lamp, the table and
  * the two chairs. The dark comes from the floor and wall colours and from the
  * fact that the only light in here hangs over the table. */
-export function DuelRoom({ children = null, items = ['beer', 'cigarettes', 'glass', 'saw'] }) {
+export function DuelRoom({
+  children = null,
+  items = ['beer', 'cigarettes', 'glass', 'saw', 'pills', 'adrenaline'],
+}) {
   const t = DUEL_ROOM.wall;
   const h = DUEL_ROOM.h;
   return (
@@ -96,9 +101,9 @@ export function DuelRoom({ children = null, items = ['beer', 'cigarettes', 'glas
           table, so the walls fall away and the props are the only lit thing */}
       <spotLight
         position={[0, h - 0.9, 0]}
-        angle={0.82}
-        penumbra={0.6}
-        intensity={14}
+        angle={0.7}
+        penumbra={0.5}
+        intensity={22}
         distance={8}
         decay={2}
         color="#ffd9a8"
@@ -121,7 +126,7 @@ export function DuelRoom({ children = null, items = ['beer', 'cigarettes', 'glas
       {/* a wall wash on the far side. Without it the seat view across the table
           is a dark chair against a dark wall, which photographs as flat black:
           the room is dark, but the far wall has to be a surface, not a void. */}
-      <pointLight position={[0, 2.5, -HALF_D + 1.1]} intensity={4.2} distance={6.5} decay={2} color="#ffcf9c" />
+      <pointLight position={[0, 2.5, -HALF_D + 1.1]} intensity={2.6} distance={5.5} decay={2} color="#ffcf9c" />
       {/* the cable the lamp hangs from, and the door frame the walk comes
           through: both are what make it read as a room and not a box */}
       <mesh position={[0, h - 0.18, 0]}>
@@ -155,24 +160,72 @@ export function DuelRoom({ children = null, items = ['beer', 'cigarettes', 'glas
   );
 }
 
-/* The table: a top, an apron and four legs. Small on purpose - two people are
- * leaning over it, not sitting down to dinner. */
+/* The table: a felt playing surface with painted markings, a thick wooden rail
+ * round it with a bevel, an apron and four legs. The felt is a canvas texture
+ * drawn in code (office/duelFelt.js), so the wear is ours and not an image. */
 export function DuelTable({ x = 0, z = 0 }) {
   const { w, d, h } = DUEL_TABLE;
+  const felt = useMemo(() => {
+    const canvas = drawFelt(1024);
+    if (!canvas) return null;
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.anisotropy = 4;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }, []);
+
+  const rail = 0.1;      // the rail's thickness, all the way round
+  const railH = 0.07;
+  const bevel = 0.018;
+
   return (
     <group position={[x, 0, z]}>
-      <mesh position={[0, h, 0]} castShadow receiveShadow>
-        <boxGeometry args={[w, 0.08, d]} />
-        <meshLambertMaterial color="#4a3b33" />
+      {/* the felt, inset inside the rail */}
+      <mesh position={[0, h, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <planeGeometry args={[w - rail * 2, d - rail * 2]} />
+        {felt ? (
+          <meshStandardMaterial map={felt} roughness={0.96} metalness={0} />
+        ) : (
+          <meshStandardMaterial color={FELT_COLOURS.base} roughness={0.96} metalness={0} />
+        )}
       </mesh>
-      <mesh position={[0, h - 0.09, 0]}>
-        <boxGeometry args={[w - 0.16, 0.1, d - 0.16]} />
-        <meshLambertMaterial color="#3a2e28" />
+
+      {/* the bed the felt sits on, so the surface has depth from the side */}
+      <mesh position={[0, h - 0.035, 0]} castShadow receiveShadow>
+        <boxGeometry args={[w, 0.06, d]} />
+        <meshStandardMaterial color="#241a13" roughness={0.85} metalness={0.05} />
+      </mesh>
+
+      {/* the rail: four pieces, each with a lighter worn edge on top */}
+      {[
+        { p: [0, h + railH / 2, -d / 2 + rail / 2], s: [w, railH, rail] },
+        { p: [0, h + railH / 2, d / 2 - rail / 2], s: [w, railH, rail] },
+        { p: [-w / 2 + rail / 2, h + railH / 2, 0], s: [rail, railH, d - rail * 2] },
+        { p: [w / 2 - rail / 2, h + railH / 2, 0], s: [rail, railH, d - rail * 2] },
+      ].map((piece, i) => (
+        <group key={`rail${i}`}>
+          <mesh position={piece.p} castShadow receiveShadow>
+            <boxGeometry args={piece.s} />
+            <meshStandardMaterial color="#3a2417" roughness={0.6} metalness={0.12} />
+          </mesh>
+          {/* the worn top edge: a thin lighter strip, which is what reads as a
+              bevel at the distance the table is seen from */}
+          <mesh position={[piece.p[0], piece.p[1] + railH / 2, piece.p[2]]}>
+            <boxGeometry args={[piece.s[0] * 0.995, bevel, piece.s[2] * 0.995]} />
+            <meshStandardMaterial color="#6b4a30" roughness={0.45} metalness={0.15} />
+          </mesh>
+        </group>
+      ))}
+
+      {/* apron and legs */}
+      <mesh position={[0, h - 0.11, 0]}>
+        <boxGeometry args={[w - 0.12, 0.09, d - 0.12]} />
+        <meshStandardMaterial color="#2c1c12" roughness={0.8} />
       </mesh>
       {[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz], i) => (
-        <mesh key={i} position={[sx * (w / 2 - 0.12), h / 2, sz * (d / 2 - 0.12)]} castShadow>
-          <boxGeometry args={[0.07, h, 0.07]} />
-          <meshLambertMaterial color="#2f2622" />
+        <mesh key={i} position={[sx * (w / 2 - 0.12), (h - 0.14) / 2, sz * (d / 2 - 0.12)]} castShadow>
+          <boxGeometry args={[0.075, h - 0.14, 0.075]} />
+          <meshStandardMaterial color="#241610" roughness={0.85} />
         </mesh>
       ))}
     </group>

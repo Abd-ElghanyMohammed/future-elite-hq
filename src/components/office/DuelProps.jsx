@@ -36,14 +36,16 @@ const M = {
 export const PROP_SPOTS = {
   shotgun: { x: 0, z: 0, ry: 0 },
   coin: { x: 0.62, z: 0.12, ry: 0.4 },
-  beer: { x: -0.42, z: -0.24, ry: 0 },
-  cigarettes: { x: -0.4, z: 0.26, ry: 0.2 },
-  glass: { x: 0.42, z: -0.26, ry: -0.3 },
-  saw: { x: -0.14, z: 0.34, ry: 0.1 },
-  adrenaline: { x: 0.24, z: 0.32, ry: -0.5 },
-  phone: { x: -0.3, z: 0.0, ry: 0.15 },
-  inverter: { x: 0.3, z: 0.0, ry: -0.15 },
-  jammer: { x: 0.44, z: 0.24, ry: 0.5 },
+  beer: { x: -0.46, z: -0.28, ry: 0.35 },
+  beer2: { x: -0.34, z: -0.06, ry: -0.6 },
+  cigarettes: { x: -0.44, z: 0.24, ry: 0.55 },
+  glass: { x: 0.44, z: -0.3, ry: -0.45 },
+  saw: { x: -0.16, z: 0.33, ry: 0.22 },
+  pills: { x: 0.46, z: 0.3, ry: 0.9 },
+  adrenaline: { x: 0.26, z: 0.34, ry: -0.62 },
+  phone: { x: -0.28, z: 0.02, ry: 0.28 },
+  inverter: { x: 0.3, z: 0.04, ry: -0.2 },
+  jammer: { x: 0.44, z: 0.16, ry: 0.75 },
 };
 
 const Box = ({ p, s, c, r }) => (
@@ -168,21 +170,61 @@ export function Saw({ x = 0, z = 0, ry = 0 }) {
         />
       ))}
       <Box p={[0, 0.032, -0.06]} s={[0.34, 0.012, 0.02]} c={M.brass} />
-      <Box p={[0.2, 0.03, -0.1]} s={[0.1, 0.05, 0.055]} c={M.woodDark} />
-      <Box p={[0.26, 0.03, -0.1]} s={[0.04, 0.06, 0.06]} c={M.wood} />
+      <Box p={[0.2, 0.03, -0.1]} s={[0.1, 0.05, 0.055]} c="#7d2b21" />
+      <Box p={[0.26, 0.03, -0.1]} s={[0.04, 0.06, 0.06]} c="#962f22" />
     </group>
   );
 }
 
-/* A beer can: a body, two rings and a tab. Short and fat so it is not mistaken
- * for the shotgun's barrel at distance. */
+/* A beer can: a body, a dark printed label with a star on it, two rims and a
+ * tab. The label is what makes it a can and not a tin at table distance. */
 export function BeerCan({ x = 0, z = 0, ry = 0 }) {
   return (
     <group position={[x, 0, z]} rotation={[0, ry, 0]}>
-      <Cyl p={[0, 0.075, 0]} rt={0.033} rb={0.033} h={0.13} c={M.shell} />
-      <Cyl p={[0, 0.145, 0]} rt={0.03} rb={0.033} h={0.012} c={M.steel} />
-      <Cyl p={[0, 0.006, 0]} rt={0.03} rb={0.033} h={0.012} c={M.steel} />
-      <Box p={[0.012, 0.152, 0]} s={[0.026, 0.006, 0.012]} c={M.steel} />
+      <mesh position={[0, 0.075, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[0.033, 0.033, 0.13, 14]} />
+        <meshStandardMaterial color="#8d9aa4" metalness={0.75} roughness={0.35} />
+      </mesh>
+      <mesh position={[0, 0.072, 0]}>
+        <cylinderGeometry args={[0.0335, 0.0335, 0.075, 14]} />
+        <meshStandardMaterial color="#1b1f24" metalness={0.2} roughness={0.7} />
+      </mesh>
+      <mesh position={[0, 0.075, 0.034]} rotation={[0, 0, Math.PI / 4]}>
+        <boxGeometry args={[0.016, 0.016, 0.004]} />
+        <meshStandardMaterial color="#c9a469" metalness={0.6} roughness={0.4} />
+      </mesh>
+      <mesh position={[0, 0.145, 0]}>
+        <cylinderGeometry args={[0.03, 0.033, 0.012, 14]} />
+        <meshStandardMaterial color="#b9c2c9" metalness={0.85} roughness={0.28} />
+      </mesh>
+      <mesh position={[0, 0.006, 0]}>
+        <cylinderGeometry args={[0.03, 0.033, 0.012, 14]} />
+        <meshStandardMaterial color="#b9c2c9" metalness={0.85} roughness={0.28} />
+      </mesh>
+      <mesh position={[0.012, 0.152, 0]}>
+        <boxGeometry args={[0.026, 0.005, 0.012]} />
+        <meshStandardMaterial color="#d3dade" metalness={0.9} roughness={0.25} />
+      </mesh>
+    </group>
+  );
+}
+
+/* A small bottle of pills: an amber body, a white cap and a paper label. */
+export function PillBottle({ x = 0, z = 0, ry = 0 }) {
+  return (
+    <group position={[x, 0, z]} rotation={[0, ry, 0]}>
+      <mesh position={[0, 0.045, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[0.026, 0.028, 0.09, 12]} />
+        <meshStandardMaterial color="#a2632c" metalness={0.1} roughness={0.55} />
+      </mesh>
+      <mesh position={[0, 0.045, 0]}>
+        <cylinderGeometry args={[0.0265, 0.0265, 0.045, 12]} />
+        <meshStandardMaterial color="#e8e2d0" roughness={0.85} />
+      </mesh>
+      <mesh position={[0, 0.098, 0]} castShadow>
+        <cylinderGeometry args={[0.022, 0.022, 0.018, 12]} />
+        <meshStandardMaterial color="#f2f2ef" roughness={0.5} />
+      </mesh>
     </group>
   );
 }
@@ -322,6 +364,8 @@ export function PropFor({ kind, x = 0, z = 0, ry = 0, ...rest }) {
     case 'shotgun': return <Shotgun x={x} z={z} ry={ry} {...rest} />;
     case 'saw': return <Saw x={x} z={z} ry={ry} />;
     case 'beer': return <BeerCan x={x} z={z} ry={ry} />;
+    case 'beer2': return <BeerCan x={x} z={z} ry={ry} />;
+    case 'pills': return <PillBottle x={x} z={z} ry={ry} />;
     case 'cigarettes': return <CigarettePack x={x} z={z} ry={ry} />;
     case 'glass': return <Magnifier x={x} z={z} ry={ry} />;
     case 'adrenaline': return <Adrenaline x={x} z={z} ry={ry} />;
@@ -344,6 +388,7 @@ export function DuelTableProps({ items = [], top = 0.75 }) {
         <PropFor kind="shotgun" {...PROP_SPOTS.shotgun} />
       </group>
       <PropFor kind="coin" {...PROP_SPOTS.coin} y={0.006} />
+      <PropFor kind="beer2" {...PROP_SPOTS.beer2} />
       {items.map((id) => {
         const spot = PROP_SPOTS[id];
         if (!spot) return null;
