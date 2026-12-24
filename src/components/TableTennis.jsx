@@ -374,7 +374,7 @@ function Aim() {
  * that distance rather than for someone standing at the panel: three results at
  * a size that carries, instead of five that do not. */
 export function TtBoard({ x = 0, z = 0, results, error, loading = false }) {
-  const rows = (results || []).slice(0, 3);
+  const rows = (results || []).slice(0, 1);
   return (
     <group position={[x, 0, z]} rotation={[0, -Math.PI / 2, 0]}>
       {[-1.4, 1.4].map((dx) => (
@@ -396,7 +396,7 @@ export function TtBoard({ x = 0, z = 0, results, error, loading = false }) {
             <div className="tt-world-empty">Reading…</div>
           ) : rows.length ? (
             rows.map((r, i) => (
-              <div className="tt-world-row" key={`${r.played_at || ''}-${i}`}>
+              <div className="tt-world-row tt-world-latest" key={`${r.played_at || ''}-${i}`}>
                 <span>{r.winner_name}</span>
                 {r.score ? <b>{r.score}</b> : null}
               </div>

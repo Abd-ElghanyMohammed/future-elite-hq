@@ -1257,6 +1257,10 @@ main { height: 100%; }
 .tt-world-row span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; flex: 1 1 auto; }
 .tt-world-row b { flex: 0 0 auto; font-variant-numeric: tabular-nums; color: #9fb3c8; }
 .tt-world-empty { color: #9fb3c8; font-size: 20px; overflow: hidden; }
+/* the face carries the title and the last result, sized to be seen from the
+   plaza: a name at 34px on a three-metre board reads as a shape from there */
+.tt-world-latest { font-size: 34px; padding-top: 2px; }
+.tt-world-latest b { font-size: 30px; color: #cfe0f0; }
 .tt-invite {
   margin: 8px 0 4px; padding: 9px 11px; border: 1px solid #3c6d4b; border-radius: 10px;
   background: #12241a; display: grid; gap: 8px;

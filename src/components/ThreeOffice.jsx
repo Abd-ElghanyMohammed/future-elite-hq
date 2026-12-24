@@ -20,6 +20,7 @@ import TableTennis, { TtTable, TtLobby, TtBoard, TtWinners, TT_SPOT } from './Ta
 import { WalkSurface, WalkMarker, BoardNear, TtNear, DeskNear } from './office/Nearby.jsx';
 import { CameraRig, FirstPerson } from './office/Camera.jsx';
 import { TRACE } from '../office/trace.js';
+import { Bookshelf, SideTable, FloorLamp, RoomRug, DepartmentLabel } from './office/Furniture.jsx';
 import { WALL_H } from '../office/plan.js';
 import DeskComputer from './DeskComputer.jsx';
 import { sendTt, onTtMessage } from '../lib/ttLink.js';
@@ -54,7 +55,6 @@ const WALL = '#f1ece2';
 const WALL_BAND = '#e2dbcd';
 const SKIRT = '#4a4640';
 const CEIL = '#efeae0';
-const RUG = '#eae5da';
 
 // Where a member steps out to when their look is being edited: forward of
 // their desk into open floor, far enough from every other seat that no desk
@@ -949,143 +949,8 @@ function NameTag({ member, scale, lift = 0, short = false, innerRef = null }) {
   );
 }
 
-function RoomRug({ room }) {
-  const w = ROOM_W - 2.6;
-  const d = ROOM_D - 2.4;
-  return (
-    <group position={[room.x, 0, room.z]}>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, 0]} receiveShadow>
-        <planeGeometry args={[w, d]} />
-        <meshLambertMaterial color={RUG} />
-      </mesh>
-      {/* border: four thin bands, so the rug reads as a rug */}
-      {[
-        [0, d / 2 - 0.22, w, 0.14],
-        [0, -d / 2 + 0.22, w, 0.14],
-        [-w / 2 + 0.22, 0, 0.14, d],
-        [w / 2 - 0.22, 0, 0.14, d],
-      ].map(([bx, bz, bw, bd], i) => (
-        <mesh key={`border${i}`} rotation={[-Math.PI / 2, 0, 0]} position={[bx, 0.014, bz]}>
-          <planeGeometry args={[bw, bd]} />
-          <meshBasicMaterial color="#c3bcae" />
-        </mesh>
-      ))}
-    </group>
-  );
-}
-
 /* The department name on the corridor floor: the one spot every room walks
  * past, so it belongs to the whole team rather than to one room. */
-function DepartmentLabel({ department, tagScale }) {
-  return (
-    <Html position={[0, 0.02, 1.1]} center zIndexRange={[15, 0]} style={{ pointerEvents: 'none' }}>
-      <div
-        style={{
-          transform: `scale(${tagScale}) rotate(-1deg)`,
-          color: '#6f6a5e',
-          fontSize: 12,
-          letterSpacing: 2.4,
-          fontWeight: 700,
-          whiteSpace: 'nowrap',
-          fontFamily: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif',
-        }}
-      >
-        {(department || 'TEAM').toUpperCase()}
-      </div>
-    </Html>
-  );
-}
-
-
-const BOOK_COLORS = ['#7c5c46', '#3f5d7a', '#6d7f5a', '#8a4b46', '#4d4a6b', '#a8763f', '#2f4f4f'];
-
-function Bookshelf({ x, z, rotY = 0 }) {
-  const shelves = [0.55, 1.35, 2.15, 2.95];
-  return (
-    <group position={[x, 0, z]} rotation={[0, rotY, 0]}>
-      {/* carcass */}
-      <mesh position={[0, 1.6, 0]} castShadow receiveShadow>
-        <boxGeometry args={[2.6, 3.2, 0.72]} />
-        <meshLambertMaterial color="#7a5636" />
-      </mesh>
-      {/* shelf faces */}
-      {shelves.map((y, i) => (
-        <mesh key={i} position={[0, y, 0.38]}>
-          <boxGeometry args={[2.42, 0.08, 0.04]} />
-          <meshLambertMaterial color="#5d4029" />
-        </mesh>
-      ))}
-      {/* books, deterministic so they do not jump between renders */}
-      {shelves.map((y, si) =>
-        Array.from({ length: 9 }).map((_, bi) => {
-          const seed = si * 9 + bi;
-          const h = 0.42 + ((seed * 37) % 7) * 0.03;
-          return (
-            <mesh key={`b${seed}`} position={[-1.05 + bi * 0.26, y + h / 2 + 0.05, 0.22]} castShadow>
-              <boxGeometry args={[0.17, h, 0.3]} />
-              <meshLambertMaterial color={BOOK_COLORS[seed % BOOK_COLORS.length]} />
-            </mesh>
-          );
-        }),
-      )}
-    </group>
-  );
-}
-
-function FloorLamp({ x, z }) {
-  return (
-    <group position={[x, 0, z]}>
-      <mesh position={[0, 0.04, 0]} castShadow>
-        <cylinderGeometry args={[0.32, 0.34, 0.08, 12]} />
-        <meshLambertMaterial color="#3c3a36" />
-      </mesh>
-      <mesh position={[0, 1.35, 0]} castShadow>
-        <cylinderGeometry args={[0.045, 0.045, 2.6, 8]} />
-        <meshLambertMaterial color="#4a4844" />
-      </mesh>
-      <mesh position={[0, 2.72, 0]} castShadow>
-        <cylinderGeometry args={[0.34, 0.5, 0.5, 12, 1, true]} />
-        <meshLambertMaterial color="#e8dfc8" side={THREE.DoubleSide} />
-      </mesh>
-      <mesh position={[0, 2.5, 0]}>
-        <sphereGeometry args={[0.12, 10, 8]} />
-        <meshBasicMaterial color="#ffe9b8" />
-      </mesh>
-    </group>
-  );
-}
-
-function SideTable({ x, z }) {
-  return (
-    <group position={[x, 0, z]}>
-      <mesh position={[0, 0.52, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[0.44, 0.44, 0.07, 14]} />
-        <meshLambertMaterial color="#b98b52" />
-      </mesh>
-      <mesh position={[0, 0.26, 0]}>
-        <cylinderGeometry args={[0.06, 0.06, 0.5, 8]} />
-        <meshLambertMaterial color="#6b5335" />
-      </mesh>
-      <mesh position={[0, 0.02, 0]}>
-        <cylinderGeometry args={[0.24, 0.26, 0.04, 12]} />
-        <meshLambertMaterial color="#6b5335" />
-      </mesh>
-      {/* potted plant */}
-      <mesh position={[0, 0.68, 0]} castShadow>
-        <cylinderGeometry args={[0.16, 0.13, 0.26, 10]} />
-        <meshLambertMaterial color="#b0704a" />
-      </mesh>
-      <mesh position={[0, 0.98, 0]} castShadow>
-        <icosahedronGeometry args={[0.3, 0]} />
-        <meshLambertMaterial color="#5d8f57" flatShading />
-      </mesh>
-      <mesh position={[0.12, 1.16, 0.06]} castShadow>
-        <icosahedronGeometry args={[0.19, 0]} />
-        <meshLambertMaterial color="#6ba05f" flatShading />
-      </mesh>
-    </group>
-  );
-}
 
 /*
  * BoardWall — the team board on the back wall.
@@ -1615,8 +1480,25 @@ export default function ThreeOffice({
       .finally(() => setTtLoaded(true));
   }, []);
   // once when the office opens, so the board is not blank from across the
-  // plaza, and then again whenever he walks up or a match ends
-  useEffect(() => { refreshTtResults(); }, [refreshTtResults]);
+  // plaza, and then again whenever he walks up or a match ends. The read waits
+  // for the session: the first one used to fire before the token was there,
+  // fail, and leave the board empty until someone walked up to it.
+  const ttTries = useRef(0);
+  useEffect(() => {
+    if (!me) return undefined;
+    let stop = false;
+    const read = () => {
+      if (stop) return;
+      ttTries.current += 1;
+      refreshTtResults();
+      // a failed read is retried twice, quietly: the board must not stay blank
+      // from across the plaza because one request went out too early
+      if (ttTries.current < 3) timer = setTimeout(read, 4000);
+    };
+    let timer;
+    read();
+    return () => { stop = true; clearTimeout(timer); };
+  }, [me, refreshTtResults]);
   useEffect(() => {
     if (!ttLobby && !nearTable) return undefined;
     refreshTtResults();
