@@ -11,22 +11,22 @@
  * theme does: eleven lines of speech inlined would be half a megabyte parsed on
  * every page load for a man most members will only walk past.
  */
-import { clipName } from '../office/duelBriefing.js';
+import { clipOf, textOf } from '../office/duelBriefing.js';
 
 let audio = null;
 let utterance = null;
 
 /* What the voice did, for a scripted check: the same QA hook the walk and the
  * door use, because "it spoke" is not something a screenshot can show. */
-function note(mode, line) {
+function note(mode, line, gender) {
   if (typeof window === 'undefined') return;
   window.__fe = window.__fe || {};
-  window.__fe.voice = { id: line.id, mode, at: Date.now() };
+  window.__fe.voice = { id: line.id, mode, gender: gender || null, at: Date.now() };
 }
 
-function urlFor(id) {
+function urlFor(line, gender) {
   try {
-    return new URL(`${import.meta.env.BASE_URL}${clipName(id)}`, window.location.href).href;
+    return new URL(`${import.meta.env.BASE_URL}${clipOf(line, gender)}`, window.location.href).href;
   } catch {
     return null;
   }
@@ -48,15 +48,15 @@ function arabicVoice(synth) {
   return arabic.find((v) => /^ar[-_]EG/i.test(v.lang)) || arabic.find((v) => /^ar[-_]SA/i.test(v.lang)) || arabic[0];
 }
 
-function speakNative(line, onEnd) {
-  note('native', line);
+function speakNative(line, gender, onEnd) {
+  note('native', line, gender);
   const synth = typeof window !== 'undefined' ? window.speechSynthesis : null;
   if (!synth || typeof window.SpeechSynthesisUtterance === 'undefined') {
     if (onEnd) onEnd();
     return;
   }
   const voice = arabicVoice(synth);
-  const u = new window.SpeechSynthesisUtterance(line.ar);
+  const u = new window.SpeechSynthesisUtterance(textOf(line, gender));
   if (voice) u.voice = voice;
   u.lang = voice && voice.lang ? voice.lang : 'ar-EG';
   /* low and slow: the voice is an old man under a hood, not a phone menu */
@@ -99,26 +99,26 @@ export function stopVoice() {
 /* Say one line. Returns nothing: the card watches the sequence, not the sound.
  * A clip that is missing, refused or unplayable falls back to the device's own
  * voice in the same call, so a member never presses next and gets silence. */
-export function speakLine(line, { onEnd = null } = {}) {
+export function speakLine(line, gender = null, { onEnd = null } = {}) {
   stopVoice();
   if (!line || !line.ar) {
     if (onEnd) onEnd();
     return;
   }
-  const url = urlFor(line.id);
+  const url = urlFor(line, gender);
   if (!url || typeof Audio === 'undefined') {
-    speakNative(line, onEnd);
+    speakNative(line, gender, onEnd);
     return;
   }
   let el;
   try {
     el = new Audio(url);
   } catch {
-    speakNative(line, onEnd);
+    speakNative(line, gender, onEnd);
     return;
   }
   audio = el;
-  note('clip', line);
+  note('clip', line, gender);
   el.preload = 'auto';
   el.onended = () => {
     if (audio === el) audio = null;
@@ -129,7 +129,7 @@ export function speakLine(line, { onEnd = null } = {}) {
   el.onerror = () => {
     if (audio !== el) return;
     audio = null;
-    speakNative(line, onEnd);
+    speakNative(line, gender, onEnd);
   };
   try {
     const p = el.play();
@@ -137,11 +137,11 @@ export function speakLine(line, { onEnd = null } = {}) {
       p.catch(() => {
         if (audio !== el) return;
         audio = null;
-        speakNative(line, onEnd);
+        speakNative(line, gender, onEnd);
       });
     }
   } catch {
     audio = null;
-    speakNative(line, onEnd);
+    speakNative(line, gender, onEnd);
   }
 }

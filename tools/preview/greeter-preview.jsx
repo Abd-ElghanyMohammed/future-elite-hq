@@ -17,7 +17,9 @@ import { GREETER } from '../../src/office/greeterPlan.js';
 import { DUEL_DOOR } from '../../src/office/duelPlan.js';
 import '../../src/styles.css';
 
-const state = new URLSearchParams(location.search).get('state') || 'door';
+const params = new URLSearchParams(location.search);
+const state = params.get('state') || 'door';
+const gender = params.get('gender') || null;   // ?gender=girl to see her wording
 
 const FX = Math.sin(GREETER.facing);
 const FZ = Math.cos(GREETER.facing);
@@ -57,5 +59,5 @@ function Room({ shot }) {
 const shot = SHOTS[state] || SHOTS.door;
 
 createRoot(document.getElementById('root')).render(
-  state === 'brief' ? <DuelGreeterView onClose={() => {}} /> : <Room shot={shot} />,
+  state === 'brief' ? <DuelGreeterView onClose={() => {}} gender={gender} /> : <Room shot={shot} />,
 );

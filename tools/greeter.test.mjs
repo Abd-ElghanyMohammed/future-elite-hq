@@ -14,7 +14,9 @@ import {
   atGreeter,
 } from '../src/office/greeterPlan.js';
 import { DUEL_DOOR, DUEL_ROOM, DUEL_SPOT, DUEL_SEATS } from '../src/office/duelPlan.js';
-import { BRIEFING, BRIEFING_COUNT, lineAt, clipName } from '../src/office/duelBriefing.js';
+import {
+  BRIEFING, BRIEFING_COUNT, lineAt, clipName, clipOf, textOf, variantOf,
+} from '../src/office/duelBriefing.js';
 
 let pass = 0;
 let fail = 0;
@@ -82,7 +84,7 @@ for (const line of BRIEFING) {
   check(`line ${line.id} has no latin letters`, !/[A-Za-z]/.test(line.ar || ''), line.ar);
   const length = (line.ar || '').length;
   check(`line ${line.id} is short enough to hear`, length >= 25 && length <= 260, `${length} chars`);
-  check(`line ${line.id} names a clip`, clipName(line.id) === `audio/greeter/${line.id}.mp3`);
+  if (!line.m) check(`line ${line.id} names a clip`, clipName(line.id) === `audio/greeter/${line.id}.mp3`);
 }
 
 check('lineAt returns a line in range', !!lineAt(0) && !!lineAt(BRIEFING_COUNT - 1));

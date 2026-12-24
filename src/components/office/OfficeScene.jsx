@@ -401,7 +401,14 @@ export default function OfficeScene({
       )}
       {/* the briefing takes the screen, the way the seat does: it is the room
           seen from in front of him, not a dialog over the office */}
-      {!film && briefing && <DuelGreeterView onClose={() => setBriefing(false)} />}
+      {!film && briefing && (
+        <DuelGreeterView
+          onClose={() => setBriefing(false)}
+          /* the member's own gender, off their record: he addresses a boy and a
+             girl differently, and an unknown gender takes the masculine words */
+          gender={me && me.avatar && typeof me.avatar === 'object' ? me.avatar.gender : null}
+        />
+      )}
       {!film && duelNear && duelSeat === null && !duelInside && (
         <div className="board-prompt duel-prompt">
           <button

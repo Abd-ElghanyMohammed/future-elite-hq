@@ -16,9 +16,13 @@
  * what has to change with it.
  */
 export const BRIEFING = [
+  /* the two lines that speak TO the player carry two wordings, because he
+   * addresses a boy and a girl differently; the rules in between do not */
   {
     id: 'intro',
     ar: 'أنا بوّاب الأوضة دي. اقعد على الترابيزة… بس الأول اسمع الكلام.',
+    m: 'اسمع يا معلم… أنا بوّاب الأوضة دي. اقعد على الترابيزة، بس الأول اسمع الكلام.',
+    f: 'اسمعي يا بنتي… أنا بوّاب الأوضة دي. اقعدي على الترابيزة، بس الأول اسمعي الكلام.',
   },
   {
     id: 'match',
@@ -59,6 +63,8 @@ export const BRIEFING = [
   {
     id: 'close',
     ar: 'ده كل اللي محتاجه. اقعد على الترابيزة… وربنا معاك.',
+    m: 'ده كل اللي محتاجه. اقعد على الترابيزة… وربنا معاك.',
+    f: 'ده كل اللي محتاجه. اقعدي على الترابيزة… وربنا معاكي.',
   },
 ];
 
@@ -70,8 +76,34 @@ export function lineAt(index) {
   return BRIEFING[index] || null;
 }
 
-/* Where a line's recorded voice lives, when one has been recorded. The file is
- * served beside the bundle, the way the room's theme is. */
+/* Which wording a line takes for this player.
+ *
+ * The member record carries the answer at `avatar.gender`, as 'boy' or 'girl'
+ * (see office/look.js). Anything else - no avatar, an old record, a value from
+ * somewhere else - falls back to the masculine wording, which is the one that
+ * cannot be wrong about a person the app does not know. */
+export function variantOf(line, gender) {
+  const girl = gender === 'girl' || gender === 'female' || gender === 'f';
+  if (girl && line.f) return 'f';
+  return line.m ? 'm' : '';
+}
+
+/* The words for this player: the variant when the line has one, the plain line
+ * when it does not. */
+export function textOf(line, gender) {
+  const variant = variantOf(line, gender);
+  return (variant && line[variant]) || line.ar;
+}
+
+/* Where this line's recorded voice lives: beside the bundle, the way the room's
+ * theme is. A line with variants has one file per variant, so the girl never
+ * hears the boy's clip. */
+export function clipOf(line, gender) {
+  const variant = variantOf(line, gender);
+  return `audio/greeter/${line.id}${variant ? `-${variant}` : ''}.mp3`;
+}
+
+/* The file a line's plain recording lives at, for the lines that have one. */
 export function clipName(id) {
   return `audio/greeter/${id}.mp3`;
 }

@@ -16,7 +16,7 @@ import { Canvas, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import DuelRoom from './DuelRoom.jsx';
 import { GREETER } from '../../office/greeterPlan.js';
-import { BRIEFING_COUNT, lineAt } from '../../office/duelBriefing.js';
+import { BRIEFING_COUNT, lineAt, textOf } from '../../office/duelBriefing.js';
 import { speakLine, stopVoice } from '../../lib/greeterVoice.js';
 
 /* Point the canvas's own camera at his hood. */
@@ -30,7 +30,7 @@ function GreeterAim() {
   return null;
 }
 
-export function DuelGreeterView({ onClose = null }) {
+export function DuelGreeterView({ onClose = null, gender = null }) {
   const [index, setIndex] = useState(0);
   const [stopped, setStopped] = useState(false);
   const [speaking, setSpeaking] = useState(false);
@@ -43,12 +43,12 @@ export function DuelGreeterView({ onClose = null }) {
       return undefined;
     }
     setSpeaking(true);
-    speakLine(line, { onEnd: () => setSpeaking(false) });
+    speakLine(line, gender, { onEnd: () => setSpeaking(false) });
     return () => {
       stopVoice();
       setSpeaking(false);
     };
-  }, [index, stopped, line]);
+  }, [index, stopped, line, gender]);
 
   useEffect(() => () => stopVoice(), []);
 
@@ -104,7 +104,7 @@ export function DuelGreeterView({ onClose = null }) {
             </button>
           )}
         </div>
-        <p className="greeter-line">{line ? line.ar : ''}</p>
+        <p className="greeter-line">{line ? textOf(line, gender) : ''}</p>
         <div className="greeter-row">
           <button type="button" className="board-btn" onClick={next}>
             {index >= BRIEFING_COUNT - 1 ? 'خلصنا' : 'التالي'}
