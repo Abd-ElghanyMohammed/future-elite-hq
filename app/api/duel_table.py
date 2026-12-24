@@ -86,6 +86,7 @@ class _Table:
                 mid,
                 {
                     "type": "duel.online",
+                    "me": mid,
                     "members": members,
                     "tables": self.open_tables(),
                     "slots": self.table_states(),
@@ -304,8 +305,24 @@ async def _accept(member, payload: dict) -> None:
     challenge = str(payload.get("challenge") or "")
     me = str(member.id)
     async with table.lock:
+        invite = table.invites.get(challenge)
+        if invite and invite["to"] != me:
+            # the invite exists and is addressed to another member: this socket
+            # is not the account it thinks it is
+            await table.send(
+                me,
+                {
+                    "type": "duel.error",
+                    "code": ERRORS["INVITE_EXPIRED"],
+                    "detail": (
+                        "That invite is for another member. This tab may be signed in as a "
+                        "different account than the one you think."
+                    ),
+                },
+            )
+            return
         invite = table.invites.pop(challenge, None)
-        if not invite or invite["to"] != me:
+        if not invite:
             await table.send(
                 me,
                 {

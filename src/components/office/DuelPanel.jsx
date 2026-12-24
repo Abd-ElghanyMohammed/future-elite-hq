@@ -109,6 +109,7 @@ export default function DuelPanel({ active = false, me = null, onMatch = null, o
       match={state.match}
       error={state.error}
       self={self}
+      socketSelf={state.self}
       waitingFor={waitingFor}
         {...handlers}
       />

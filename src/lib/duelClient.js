@@ -17,6 +17,7 @@ import { SERVER } from './duelProtocol.js';
 
 export const EMPTY = {
   connected: false,
+  self: null,       // the member this socket is signed in as, from the server
   online: [],
   tables: [],       // matches with a seat free, each its own game
   slots: [],        // every table in the room: open, or taken and by whom
@@ -53,6 +54,7 @@ export function reduce(state, message, { self = null } = {}) {
       return {
         ...state,
         connected: true,
+        self: message.me || state.self || null,
         online: Array.isArray(message.members) ? message.members : [],
         tables: Array.isArray(message.tables) ? message.tables : [],
         slots: Array.isArray(message.slots) ? message.slots : [],
