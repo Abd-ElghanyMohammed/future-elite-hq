@@ -14,8 +14,12 @@ import { EMPTY, close, panelMode, reduce } from '../../lib/duelClient.js';
 import DuelInvite from './DuelInvite.jsx';
 import DuelHud from './DuelHud.jsx';
 
-export default function DuelPanel({ active = false, me = null, onMatch = null }) {
+export default function DuelPanel({ active = false, me = null, onMatch = null, onExit = null }) {
   const [state, setState] = useState(EMPTY);
+  /* Who this member has asked to the table. The server tells the invitee; the
+   * host is told nothing until the invite is taken, so the name is kept here for
+   * the waiting line and dropped the moment a match exists. */
+  const [waitingFor, setWaitingFor] = useState('');
   const socket = useRef(null);
   const self = me && me.id ? me.id : null;
 
@@ -49,10 +53,32 @@ export default function DuelPanel({ active = false, me = null, onMatch = null })
     if (onMatch) onMatch(state.match);
   }, [state.match, onMatch]);
 
+  useEffect(() => {
+    if (state.match) setWaitingFor('');
+  }, [state.match]);
+
+  /* A match that ended because somebody walked out: the other seat is told, and
+   * goes back to the office rather than being left at an empty table. */
+  useEffect(() => {
+    const match = state.match;
+    if (!match || match.phase !== 'over' || match.cancelledBy === null || match.cancelledBy === undefined) {
+      return undefined;
+    }
+    if (match.cancelledBy === match.you) return undefined;
+    const timer = setTimeout(() => {
+      if (onExit) onExit();
+    }, 2600);
+    return () => clearTimeout(timer);
+  }, [state.match, onExit]);
+
   const matchId = state.match && state.match.id ? state.match.id : null;
   const handlers = useMemo(
     () => ({
-      onInvite: (member) => send(build.invite(member.id)),
+      onInvite: (member) => {
+        const ok = send(build.invite(member.id));
+        if (ok) setWaitingFor((member && member.name) || 'them');
+        return ok;
+      },
       onAccept: (invite) => send(build.accept(invite.id)),
       onDecline: (invite) => send(build.decline(invite.id)),
       onReady: () => send(build.ready(matchId)),
@@ -75,6 +101,7 @@ export default function DuelPanel({ active = false, me = null, onMatch = null })
       match={state.match}
       error={state.error}
       self={self}
+      waitingFor={waitingFor}
         {...handlers}
       />
     </>

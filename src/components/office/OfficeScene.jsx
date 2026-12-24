@@ -403,7 +403,17 @@ export default function OfficeScene({
         <DuelSeatView
           seat={duelSeat}
           over={!!duelMatch && duelMatch.phase === 'over'}
-          panel={<DuelPanel active me={me} onMatch={setDuelMatch} />}
+          panel={
+            <DuelPanel
+              active
+              me={me}
+              onMatch={setDuelMatch}
+              onExit={() => {
+                setDuelSeat(null);
+                goTo({ x: DUEL_DOOR.mark.x, z: DUEL_DOOR.mark.z + 1.4 });
+              }}
+            />
+          }
           onStand={() => setDuelSeat(null)}
         />
       )}

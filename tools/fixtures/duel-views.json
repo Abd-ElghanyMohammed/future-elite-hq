@@ -97,6 +97,7 @@
       "cuffs"
     ],
     "phase": "playing",
+    "ready": [],
     "round": 2,
     "roundWins": [
       0,
@@ -243,6 +244,7 @@
       "cuffs"
     ],
     "phase": "playing",
+    "ready": [],
     "round": 1,
     "roundWins": [
       0,
@@ -398,6 +400,7 @@
       "cuffs"
     ],
     "phase": "playing",
+    "ready": [],
     "round": 2,
     "roundWins": [
       0,
@@ -553,6 +556,7 @@
       "cuffs"
     ],
     "phase": "playing",
+    "ready": [],
     "round": 2,
     "roundWins": [
       0,

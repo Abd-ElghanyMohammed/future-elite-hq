@@ -412,7 +412,13 @@ async def _leave(member, payload: dict) -> None:
     seat = seat_of_member(match, str(member.id))
     other = 1 - seat if seat is not None else None
     async with table.lock:
-        ended = {**match, "phase": "over", "winner": other, "updatedAt": _now_ms()}
+        ended = {
+            **match,
+            "phase": "over",
+            "winner": other,
+            "cancelledBy": seat,
+            "updatedAt": _now_ms(),
+        }
         table.matches[ended["id"]] = ended
     await table.send_ended(ended)
     async with table.lock:

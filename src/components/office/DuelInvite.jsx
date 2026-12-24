@@ -47,6 +47,7 @@ export default function DuelInvite({
   online = [],
   invite = null,
   match = null,
+  waitingFor = '',
   error = null,
   self = null,
   onInvite = null,
@@ -60,6 +61,19 @@ export default function DuelInvite({
   const others = inviteable({ online, match }, self);
   const actions = match ? myActions({ match }) : [];
   const turn = match ? myTurn({ match }) : false;
+
+  /* Who is actually at the table. Two seats, and nobody plays alone: a seat
+   * with no member in it is a seat somebody still has to walk up to. */
+  const seats = (match && match.seats) || [];
+  const seated = seats.filter((s) => s && s.memberId).length;
+  const bothHere = seated >= 2;
+  const you = match && match.you !== null && match.you !== undefined ? match.you : null;
+  const meReady = !!(match && you !== null && (match.ready || []).includes(you));
+  const otherSeat = you !== null ? seats[1 - you] || null : null;
+  const otherName = (otherSeat && otherSeat.name) || 'the other player';
+  const leftBy = match && match.cancelledBy !== null && match.cancelledBy !== undefined
+    ? (seats[match.cancelledBy] || {}).name || 'The other player'
+    : null;
 
   return (
     <div className="duel-invite" role="region" aria-label="Duel table">
@@ -87,14 +101,30 @@ export default function DuelInvite({
         <>
           <Load match={match} />
           {match.phase === 'lobby' && (
-            <Row>
-              <button type="button" className="board-btn" onClick={() => onReady && onReady(match)}>
-                Sit down
-              </button>
-              <button type="button" className="board-btn ghost" onClick={() => onLeave && onLeave(match)}>
-                Leave
-              </button>
-            </Row>
+            <>
+              {!bothHere && (
+                <Row>
+                  <span className="duel-invite-note">
+                    Waiting for {waitingFor || 'somebody to take the other seat'}. Nobody plays alone.
+                  </span>
+                </Row>
+              )}
+              {bothHere && meReady && (
+                <Row>
+                  <span className="duel-invite-note">Waiting for {otherName} to sit down.</span>
+                </Row>
+              )}
+              <Row>
+                {bothHere && !meReady && (
+                  <button type="button" className="board-btn" onClick={() => onReady && onReady(match)}>
+                    Sit down
+                  </button>
+                )}
+                <button type="button" className="board-btn ghost" onClick={() => onLeave && onLeave(match)}>
+                  Leave
+                </button>
+              </Row>
+            </>
           )}
           {match.phase === 'playing' && (
             <>
@@ -124,17 +154,26 @@ export default function DuelInvite({
             </>
           )}
           {match.phase === 'over' && (
-            <Row><span className="duel-invite-note">The match is over.</span></Row>
+            <Row>
+              <span className="duel-invite-note">
+                {leftBy ? `${leftBy} left the table.` : 'The match is over.'}
+              </span>
+            </Row>
           )}
         </>
       )}
 
       {mode === 'idle' && (
         <>
-          {others.length === 0 && (
+          {waitingFor && (
+            <Row>
+              <span className="duel-invite-note">Waiting for {waitingFor} to join the table.</span>
+            </Row>
+          )}
+          {!waitingFor && others.length === 0 && (
             <Row><span className="duel-invite-note">Nobody else is online.</span></Row>
           )}
-          {others.map((m) => (
+          {!waitingFor && others.map((m) => (
             <Row key={m.id}>
               <span className="duel-invite-note">{m.name || 'A member'}</span>
               <button type="button" className="board-btn" onClick={() => onInvite && onInvite(m)}>

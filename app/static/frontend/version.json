@@ -1,8 +1,8 @@
 {
-  "build": "bf9194b5903b",
-  "commit": "bf9194b5903b70063bc17cc6db036c773640803b",
+  "build": "797b2342b51e",
+  "commit": "797b2342b51e36d8c3ff4f1eb82cd313e48688e6",
   "branch": "ship/duel-into-app",
   "dirty": true,
-  "builtAt": "2026-12-24T14:42:57.965Z",
-  "parent": "7927c49264db57bb8679edaff789fd643b80da1f"
+  "builtAt": "2026-12-24T14:55:31.518Z",
+  "parent": "bf9194b5903b70063bc17cc6db036c773640803b"
 }
