@@ -182,7 +182,7 @@ function HoldView({ seat }) {
       seat={seat}
       shot={shot}
       panel={null}
-      life={cam.life ? cam.life.split(',').map(Number) : match.seats.map((s) => s.hp)}
+      life={life}
       lifeMax={cam.lifeMax ? cam.lifeMax.split(',').map(Number) : match.seats.map((s) => s.hpMax)}
       cam={cam.cam}
       lookAt={cam.lookAt}
@@ -193,6 +193,16 @@ function HoldView({ seat }) {
 }
 
 function Page() {
+  const [life, setLife] = useState(() => (cam.life ? cam.life.split(',').map(Number) : match.seats.map((s) => s.hp)));
+  /* ?swing=<ms>&hurt=<seat>: drop that seat's life at that time, which is what
+     a landed shot looks like to the seat view */
+  useEffect(() => {
+    const at = Number(params.get('swing') || 0);
+    if (!at) return undefined;
+    const hurt = Number(params.get('hurt') || 0);
+    const timer = setTimeout(() => setLife((l) => l.map((v, i) => (i === hurt ? Math.max(0, v - 1) : v))), at);
+    return () => clearTimeout(timer);
+  }, []);
   if (state === 'shack') return <ShackView />;
   if (state === 'porch') return <PorchView />;
   if (state === 'standing') return <DuelStandingView panel={null} />;
@@ -203,7 +213,7 @@ function Page() {
       seat={Number(params.get('seat') || 0)}
       over={state === 'stats'}
       panel={<DuelHud match={match} lastEvent={null} />}
-      life={cam.life ? cam.life.split(',').map(Number) : match.seats.map((s) => s.hp)}
+      life={life}
       lifeMax={cam.lifeMax ? cam.lifeMax.split(',').map(Number) : match.seats.map((s) => s.hpMax)}
       cam={cam.cam}
       lookAt={cam.lookAt}

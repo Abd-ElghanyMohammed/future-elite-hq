@@ -15,7 +15,7 @@
  * filled, belongs to the match.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Canvas, useThree } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { DUEL_DOOR, DUEL_SPOT, seatAnchor } from '../../office/duelPlan.js';
 import DuelRoom from './DuelRoom.jsx';
@@ -606,6 +606,75 @@ function HeldWeapon() {
  * your own hands come up when the shot is yours, the other player's when it is
  * theirs. It stays up for the shot and a moment after, then goes back down -
  * a short hold is honest; a weapon that never goes down is not. */
+/* The swing to the counter that took the damage.
+ *
+ * His voice note: when a shot lands, the camera goes to the damaged player's
+ * life counter, stays while the number drops, and comes back on its own. The
+ * trigger is the count itself - a seat's life going down is the shot landing -
+ * so the move does not depend on the shot event's shape and cannot fire on a
+ * miss.
+ *
+ * The pose it swings to is the counter, not a fixed corner of the room: it is
+ * taken from the same numbers the board is placed with, so a counter that moves
+ * takes its close-up with it. */
+const SWING_MS = 420;
+const SWING_HOLD_MS = 1400;
+
+function useDamageSwing(life) {
+  const [swing, setSwing] = useState(null);
+  const before = useRef(null);
+  useEffect(() => {
+    if (!life) return undefined;
+    const prev = before.current;
+    before.current = life.slice();
+    if (!prev) return undefined;
+    const hurt = [0, 1].find((i) => Number(life[i]) < Number(prev[i]));
+    if (hurt === undefined) return undefined;
+    setSwing({ seat: hurt, started: Date.now() });
+    const timer = setTimeout(() => setSwing(null), SWING_MS * 2 + SWING_HOLD_MS);
+    return () => clearTimeout(timer);
+  }, [life]);
+  return swing;
+}
+
+/* Move the camera out to the counter and back.
+ *
+ * Eased in and out, so the move reads as a camera going somewhere rather than a
+ * cut: out over SWING_MS, still for SWING_HOLD_MS while the number drops, back
+ * over SWING_MS. When there is no swing the camera is the seat's own. */
+function SwingCamera({ base, swing, counterAt }) {
+  const { camera } = useThree();
+  const from = useMemo(() => new THREE.Vector3(base.camera[0], base.camera[1], base.camera[2]), [base]);
+  const at = useMemo(() => new THREE.Vector3(base.lookAt[0], base.lookAt[1], base.lookAt[2]), [base]);
+  useEffect(() => {
+    camera.position.copy(from);
+    camera.lookAt(at);
+    camera.updateProjectionMatrix();
+  }, [camera, from, at]);
+  useFrame(() => {
+    if (!swing) {
+      camera.position.copy(from);
+      camera.lookAt(at);
+      return;
+    }
+    const zRoom = swing.seat === 0 ? counterAt.z : -counterAt.z;
+    /* the board in the room's own coordinates, and a camera a step in front of
+       it and a little above, looking at the number */
+    const board = new THREE.Vector3(DUEL_SPOT.x + counterAt.x, 0.98, DUEL_SPOT.z + zRoom);
+    const stand = new THREE.Vector3(
+      DUEL_SPOT.x + counterAt.x - 0.95,
+      1.16,
+      DUEL_SPOT.z + zRoom + (swing.seat === 0 ? 0.35 : -0.35),
+    );
+    const t = Date.now() - swing.started;
+    const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+    const k = ease(Math.min(1, t / SWING_MS)) * (1 - ease(Math.max(0, (t - SWING_MS - SWING_HOLD_MS) / SWING_MS)));
+    camera.position.lerpVectors(from, stand, k);
+    camera.lookAt(at.clone().lerp(board, k));
+  });
+  return null;
+}
+
 function useRaisedWeapon(shot, seat) {
   const [raised, setRaised] = useState(null);
   const timer = useRef(null);
@@ -640,7 +709,7 @@ export function DuelSeatView({
      beside the seats, not on the plate over the screen */
   life = null,
   lifeMax = null,
-  counterAt = null,
+  counterAt: counterAtProp = null,
   /* a camera to use instead of the seat's own, for the raised framing */
   cam = null,
   lookAt = null,
@@ -652,6 +721,8 @@ export function DuelSeatView({
   const far = useMemo(() => seatAnchor(1 - seat, table), [seat, table]);
   /* whose weapon is up right now, if anyone's: the shot event decides */
   const raised = useRaisedWeapon(shot, seat);
+  const swing = useDamageSwing(life);
+  const counterAt = counterAtProp || COUNTER_AT;
   if (!anchor) return null;
   return (
     <div className="duel-seat-view" role="dialog" aria-label="At the table">
@@ -661,7 +732,7 @@ export function DuelSeatView({
         camera={{ position: cam || anchor.camera, fov: fov || 70, near: 0.05, far: 200 }}
         gl={{ antialias: true }}
       >
-        <SeatAim anchor={{ ...anchor, ...(cam ? { camera: cam } : {}), ...(lookAt ? { lookAt } : {}) }} />
+        <SwingCamera base={{ ...anchor, ...(cam ? { camera: cam } : {}), ...(lookAt ? { lookAt } : {}) }} swing={swing} counterAt={counterAt} />
         <color attach="background" args={['#0b0d10']} />
         <ambientLight intensity={0.32} />
         <DuelRoom items={items} over={over} slots={slots} hideSeat={seat}>
@@ -678,8 +749,8 @@ export function DuelSeatView({
           {life && [0, 1].map((i) => (
             <LifeCounter
               key={`life${i}`}
-              x={(counterAt || COUNTER_AT).x}
-              z={i === 0 ? (counterAt || COUNTER_AT).z : -(counterAt || COUNTER_AT).z}
+              x={counterAt.x}
+              z={i === 0 ? counterAt.z : -counterAt.z}
               value={life[i]}
               max={lifeMax ? lifeMax[i] : null}
               facing={0}
