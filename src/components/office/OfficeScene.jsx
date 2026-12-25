@@ -40,7 +40,7 @@ import World, { WORLD, ZONES, WorldFoliage, WorldLabels } from '../../office/Wor
 import { DuelFilmRig, filmMode } from './DuelFilm.jsx';
 import { DUEL_DOOR } from '../../office/duelPlan.js';
 import { DuelEntrance, DuelMusic, DuelNear, seatAnchor } from './DuelRoom.jsx';
-import DuelPanel from './DuelPanel.jsx';
+import DuelPanel, { useDuelSession } from './DuelPanel.jsx';
 import DuelGreeterView from './DuelGreeter.jsx';
 import { announceChoice, onPeerLeft } from '../../lib/duelBriefingLink.js';
 import { GreeterNear } from './Greeter.jsx';
@@ -201,20 +201,19 @@ export default function OfficeScene({
    * It also meant the standing panel never published the table state, so the
    * sit gate had nothing to refuse with. The room owns the socket now and hands
    * the same panel to both views. */
-  const duelPanel = !film && (duelInside || duelSeat !== null) ? (
-    <DuelPanel
-      active
-      me={me}
-      onMatch={setDuelMatch}
-      onTables={setDuelSlots}
-      onShot={setDuelShot}
-      onSeat={() => setDuelSeat(0)}
-      onExit={() => {
-        setDuelSeat(null);
-        goTo({ x: DUEL_DOOR.mark.x, z: DUEL_DOOR.mark.z + 1.4 });
-      }}
-    />
-  ) : null;
+  const duelSession = useDuelSession({
+    active: !film && (duelInside || duelSeat !== null),
+    me,
+    onMatch: setDuelMatch,
+    onTables: setDuelSlots,
+    onShot: setDuelShot,
+    onSeat: () => setDuelSeat(0),
+    onExit: () => {
+      setDuelSeat(null);
+      goTo({ x: DUEL_DOOR.mark.x, z: DUEL_DOOR.mark.z + 1.4 });
+    },
+  });
+  const duelPanel = !film && (duelInside || duelSeat !== null) ? <DuelPanel session={duelSession} /> : null;
 
   useEffect(() => {
     if (!seatNotice) return undefined;

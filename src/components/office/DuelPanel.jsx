@@ -14,7 +14,18 @@ import { EMPTY, close, panelMode, reduce } from '../../lib/duelClient.js';
 import DuelInvite from './DuelInvite.jsx';
 import DuelHud from './DuelHud.jsx';
 
-export default function DuelPanel({ active = false, me = null, onMatch = null, onExit = null, onTables = null, onSeat = null, onShot = null }) {
+/* The socket and everything that hangs off it, owned above the two views.
+ *
+ * It used to live inside the panel component, and the panel was mounted once by
+ * the seated view and once by the standing view. Passing the same element to
+ * both did not help: React reconciles by position in the tree, so a sit or a
+ * stand unmounted the panel, closed the duel socket and opened a new one. A
+ * third member caught mid-reconnect had no table state, which is how a member
+ * ended up seated at a table two people were playing at.
+ *
+ * The room calls this once, keeps the result for as long as the member is in the
+ * room, and hands it to whichever view is drawing. */
+export function useDuelSession({ active = false, me = null, onMatch = null, onExit = null, onTables = null, onSeat = null, onShot = null }) {
   const [state, setState] = useState(EMPTY);
   /* Who this member has asked to the table. The server tells the invitee; the
    * host is told nothing until the invite is taken, so the name is kept here for
@@ -160,6 +171,15 @@ export default function DuelPanel({ active = false, me = null, onMatch = null, o
     // matchId and the invite waiting on an answer are what the handlers close over
     [matchId, waiting, onSeat],
   );
+
+  return { state, waiting, setWaiting, handlers, self };
+}
+
+export default function DuelPanel({ session = null, active = false, me = null, onMatch = null, onExit = null, onTables = null, onSeat = null, onShot = null }) {
+  /* A panel given a session by the room draws from it; one mounted on its own
+     opens its own, so the component still works wherever it is used alone. */
+  const own = useDuelSession({ active: session ? false : active, me, onMatch, onExit, onTables, onSeat, onShot });
+  const { state, waiting, handlers, self } = session || own;
 
   return (
     <>
