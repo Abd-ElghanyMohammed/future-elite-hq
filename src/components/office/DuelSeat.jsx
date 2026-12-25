@@ -700,6 +700,9 @@ function HeldRig({ pose, pickupAt = null }) {
     clipRight: pickupAt != null ? 'pickup' : pose === 'self' ? 'selfshot' : 'grip_stock_R',
     clipLeft: 'grip_fore_L',
     at: pickupAt != null ? pickupAt : GRIP_TIME,
+    /* the move clips carry the weapon's own motion; the hold does not, so the
+     * hold's weapon stays at identity in the frame that was verified */
+    weaponDelta: pickupAt != null || pose === 'self',
   });
   const hostRef = useRef(null);
   useEffect(() => {

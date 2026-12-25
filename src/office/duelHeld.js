@@ -63,39 +63,78 @@ export function loadHeld() {
   return promise;
 }
 
-/* Play one clip on one rig and stop it there.
+/* Pose the assembly on the clips asked for and leave it there.
  *
- * The action is left applied on purpose: stopping it makes the mixer restore
- * every bone's original transform and the hand snaps back to the bind pose.
- * `at` is the time to hold - 0.5 s, the render's frame 12 at 24 fps, where the
- * fingers are closed on the weapon - or null for the end of the clip. */
-function playAt(scene, rig, clipName, at = GRIP_TIME) {
-  const clip = parsed.animations.find((a) => a.name === clipName);
-  if (!clip) return false;
-  const mixer = new THREE.AnimationMixer(scene);
-  const action = mixer.clipAction(clip);
-  action.setLoop(THREE.LoopOnce, 1);
-  action.clampWhenFinished = true;
-  action.play();
-  mixer.update(at == null ? clip.duration : Math.min(clip.duration, at));
-  return true;
-}
-
-/* A fresh assembly, posed on the clips asked for. One node comes back; the
- * weapon transform goes on it and everything else follows. */
+ * The rebuilt clips animate the weapon node as well as the hands - two channels
+ * on `shotgun` inside each clip - so a clip run from zero puts the weapon
+ * wherever its first frame had it, which for pickup is down on the felt. The
+ * app places the assembly with one transform on the frame above it, so the
+ * weapon must not also be thrown around in world space by the clip.
+ *
+ * The rule here: the weapon's motion is taken RELATIVE to the clip's own first
+ * frame. Run the mixers at 0, read the weapon's local matrix, run them at the
+ * time asked for, read it again, and give the node the difference. At the clip's
+ * start that is identity, so the assembly sits exactly where the frame puts it,
+ * and as the clip plays the weapon moves by the amount the clip moves it - with
+ * the hands, which are its children, rather than instead of them.
+ *
+ * A hold clip passes weaponDelta false: the hold is static and the weapon must
+ * stay at identity in the frame, which is the placement that was verified to
+ * zero pixels. */
 export const GRIP_TIME = 0.5;
 
-export function heldInstance({ clipRight = 'grip_stock_R', clipLeft = 'grip_fore_L', at = GRIP_TIME } = {}) {
+function poseAssembly(scene, clipRight, clipLeft, at, weaponDelta) {
+  const right = scene.getObjectByName('rig_R');
+  const left = scene.getObjectByName('rig_L');
+  const gun = scene.getObjectByName('shotgun');
+  const mixers = [];
+  const bind = (clipName) => {
+    const clip = parsed.animations.find((a) => a.name === clipName);
+    if (!clip) return false;
+    const m = new THREE.AnimationMixer(scene);
+    const action = m.clipAction(clip);
+    action.setLoop(THREE.LoopOnce, 1);
+    action.clampWhenFinished = true;
+    action.play();
+    mixers.push(m);
+    return true;
+  };
+  if (right) bind(clipRight);
+  if (left) bind(clipLeft);
+  const runAt = (t) => {
+    for (const m of mixers) {
+      m.setTime(0);
+      m.setTime(t);
+    }
+    if (gun) gun.updateMatrix();
+  };
+  if (!gun) return;
+  if (!weaponDelta) {
+    gun.position.set(0, 0, 0);
+    gun.quaternion.identity();
+    gun.scale.set(1, 1, 1);
+    gun.updateMatrix();
+    return;
+  }
+  runAt(0);
+  const first = gun.matrix.clone();
+  runAt(at == null ? 1 : at);
+  const now = gun.matrix.clone();
+  const delta = new THREE.Matrix4().copy(first).invert().multiply(now);
+  delta.decompose(gun.position, gun.quaternion, gun.scale);
+  gun.updateMatrix();
+}
+
+/* A fresh assembly, posed on the clips asked for. One node comes back; the hold
+ * transform goes on the frame around it and everything else follows. */
+export function heldInstance({ clipRight = 'grip_stock_R', clipLeft = 'grip_fore_L', at = GRIP_TIME, weaponDelta = false } = {}) {
   if (!parsed) return null;
   const scene = cloneSkinned(parsed.scene);
   scene.updateMatrixWorld(true);
   const rigs = [];
   scene.traverse((o) => { if (o.name === 'rig_R' || o.name === 'rig_L') rigs.push(o); });
   if (!rigs.length) return null;
-  const right = rigs.find((r) => r.name === 'rig_R');
-  const left = rigs.find((r) => r.name === 'rig_L');
-  if (right) playAt(scene, right, clipRight, at);
-  if (left) playAt(scene, left, clipLeft, at);
+  poseAssembly(scene, clipRight, clipLeft, at, weaponDelta);
   scene.traverse((o) => {
     if (o.isMesh) {
       o.castShadow = true;
@@ -105,12 +144,13 @@ export function heldInstance({ clipRight = 'grip_stock_R', clipLeft = 'grip_fore
       o.frustumCulled = false;
     }
   });
+  scene.updateMatrixWorld(true);
   return scene;
 }
 
 export function useHeld(opts = {}) {
   const [held, setHeld] = useState(() => heldInstance(opts));
-  const key = `${opts.clipRight || ''}|${opts.clipLeft || ''}|${opts.at ?? ''}`;
+  const key = `${opts.clipRight || ''}|${opts.clipLeft || ''}|${opts.at ?? ''}|${opts.weaponDelta ? 1 : 0}`;
   useEffect(() => {
     let alive = true;
     const take = () => {
