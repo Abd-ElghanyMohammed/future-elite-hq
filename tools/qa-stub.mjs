@@ -254,7 +254,18 @@ const server = http.createServer(async (q, r) => {
   const file = path.join(DIST, p === '/' ? 'index.html' : p.replace(/^\/+/, ''));
   fs.readFile(file, (err, buf) => {
     if (err) { r.statusCode = 404; r.end('not found'); return; }
-    r.setHeader('content-type', file.endsWith('.html') ? 'text/html' : 'application/octet-stream');
+    /* the built app is split into html, js, css and the model files now, so the
+     * stub has to name them the way a static server does - a module script with
+     * an octet-stream type is refused by the browser before it runs */
+    const type = file.endsWith('.html') ? 'text/html; charset=utf-8'
+      : file.endsWith('.js') ? 'text/javascript; charset=utf-8'
+        : file.endsWith('.css') ? 'text/css; charset=utf-8'
+          : file.endsWith('.json') ? 'application/json'
+            : file.endsWith('.svg') ? 'image/svg+xml'
+              : file.endsWith('.glb') ? 'model/gltf-binary'
+                : file.endsWith('.mp3') ? 'audio/mpeg'
+                  : 'application/octet-stream';
+    r.setHeader('content-type', type);
     r.end(buf);
   });
 });

@@ -127,6 +127,13 @@ class CachePolicyMiddleware:
     PREFIX = "/app/"
     # Revalidate on every load: an unchanged file costs a 304, not a download.
     SHELL = "no-cache, must-revalidate, max-age=0"
+    # The build splits its JavaScript and CSS into files whose names carry a
+    # content hash, so a change of content is a change of name. Those can be
+    # kept forever: a new build asks for a name the browser has never seen, and
+    # the old one is never served again. Everything without a hash in its name
+    # - the models, the audio, the shell itself - still revalidates.
+    HASHED_PREFIX = "/app/assets/"
+    IMMUTABLE = "public, max-age=31536000, immutable"
     # Whoever reads these is asking which build is live. The answer may not come
     # from a cache.
     BUILD_INFO = "no-store, no-cache, must-revalidate, max-age=0"
@@ -141,7 +148,12 @@ class CachePolicyMiddleware:
             await self.app(scope, receive, send)
             return
 
-        value = self.BUILD_INFO if path in self.BUILD_INFO_PATHS else self.SHELL
+        if path in self.BUILD_INFO_PATHS:
+            value = self.BUILD_INFO
+        elif path.startswith(self.HASHED_PREFIX):
+            value = self.IMMUTABLE
+        else:
+            value = self.SHELL
 
         async def send_with_cache(message: Message) -> None:
             if message["type"] == "http.response.start":

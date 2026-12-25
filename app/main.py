@@ -15,6 +15,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.gzip import GZipMiddleware
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import __version__, bootstrap, db, logsafe
@@ -169,6 +170,14 @@ def create_app() -> FastAPI:
     # The app the API serves at /app/ has to be revalidated, not reused from a
     # browser cache: see CachePolicyMiddleware.
     app.add_middleware(CachePolicyMiddleware)
+
+    # The shell, the JavaScript and the CSS are text and compress by about
+    # seventy per cent. The host was sending all of it raw - a four megabyte
+    # page and a 1.4 MB script, uncompressed - which over a mobile link is most
+    # of the wait before anything appears. Images and the GLB models are already
+    # compressed, and the minimum size keeps tiny responses from being wrapped
+    # for nothing.
+    app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=6)
 
     # Added before CORS so CORS wraps it: a 429 raised here still carries the
     # headers a browser on an allowed origin needs in order to read it.

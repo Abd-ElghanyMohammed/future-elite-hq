@@ -55,3 +55,18 @@ def test_the_worker_path_retires_a_worker_instead_of_serving_the_shell(client):
     assert response.headers["content-type"].startswith("application/javascript")
     assert "unregister" in response.text
     assert 'id="root"' not in response.text
+
+
+def test_a_content_hashed_asset_is_kept_forever(client):
+    """The build puts its JavaScript and CSS in /app/assets/ with a content hash
+    in the name, so a change of content is a change of name and the old file is
+    never asked for again. Those may be cached for a year."""
+    value = _cache_control(client.get("/app/assets/index-abc123.js"))
+    assert "immutable" in value
+    assert "max-age=31536000" in value
+
+
+def test_the_shell_and_the_scripts_are_compressed(client):
+    """A four megabyte page sent raw is most of the wait on a mobile link."""
+    response = client.get("/app/", headers={"accept-encoding": "gzip"})
+    assert response.headers.get("content-encoding") == "gzip"

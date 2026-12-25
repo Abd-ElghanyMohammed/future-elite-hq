@@ -45,8 +45,15 @@ check('every config.json reference is relative', absolute.length === 0, absolute
 // the shell the API serves: a mount point and an inlined module, no siblings
 check('the bundle carries the app mount', /id="root"/.test(html));
 check('the bundle carries its own script', /<script[^>]*type="module"/.test(html));
-check('the bundle loads no external script', !/<script[^>]+src=/i.test(html));
-check('the bundle loads no external stylesheet', !/<link[^>]+rel="stylesheet"[^>]+href="https?:/i.test(html));
+/* The build splits now: the shell is a few hundred bytes and names its own
+ * hashed siblings in ./assets/. What may never appear is a script or stylesheet
+ * from somewhere else - a CDN, another origin, the retired repository. */
+const srcs = [...html.matchAll(/<script[^>]+src="([^"]+)"/gi)].map((m) => m[1]);
+const links = [...html.matchAll(/<link[^>]+href="([^"]+)"/gi)].map((m) => m[1]);
+const external = [...srcs, ...links].filter((u) => /^(https?:)?\/\//i.test(u) || u.startsWith('/'));
+check('the bundle loads no external script', external.length === 0, external.slice(0, 3).join(' | '));
+check('every script it names is one of its own', srcs.every((u) => u.startsWith('./')), srcs.slice(0, 3).join(' | '));
+check('the bundle loads no external stylesheet', !links.some((u) => /^https?:/i.test(u)));
 
 /* config.json next to it decides where the app's API lives. The dashboard is
  * published to a static host that serves no API, so the build names the one API
