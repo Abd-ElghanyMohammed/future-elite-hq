@@ -953,6 +953,52 @@ function PickProbe() {
     };
     /* __verify - project the five points the render was checked against, so the
      * camera can be judged before anyone looks at a picture. */
+    /* __bones - whether the clips are actually driving the fingers. A picture
+     * cannot tell a posed hand from a bind-pose one, so read the bones. */
+    window.__bones = () => {
+      const out = {};
+      const rigs = {};
+      scene.traverse((o2) => { if (o2.name === 'rig_L' || o2.name === 'rig_R') rigs[o2.name] = o2; });
+      const skinFor = (rig) => {
+        let skin = null;
+        rig.traverse((o2) => { if (o2.isSkinnedMesh && !skin) skin = o2; });
+        return skin;
+      };
+      const tip = (bones) => {
+        const idx = bones.filter((b) => /^index/i.test(b.name));
+        return idx.length ? idx[idx.length - 1] : null;
+      };
+      for (const name of ['rig_L', 'rig_R']) {
+        const rig = rigs[name];
+        if (!rig) { out[name] = { error: 'missing' }; continue; }
+        const skin = skinFor(rig);
+        const bones = skin && skin.skeleton ? skin.skeleton.bones : [];
+        const t = tip(bones);
+        const joint1 = bones[2] || null;
+        const j2q = joint1 ? joint1.quaternion.clone() : null;
+        const j2deg = j2q ? Number((2 * Math.acos(Math.min(1, Math.abs(j2q.w))) * 180 / Math.PI).toFixed(2)) : null;
+        const wp = t ? t.getWorldPosition(new THREE.Vector3()) : null;
+        const wq = t ? t.getWorldQuaternion(new THREE.Quaternion()) : null;
+        out[name] = {
+          boneCount: bones.length,
+          names: bones.map((b) => b.name).slice(0, 6),
+          tipName: t ? t.name : null,
+          tipWorld: wp ? wp.toArray().map((q) => Number(q.toFixed(4))) : null,
+          tipInCamera: wp ? camera.worldToLocal(wp.clone()).toArray().map((q) => Number(q.toFixed(4))) : null,
+          tipQuat: wq ? wq.toArray().map((q) => Number(q.toFixed(4))) : null,
+          joint2Name: joint1 ? joint1.name : null,
+          joint2Quat: j2q ? [j2q.x, j2q.y, j2q.z, j2q.w].map((q) => Number(q.toFixed(4))) : null,
+          joint2Deg: j2deg,
+          tipPixel: wp ? (() => { const n = wp.clone().project(camera); return [Number(((n.x * 0.5 + 0.5) * window.innerWidth).toFixed(1)), Number(((-n.y * 0.5 + 0.5) * window.innerHeight).toFixed(1))]; })() : null,
+          joint1LocalDeg: joint1 ? [joint1.rotation.x, joint1.rotation.y, joint1.rotation.z].map((r) => Number((r * 180 / Math.PI).toFixed(2))) : null,
+          joint1Quat: joint1 ? joint1.quaternion.toArray().map((q) => Number(q.toFixed(4))) : null,
+          rigNodePos: rig.position.toArray().map((q) => Number(q.toFixed(4))),
+          rigNodeQuat: rig.quaternion.toArray().map((q) => Number(q.toFixed(4))),
+        };
+      }
+      out.gripTime = GRIP_TIME;
+      return out;
+    };
     window.__verify = () => {
       const W = window.innerWidth;
       const H = window.innerHeight;
@@ -1435,7 +1481,7 @@ export function DuelSeatView({
               position={[anchor.position[0] - DUEL_SPOT.x, 0, anchor.position[2] - DUEL_SPOT.z]}
               rotation={[0, anchor.facing, 0]}
             >
-              <WeaponHands tint="#9a7558" up={raised === 'mine'} pose="aim" pickupAt={pickupAt} />
+              <WeaponHands tint="#9a7558" up={raised === 'mine'} pose={selfAim ? 'self' : 'aim'} pickupAt={pickupAt} />
             </group>
           )}
           {life && (
