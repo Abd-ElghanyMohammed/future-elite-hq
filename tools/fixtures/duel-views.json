@@ -101,6 +101,7 @@
     ],
     "phase": "playing",
     "ready": [],
+    "rematch": [],
     "round": 2,
     "roundWins": [
       0,
@@ -247,6 +248,7 @@
     ],
     "phase": "playing",
     "ready": [],
+    "rematch": [],
     "round": 1,
     "roundWins": [
       0,
@@ -406,6 +408,7 @@
     ],
     "phase": "playing",
     "ready": [],
+    "rematch": [],
     "round": 2,
     "roundWins": [
       0,
@@ -565,6 +568,7 @@
     ],
     "phase": "playing",
     "ready": [],
+    "rematch": [],
     "round": 2,
     "roundWins": [
       0,
