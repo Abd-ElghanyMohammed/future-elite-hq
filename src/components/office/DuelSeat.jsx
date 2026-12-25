@@ -305,7 +305,7 @@ function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false, rest = 
  * -z and up is +y in both - so they drop in without conversion. The held
  * assembly is a child of the camera, which is what a first-person weapon is. */
 export const HOLD = {
-  position: [0.12545, -0.25745, -0.95],
+  position: [0.12545, -0.25745, -0.7081],
   quaternion: [-0.01264, -0.51157, -0.85894, 0.01877],
   scale: 1,
 };
@@ -671,57 +671,59 @@ function Sleeve({ at, dir = -1 }) {
  *
  * The hands ride in this same frame, so the fist closes on the grip that is
  * here, not on a grip computed somewhere else. */
-/* The weapon in the hand, bound where the Blender rig says.
- *
- * The weapon is a child of the palm bone of rig_R at the local transform the
- * Blender agent solved - position (-0.0980, 0.1055, -0.0185), a quarter turn
- * about the bone's Z, unit scale - so the hand carries the gun and the clips
- * move the hand. The left hand is never parented: it sits at the fore-end of
- * the weapon, in the same frame, so it follows the gun without being part of
- * the right hand's chain.
- *
- * Both poses are clips on this one rig: the aim hold is raise_R, the shot at
- * yourself is selfshot_R, which lifts the hand and pitches the muzzle up under
- * the face. There is no second arrangement and no camera-frame group. */
-const GRIP_IN_PALM = {
-  position: [-0.098, 0.1055, -0.0185],
-  quaternion: [0, 0, -0.7071, 0.7071],
+/* The two hands in the weapon's own frame, as measured in the render that was
+ * approved. The weapon's local +y points at the butt and -y at the muzzle, so
+ * the left hand's y is NEGATIVE: minus 180 mm is toward the muzzle, away from
+ * the trigger hand. Reading that sign as positive is what stacked the two
+ * gloves on top of each other. Both hands take the same quarter turn about the
+ * weapon's z, and both are at unit scale. */
+const GRIP_R_IN_GUN = {
+  position: [-0.0145, 0.098, -0.0315],
+  quaternion: [0, 0, 0.70711, 0.70711],
 };
-const FORE_IN_WEAPON = [0, 0.0416, 0.18];
+const GRIP_L_IN_GUN = {
+  position: [-0.0138, -0.18, -0.0429],
+  quaternion: [0, 0, 0.70711, 0.70711],
+};
+
+/* The clips in the render were parked on frame 12 of 24 fps, and they are static
+ * across frames 1 to 12, so 12 is the frame the grip exists on. Frame 1 is 0 s
+ * and the frames are 1-based, so frame 12 is 11/24 s. */
+const GRIP_FRAME_TIME = 11 / 24;
 
 function HeldRig({ pose, pickupAt = null }) {
-  /* pickupAt holds the pickup clip partway through instead of at its end, which
-   * is how a frame of the weapon coming up is caught rather than the weapon
-   * already up. The end of a clip is the default everywhere else. */
   const rig = useRig({
-    clipRight: pickupAt != null ? 'pickup_R' : pose === 'self' ? 'selfshot_R' : 'raise_R',
+    clipRight: pickupAt != null ? 'pickup_R' : pose === 'self' ? 'selfshot_R' : 'grip_stock_R',
     clipLeft: 'grip_fore_L',
-    at: pickupAt,
+    at: pickupAt != null ? pickupAt : GRIP_FRAME_TIME,
   });
   const weapon = useDuelModel('shotgun');
+  const hostRef = useRef(null);
+  /* One frame holds all three: the weapon at its own origin, and the two rigs
+   * at the gun-local transforms above. The weapon is not the hands' parent -
+   * they are siblings in the weapon's frame - which is how the render had it
+   * and what keeps the gun-local numbers meaning what they say. */
   useEffect(() => {
-    if (!rig || !weapon) return;
-    const palm = rig.right.getObjectByName('palm');
-    if (!palm) return;
+    const host = hostRef.current;
+    if (!host || !rig || !weapon) return;
+    while (host.children.length) host.remove(host.children[0]);
     weapon.name = 'heldWeapon';
-    palm.add(weapon);
-    weapon.position.set(...GRIP_IN_PALM.position);
-    weapon.quaternion.set(...GRIP_IN_PALM.quaternion);
+    weapon.position.set(0, 0, 0);
+    /* the render's weapon runs along y, -y at the muzzle; ours runs along +z,
+     * muzzle forward. A quarter turn about x maps +z onto -y, which is the same
+     * axis convention the two hands are placed in. */
+    weapon.rotation.set(Math.PI / 2, 0, 0);
     weapon.scale.set(1, 1, 1);
-    /* The fore-end hand hangs off the WEAPON, not off the palm: the offset is
-     * measured from the weapon's origin, 0.18 along its own barrel and 0.0416
-     * above its base, and only the weapon's frame means that. Parented to the
-     * palm instead it sat behind the trigger hand, near the camera, and read as
-     * a flat disc on the receiver. */
-    const fore = new THREE.Group();
-    fore.position.set(...FORE_IN_WEAPON);
-    weapon.add(fore);
-    fore.add(rig.left);
-    rig.left.position.set(0, 0, 0);
-    rig.left.quaternion.identity();
+    host.add(weapon);
+    for (const [obj, spec] of [[rig.right, GRIP_R_IN_GUN], [rig.left, GRIP_L_IN_GUN]]) {
+      obj.position.set(...spec.position);
+      obj.quaternion.set(...spec.quaternion);
+      obj.scale.set(1, 1, 1);
+      host.add(obj);
+    }
   }, [rig, weapon]);
   if (!rig || !weapon) return <HeldHands />;
-  return <primitive object={rig.right} />;
+  return <group ref={hostRef} />;
 }
 
 function HeldHands({ tint = '#c9c0b4' }) {
