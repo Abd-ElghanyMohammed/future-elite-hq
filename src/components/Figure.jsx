@@ -9,6 +9,7 @@
 import { useRef } from 'react';
 import { useEffect } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { liveLevel } from '../lib/voice.js';
 import * as THREE from 'three';
 import { SKIN, HAIR_COLORS, SHIRTS, BOTTOMS, SHOES, lookOf } from '../office/look.js';
 
@@ -509,7 +510,7 @@ function makeRnd(seed) {
   };
 }
 
-export default function Figure({ look, anim, dim = false, explain = false }) {
+export default function Figure({ look, anim, dim = false, explain = false, voiceUid = null }) {
   const rootRef = useRef();
   const mouthRef = useRef();
   const headRef = useRef();
@@ -555,7 +556,11 @@ export default function Figure({ look, anim, dim = false, explain = false }) {
     }
 
     const I = idleRef.current;
-    const talk = num(a && a.talk, 0, 1, 0);
+    /* the mouth reads the voice track's own meter, once per frame, so it moves
+     * with the sound instead of with the SDK's two-second level report; the
+     * prop stays as the fallback for anyone whose track we cannot meter */
+    const live = voiceUid != null ? liveLevel(voiceUid) : null;
+    const talk = live !== null ? Math.min(1, live * 3.2) : num(a && a.talk, 0, 1, 0);
     const attend = num(a && a.attend, 0, 1, 0);
 
     // a blink every few seconds, sometimes twice: the eyes have to look alive

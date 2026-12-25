@@ -35,12 +35,81 @@ function loadSdk() {
   return sdkPromise;
 }
 
+/* A meter that reads a remote track's own audio, per frame.
+ *
+ * The SDK's volume-indicator reports every two seconds - its own typings say so
+ * - and the mouth on a member's figure is driven from it, which is why a face
+ * runs up to two seconds behind the voice you hear. This reads the track itself
+ * through Web Audio instead: an analyser on the subscribed stream, sampled as
+ * often as the caller asks, so the mouth can move with the sound.
+ *
+ * It never throws and never returns a guess: no track, no Web Audio or a
+ * refused stream all give a meter that reads zero, and the caller keeps its own
+ * fallback for that uid.
+ */
+export function createMeter(stream, ctx) {
+  try {
+    const src = ctx.createMediaStreamSource(stream);
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 256;
+    analyser.smoothingTimeConstant = 0.6;
+    src.connect(analyser);
+    /* time-domain RMS, not an average of the spectrum: a voice is a handful of
+     * loud bins in a field of quiet ones, so averaging bins reads a shout and a
+     * whisper as the same small number */
+    const data = new Uint8Array(analyser.fftSize);
+    return {
+      read() {
+        try {
+          analyser.getByteTimeDomainData(data);
+          let sum = 0;
+          for (let i = 0; i < data.length; i += 1) {
+            const v = (data[i] - 128) / 128;
+            sum += v * v;
+          }
+          return Math.sqrt(sum / data.length);
+        } catch {
+          return 0;
+        }
+      },
+      close() {
+        try { src.disconnect(); } catch { /* already gone */ }
+        try { analyser.disconnect(); } catch { /* already gone */ }
+      },
+    };
+  } catch {
+    return null;
+  }
+}
+
+/* The live levels, outside React on purpose: a figure reads this once per frame
+ * and nothing re-renders because of it. */
+const live = new Map();
+export function liveLevel(uid) {
+  const v = live.get(String(uid));
+  return v === undefined ? null : v;
+}
+
 export function createVoice({ onLevels, onStatus } = {}) {
   let client = null;
   let mic = null;
   let joined = false;
+  /* uid -> meter, and the one AudioContext they share */
+  let meterCtx = null;
+  let stopSampler = null;
+  const meters = new Map();
+  function closeMeters() {
+    for (const m of meters.values()) m.meter.close();
+    meters.clear();
+    live.clear();
+    if (meterCtx) {
+      try { meterCtx.close(); } catch { /* already closed */ }
+      meterCtx = null;
+    }
+  }
 
   async function leave() {
+    if (stopSampler) { stopSampler(); stopSampler = null; }
     try {
       if (mic) {
         mic.stop();
@@ -57,6 +126,7 @@ export function createVoice({ onLevels, onStatus } = {}) {
     }
     client = null;
     joined = false;
+    closeMeters();
     onLevels && onLevels({});
   }
 
@@ -75,6 +145,18 @@ export function createVoice({ onLevels, onStatus } = {}) {
       try {
         await client.subscribe(user, 'audio');
         if (user.audioTrack) user.audioTrack.play();
+        /* the track itself, so the mouth is driven by the sound rather than by
+         * the SDK's two-second level report */
+        const track = user.audioTrack && user.audioTrack.getMediaStreamTrack
+          ? user.audioTrack.getMediaStreamTrack()
+          : null;
+        if (track && typeof AudioContext !== 'undefined') {
+          if (!meterCtx) meterCtx = new AudioContext();
+          if (meterCtx.state === 'suspended') meterCtx.resume().catch(() => {});
+          const Meter = window.MediaStream;
+        const meter = Meter ? createMeter(new Meter([track]), meterCtx) : null;
+          if (meter) meters.set(String(user.uid), { meter });
+        }
       } catch {
         subscribed.delete(user.uid);
       }
@@ -88,7 +170,14 @@ export function createVoice({ onLevels, onStatus } = {}) {
     });
     client.on('user-joined', (user) => subscribeAudio(user));
     client.on('user-info-updated', () => subscribeAll());
-    client.on('user-left', () => {
+    client.on('user-left', (user) => {
+      const key = user ? String(user.uid) : null;
+      const had = key && meters.get(key);
+      if (had) {
+        had.meter.close();
+        meters.delete(key);
+        live.delete(key);
+      }
       onLevels && onLevels({});
     });
     client.on('volume-indicator', (vols) => {
@@ -109,6 +198,21 @@ export function createVoice({ onLevels, onStatus } = {}) {
     }
     joined = true;
     onStatus && onStatus('live');
+    /* One loop for every meter, writing plain numbers into `live`. A figure
+     * reads them in its own frame, so none of this re-renders anything. */
+    const tick = () => {
+      if (!joined) return;
+      for (const [uid, entry] of meters) {
+        const v = entry.meter.read();
+        const prev = live.get(uid) || 0;
+        /* quick to rise, slow to fall: a mouth should not chatter on the
+         * peaks of a syllable */
+        live.set(uid, v > prev ? v : prev * 0.82 + v * 0.18);
+      }
+      rafId = requestAnimationFrame(tick);
+    };
+    let rafId = requestAnimationFrame(tick);
+    stopSampler = () => { if (rafId) cancelAnimationFrame(rafId); rafId = 0; };
     return true;
   }
 

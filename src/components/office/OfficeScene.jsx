@@ -418,6 +418,7 @@ export default function OfficeScene({
                     dim={presenceKnown && !!online && !online.has(m.id)}
                     mic={meeting && meeting.people.includes(m.id) ? (mics[m.id] === 'open' ? 'open' : 'muted') : null}
                     level={levelOf(m.id)}
+                    voiceUid={uidForMember(m.id)}
                     posRef={posRef}
                     lookAt={speakerSpot && meeting && meeting.people.includes(m.id) && m.id !== speakerId ? speakerSpot : null}
                     hide={(fp || reading) && me && m.id === me.id}

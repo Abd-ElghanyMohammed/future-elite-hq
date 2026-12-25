@@ -34,7 +34,7 @@ import { ROOM_D, ROOM_W, ROOMS as PLAN_ROOMS } from '../office/plan.js';
 import { setSeats as setCollisionSeats } from '../office/collide.js';
 import { ZONES } from '../office/World.jsx';
 import { ROOMS, meetingSeats, meetingRoomCentre } from '../lib/meeting.js';
-import { uidForMember } from '../lib/voice.js';
+import { uidForMember, liveLevel } from '../lib/voice.js';
 
 // Where a member steps out to when their look is being edited: forward of
 // their desk into open floor, far enough from every other seat that no desk
@@ -360,6 +360,10 @@ export default function ThreeOffice({
     (id) => {
       if (!voiceLive) return null;
       const uid = me && id === me.id && myUid !== null ? myUid : uidForMember(id);
+      /* the track's own meter first, read live off the audio, and the SDK's
+       * two-second level report only where there is no track to read */
+      const meter = liveLevel(uid);
+      if (meter !== null) return meter;
       const v = levels[String(uid)];
       return v === undefined ? null : v;
     },
