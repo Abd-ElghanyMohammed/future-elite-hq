@@ -66,9 +66,9 @@ export function loadHeld() {
  *
  * The action is left applied on purpose: stopping it makes the mixer restore
  * every bone's original transform and the hand snaps back to the bind pose.
- * `at` is the time to hold - 0 for the grip as it sits, which is the rest state
- * of the file - or null for the end of the clip. */
-function playAt(scene, rig, clipName, at = 0) {
+ * `at` is the time to hold - 0.5 s, the render's frame 12 at 24 fps, where the
+ * fingers are closed on the weapon - or null for the end of the clip. */
+function playAt(scene, rig, clipName, at = GRIP_TIME) {
   const clip = parsed.animations.find((a) => a.name === clipName);
   if (!clip) return false;
   const mixer = new THREE.AnimationMixer(scene);
@@ -82,7 +82,9 @@ function playAt(scene, rig, clipName, at = 0) {
 
 /* A fresh assembly, posed on the clips asked for. One node comes back; the
  * weapon transform goes on it and everything else follows. */
-export function heldInstance({ clipRight = 'grip_stock_R', clipLeft = 'grip_fore_L', at = 0 } = {}) {
+export const GRIP_TIME = 0.5;
+
+export function heldInstance({ clipRight = 'grip_stock_R', clipLeft = 'grip_fore_L', at = GRIP_TIME } = {}) {
   if (!parsed) return null;
   const scene = cloneSkinned(parsed.scene);
   scene.updateMatrixWorld(true);

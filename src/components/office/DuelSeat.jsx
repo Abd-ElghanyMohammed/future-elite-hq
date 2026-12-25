@@ -20,7 +20,7 @@ import * as THREE from 'three';
 import { DUEL_DOOR, DUEL_SPOT, seatAnchor } from '../../office/duelPlan.js';
 import DuelRoom from './DuelRoom.jsx';
 import { useDuelModel } from '../../office/duelModels.js';
-import { useHeld } from '../../office/duelHeld.js';
+import { useHeld, GRIP_TIME } from '../../office/duelHeld.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { useFace } from '../../office/duelFace.js';
 import { RoundedBox } from '@react-three/drei';
@@ -695,11 +695,11 @@ function HeldRig({ pose, pickupAt = null }) {
   /* One node now: the weapon with both hands already on it, in the hold that was
    * approved. There is nothing to place - the assembly goes at the weapon
    * transform and the hands follow. The bind pose is an open hand, so the grip
-   * clips are parked at time 0 to make it a closed one. */
+   * clips are parked at the render's own frame, 0.5 s, where the fingers close. */
   const held = useHeld({
     clipRight: pickupAt != null ? 'pickup_R' : pose === 'self' ? 'selfshot_R' : 'grip_stock_R',
     clipLeft: 'grip_fore_L',
-    at: pickupAt != null ? pickupAt : 0,
+    at: pickupAt != null ? pickupAt : GRIP_TIME,
   });
   const hostRef = useRef(null);
   useEffect(() => {
