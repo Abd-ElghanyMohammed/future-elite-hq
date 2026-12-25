@@ -631,8 +631,8 @@ function Sleeve({ at, dir = -1 }) {
  * yourself is selfshot_R, which lifts the hand and pitches the muzzle up under
  * the face. There is no second arrangement and no camera-frame group. */
 const GRIP_IN_PALM = {
-  position: [0.098, 0.1055, -0.0845],
-  quaternion: [0, 0, 0.7071, 0.7071],
+  position: [-0.098, 0.1055, -0.0185],
+  quaternion: [0, 0, -0.7071, 0.7071],
 };
 const FORE_IN_WEAPON = [0, 0.0416, 0.18];
 
