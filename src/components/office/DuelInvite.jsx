@@ -69,6 +69,9 @@ export default function DuelInvite({
   const others = inviteable({ online, match }, self);
   const actions = match ? myActions({ match }) : [];
   const turn = match ? myTurn({ match }) : false;
+  /* the seat that is not at the table, if one has walked out mid-round */
+  const awaySeat = match && Array.isArray(match.away) ? match.away.findIndex(Boolean) : -1;
+  const awayRow = awaySeat >= 0 && match.seats ? match.seats[awaySeat] : null;
 
   /* Who is actually at the table. Two seats, and nobody plays alone: a seat
    * with no member in it is a seat somebody still has to walk up to. */
@@ -168,6 +171,20 @@ export default function DuelInvite({
               <Row>
                 <span className="duel-invite-note">{turn ? 'Your turn.' : 'Their turn.'}</span>
               </Row>
+              {/* A seat that walks out is held for a minute and then forfeits.
+                  Without a line here the player still at the table reads "Their
+                  turn" and nothing else for that whole minute, which looks like
+                  the game hanging rather than a seat being kept open. */}
+              {awayRow && (
+                <Row>
+                  <span className="duel-invite-note">
+                    {awaySeat === match.you
+                      ? `Your seat is being held for ${match.holdSeconds || 60} seconds.`
+                      : `${awayRow.name || 'The other player'} left the table. Their seat is held for ` +
+                        `${match.holdSeconds || 60} seconds.`}
+                  </span>
+                </Row>
+              )}
               {turn && (
                 <Row>
                   {actions.some((a) => a.kind === 'shoot' && a.at === 'self') && (
