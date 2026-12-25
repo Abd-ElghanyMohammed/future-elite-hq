@@ -177,14 +177,6 @@ export default function OfficeScene({
   }, [duelSlots, me]);
 
   const sitDown = useCallback(() => {
-    /* No table state means the room's socket is not up yet. Seating then is
-     * seating blind: the member sits at a table whose holder this client has
-     * never been told, which is how a third member ended up at a table two
-     * people were playing at. Wait for the state. */
-    if (!Array.isArray(duelSlots) || duelSlots.length === 0) {
-      setSeatNotice('The table is still connecting. Try again in a moment.');
-      return;
-    }
     if (tableBusy) {
       setSeatNotice(`The table is taken by ${tableBusy}, who are playing. Come back when it is free.`);
       return;
@@ -193,7 +185,7 @@ export default function OfficeScene({
     const anchor = seatAnchor(0);
     goTo({ x: anchor.position[0], z: anchor.position[2] });
     setDuelSeat(0);
-  }, [tableBusy, duelSlots, goTo]);
+  }, [tableBusy, goTo]);
 
   /* One panel for the whole room, not one per view. Standing up used to unmount
    * the seated view's panel and mount the standing view's own, which closed the
