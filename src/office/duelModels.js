@@ -139,9 +139,11 @@ export function useDuelModel(id) {
       if (next) setModel(next);
     };
     take();
-    if (modelFor(id)) return () => { alive = false; };
     listeners.add(take);
-    loadModel(id).then(take).catch(() => {});
+    /* a component that mounts before anybody is near the room draws its code
+     * prop and asks for nothing; wantDuelModels(true) is what starts the fetch,
+     * and the listener above is how it hears about it */
+    if (modelFor(id) || wanted) loadModel(id).then(take).catch(() => {});
     return () => {
       alive = false;
       listeners.delete(take);
@@ -150,10 +152,27 @@ export function useDuelModel(id) {
   return model;
 }
 
+/* Nothing is fetched until somebody is near the room.
+ *
+ * The props are 1.6 MB of GLB and most visits never walk to that end of the
+ * floor, so the files are not asked for on load: the caller turns this on when
+ * the member is near or inside the room, and off is the default. Once a model
+ * is in the cache it stays there for the session, so walking in and out costs
+ * nothing after the first time. Failures are ignored as everywhere: the code
+ * prop covers them. */
+let wanted = false;
+
+export function wantDuelModels(on = true) {
+  const next = !!on;
+  if (next === wanted) return;
+  wanted = next;
+  if (next) preloadModels();
+}
+
 /* Load every prop ahead of the room being opened, so the table is furnished the
- * first time somebody looks at it. Failures are ignored here as everywhere: the
- * code prop covers them. */
+ * first time somebody looks at it. */
 export function preloadModels() {
+  if (!wanted) return;
   for (const id of DUEL_MODEL_IDS) loadModel(id).catch(() => {});
 }
 

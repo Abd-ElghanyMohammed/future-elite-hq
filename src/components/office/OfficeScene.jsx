@@ -40,6 +40,7 @@ import World, { WORLD, ZONES, WorldFoliage, WorldLabels } from '../../office/Wor
 import { DuelFilmRig, filmMode } from './DuelFilm.jsx';
 import { DUEL_DOOR } from '../../office/duelPlan.js';
 import { DuelEntrance, DuelMusic, DuelNear, seatAnchor } from './DuelRoom.jsx';
+import { wantDuelModels } from '../../office/duelModels.js';
 import DuelPanel, { useDuelSession } from './DuelPanel.jsx';
 import DuelGreeterView from './DuelGreeter.jsx';
 import { announceChoice, onPeerLeft } from '../../lib/duelBriefingLink.js';
@@ -169,6 +170,12 @@ export default function OfficeScene({
     document.addEventListener('visibilitychange', onVis);
     return () => document.removeEventListener('visibilitychange', onVis);
   }, []);
+  /* The duel room's props are 1.6 MB of GLB and are fetched only when the
+   * member is near or inside that room. Walking away does not unload them: once
+   * fetched they stay for the session, so coming back costs nothing. */
+  useEffect(() => {
+    wantDuelModels(duelNear || duelInside || duelSeat !== null);
+  }, [duelNear, duelInside, duelSeat]);
   const coarse = typeof window !== 'undefined' && window.matchMedia
     ? window.matchMedia('(pointer: coarse)').matches
     : false;

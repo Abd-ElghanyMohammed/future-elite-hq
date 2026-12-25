@@ -95,6 +95,10 @@ export function DuelRoom({
    * has walked over to it - and the code props cover the table until they land,
    * so there is never a hole in it. */
   useEffect(() => {
+    /* the room's props are only fetched once somebody is near it - the office
+     * turns that on as the member approaches - and this timer is what actually
+     * asks for them once it is on. Until then the code props furnish the
+     * table, so there is never a hole in it. */
     const timer = setTimeout(() => preloadModels(), 1200);
     return () => clearTimeout(timer);
   }, []);
