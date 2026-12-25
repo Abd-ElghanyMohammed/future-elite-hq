@@ -18,6 +18,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Canvas, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
+import { wantDuelModels } from '../../src/office/duelModels.js';
 import DuelSeatView, { DuelStandingView, HOLD, HOLD_SELF, GRIP_R, GRIP_L } from '../../src/components/office/DuelSeat.jsx';
 import DuelRoom from '../../src/components/office/DuelRoom.jsx';
 import DuelHud from '../../src/components/office/DuelHud.jsx';
@@ -28,6 +29,11 @@ import { AZIMUTH, ELEVATION, cameraOffset } from '../../src/office/layout.js';
 import '../../src/styles.css';
 
 const params = new URLSearchParams(location.search);
+
+/* The app only fetches the room's props when somebody is near it; this harness
+ * is the room, so it asks for them itself. */
+wantDuelModels(true);
+
 
 /* ?fxhold=1 holds the muzzle flash and the kick at their peak, because the
  * headless renderer paints a frame every few seconds and both live a fraction
