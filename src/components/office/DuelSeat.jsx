@@ -136,7 +136,7 @@ const SHOT_HOLD_MS = 900;
  * were two unlit slabs and two black bars across the bottom of the frame, not
  * hands, and the pair of room-side counters is what the eye should find there
  * instead. */
-function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false, rest = false }) {
+function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false, rest = false, pose = 'aim' }) {
   /* The hold: where a first-person weapon is actually seen. The resting hands
    * stay on the felt at the seat's own spot; when the weapon comes up, the
    * whole assembly goes to HOLD - down and to the player's right, the butt
@@ -145,7 +145,7 @@ function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false, rest = 
    * itself, converging toward the middle of the frame, with the fore-end hand
    * further along the barrel and in view. */
   return (
-    <group position={up ? HOLD.position : [0, 0.755, 0]} rotation={up ? HOLD.rotation : [0, 0, 0]} scale={up ? HOLD.scale : 1}>
+    <group position={up ? (pose === 'self' ? HOLD_SELF.position : HOLD.position) : [0, 0.755, 0]} rotation={up ? (pose === 'self' ? HOLD_SELF.rotation : HOLD.rotation) : [0, 0, 0]} scale={up ? HOLD.scale : 1}>
       {/* The forearms. Each comes up out of the dark from behind its own grip:
           the right to the wrist under the stock, the left across to the wrist
           under the fore-end. They used to run along the gun's own line, which
@@ -256,6 +256,20 @@ function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false, rest = 
  * table. Earlier numbers aimed the axis near the eye itself, which put the
  * butt's end cap in the middle of the frame as the largest shape in it. */
 export const HOLD = { position: [-0.72, 0.78, 0.22], rotation: [-0.235, 0.355, 0] };
+
+/* The other hold: the shot at yourself.
+ *
+ * His spec: the hand takes the weapon off the table, brings it right up under
+ * the face, and the muzzle is in frame - the same hand, the same grip, a
+ * different place for the gun. So this is the same assembly with its own
+ * transform, not a second weapon: closer to the eye, turned so the barrel comes
+ * back toward the player instead of across the table, and low enough that the
+ * muzzle sits in the lower middle of the frame rather than over the opponent. */
+export const HOLD_SELF = { position: [-0.22, 0.62, 1.02], rotation: [1.05, 0.12, 0.06] };
+/* NOT IN USE YET. The self-shot pose above is a first guess and it does not put
+ * the muzzle in frame: three tries at the numbers and it reads off-screen, so
+ * the seat's own group transform has to be read properly before it is chosen
+ * between. Until then both shots use HOLD, which is what shipped before. */
 
 /* His rejection of the old pose, 01:29: the hand has to come at the weapon from
  * the side and wrap it, the way the dealer's does, not sit on it from behind.
@@ -823,6 +837,9 @@ export function DuelSeatView({
   const far = useMemo(() => seatAnchor(1 - seat, table), [seat, table]);
   /* whose weapon is up right now, if anyone's: the shot event decides */
   const raised = useRaisedWeapon(shot, seat);
+  /* which way the shot went decides which hold: across the table at the other
+     player, or up under your own face */
+  const selfAim = !!(shot && (shot.target === 'self' || shot.at === 'self'));
   const autoSwing = useDamageSwing(life);
   const swing = swingT == null ? autoSwing : { seat: swingSeat };
   const counterAt = counterAtProp || COUNTER_AT;
@@ -847,7 +864,7 @@ export function DuelSeatView({
               position={[anchor.position[0] - DUEL_SPOT.x, 0, anchor.position[2] - DUEL_SPOT.z]}
               rotation={[0, anchor.facing, 0]}
             >
-              <WeaponHands tint="#9a7558" up={raised === 'mine'} />
+              <WeaponHands tint="#9a7558" up={raised === 'mine'} pose="aim" />
             </group>
           )}
           {life && (

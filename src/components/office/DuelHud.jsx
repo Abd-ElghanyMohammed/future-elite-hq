@@ -73,29 +73,6 @@ export function useItemCard(match) {
   return card;
 }
 
-/* The small plate: the round, the score, both healths. */
-function Plate({ match }) {
-  const seats = match.seats || [];
-  const you = match.you;
-  if (you === null || you === undefined) return null;
-  const me = seats[you] || {};
-  const them = seats[1 - you] || {};
-  return (
-    <div className="duel-plate" aria-label="Match">
-      <div className="duel-plate-round">ROUND {match.round}</div>
-      <div className="duel-plate-score">
-        {match.roundWins[you]}<span>–</span>{match.roundWins[1 - you]}
-      </div>
-      <div className="duel-plate-hp">
-        <span className="duel-plate-me">YOU {me.hp ?? '–'}/{me.hpMax ?? '–'}</span>
-        <span className="duel-plate-them">
-          {them.name || 'THEM'} {them.hp ?? '–'}/{them.hpMax ?? '–'}
-        </span>
-      </div>
-    </div>
-  );
-}
-
 /* The end of the match: five counters and a headline, in white caps. */
 function Stats({ match }) {
   const you = match.you;
@@ -167,7 +144,6 @@ export default function DuelHud({ match = null, lastEvent = null }) {
           <div className="duel-card-line">{copy[1]}</div>
         </div>
       )}
-      {match.phase === 'playing' && <Plate match={match} />}
       {match.phase === 'over' && <Stats match={match} />}
       {flash > 0 && <div className="duel-flash" key={flash} />}
     </div>

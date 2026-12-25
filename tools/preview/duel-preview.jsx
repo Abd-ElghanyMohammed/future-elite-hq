@@ -18,7 +18,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Canvas, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import DuelSeatView, { DuelStandingView, HOLD, GRIP_R, GRIP_L } from '../../src/components/office/DuelSeat.jsx';
+import DuelSeatView, { DuelStandingView, HOLD, HOLD_SELF, GRIP_R, GRIP_L } from '../../src/components/office/DuelSeat.jsx';
 import DuelRoom from '../../src/components/office/DuelRoom.jsx';
 import DuelHud from '../../src/components/office/DuelHud.jsx';
 import DuelShack from '../../src/components/office/DuelShack.jsx';
@@ -38,6 +38,17 @@ if (holdParam) {
   if (v.length >= 5 && v.every((n) => Number.isFinite(n))) {
     HOLD.position = [v[0], v[1], v[2]];
     HOLD.rotation = [v[3], v[4], 0];
+  }
+}
+
+/* ?holdself=x,y,z,rx,ry,rz - the same override for the shot at yourself, so the
+ * second hold can be judged without editing HOLD_SELF and rebuilding. */
+const holdSelfParam = params.get('holdself');
+if (holdSelfParam) {
+  const v = holdSelfParam.split(',').map(Number);
+  if (v.length >= 6 && v.every((n) => Number.isFinite(n))) {
+    HOLD_SELF.position = [v[0], v[1], v[2]];
+    HOLD_SELF.rotation = [v[3], v[4], v[5]];
   }
 }
 
@@ -175,7 +186,7 @@ function HoldView({ seat }) {
     const id = setInterval(() => {
       n += 1;
       document.title = `hold ${n}`;
-      setShot({ kind: 'shot', by: seat, at: Date.now(), n });
+      setShot({ kind: 'shot', by: seat, at: Date.now(), n, target: params.get('at') || 'other' });
     }, 300);
     return () => clearInterval(id);
   }, [seat]);

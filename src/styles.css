@@ -1350,7 +1350,9 @@ main { height: 100%; }
    reads as its frame. Nothing here catches the pointer: the table is the game. */
 .duel-hud { position: absolute; inset: 0; z-index: 23; pointer-events: none; }
 .duel-card {
-  position: absolute; left: 50%; top: 36%; transform: translateX(-50%);
+  /* Below the table, never over it: the action line used to sit at 36% of the
+     frame, which is the middle of the felt, and it cut across the items. */
+  position: absolute; left: 50%; bottom: 7%; transform: translateX(-50%);
   width: min(560px, 84vw); text-align: center;
   font-family: 'Oswald', 'Barlow Condensed', 'Arial Narrow', 'Helvetica Neue', sans-serif;
 }
