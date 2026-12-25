@@ -20,7 +20,6 @@ import * as THREE from 'three';
 import { DUEL_DOOR, DUEL_SPOT, seatAnchor } from '../../office/duelPlan.js';
 import DuelRoom from './DuelRoom.jsx';
 import { useDuelModel } from '../../office/duelModels.js';
-import { useHands } from '../../office/duelHands.js';
 import { useRig } from '../../office/duelRig.js';
 import { useFace } from '../../office/duelFace.js';
 import { RoundedBox } from '@react-three/drei';
@@ -255,7 +254,7 @@ function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false, rest = 
  * frame - so the weapon reads as held toward the dealer, not laid on the
  * table. Earlier numbers aimed the axis near the eye itself, which put the
  * butt's end cap in the middle of the frame as the largest shape in it. */
-export const HOLD = { position: [-0.15, 1.20, 0.35], rotation: [-0.052, 0.08, 0], scale: 0.9 };
+export const HOLD = { position: [-0.209, 1.052, 0.366], rotation: [-0.577, 0, -0.2164], scale: 0.9 };
 
 /* The other hold: the shot at yourself.
  *
@@ -646,6 +645,7 @@ function HeldRig({ pose }) {
     if (!rig || !weapon) return;
     const palm = rig.right.getObjectByName('palm');
     if (!palm) return;
+    weapon.name = 'heldWeapon';
     palm.add(weapon);
     weapon.position.set(...GRIP_IN_PALM.position);
     weapon.quaternion.set(...GRIP_IN_PALM.quaternion);
@@ -662,39 +662,11 @@ function HeldRig({ pose }) {
 }
 
 function HeldHands({ tint = '#c9c0b4' }) {
-  const hands = useHands();
-  /* The modelled pair, parented to the weapon's own origin: the clips are
-   * named for the part of the gun each hand closes on (grip_stock_R,
-   * grip_fore_L), so they were authored against the gun in its own place, and
-   * the same offset that puts the gun where the hold wants it puts the hands
-   * on it. Nothing is solved for by hand here.
-   *
-   * The built hands below are the fallback for a file that does not load. They
-   * are what every frame drew until now, because the GLB path sat behind a dead
-   * branch - a rounded box with capsules on it reads as a pale block at this
-   * scale, which is what it was. */
-  if (hands) {
-    /* useHands gives the two rigs themselves - rig_R posed on the stock wrist
-     * and rig_L on the fore-end - not a group, so each is placed on its own.
-     * Both sit at the weapon's own origin, which is the origin the clips were
-     * authored against, so they take the same offset the gun takes. */
-    /* Measured, not tuned: both rigs arrive at the same point, x 0.092,
-     * y 0.055, z 0.868 in the hold's frame - the clips pose the fingers and
-     * nothing else, so the rigs carry no placement of their own. Each is moved
-     * by the difference between that point and the section it closes on: the
-     * stock wrist at x 0.108, y 0.029, z 0.70 for the right hand, the fore-end
-     * at x 0.09, y -0.0005, z 0.97 for the left. */
-    return (
-      <group position={HELD_SHOTGUN}>
-        <group position={[0.016, -0.026, -0.168]}>
-          <primitive object={hands.right} />
-        </group>
-        <group position={[0, -0.056, 0.102]}>
-          <primitive object={hands.left} />
-        </group>
-      </group>
-    );
-  }
+  /* The fallback, and only the fallback: the raised weapon is carried by the
+   * rigged hand (HeldRig), so nothing here loads a hand file. This used to
+   * fetch hands.glb and put the modelled pair on the gun, which meant every
+   * frame pulled two hand files - the rig and the old one - and the old one
+   * was never drawn. The built fists are what draw if the rig fails. */
   return (
     <>
       <Fist section={SECTIONS.stock} tint={tint} />
@@ -826,6 +798,228 @@ function PickProbe() {
           out.gunBox = [gb.min.toArray().map((n) => Number(n.toFixed(2))), gb.max.toArray().map((n) => Number(n.toFixed(2)))];
         }
       }
+      return out;
+    };
+    /* __aim - solve the hold instead of typing it. The weapon is a child of
+     * the palm now, so the hold transform places the HAND and the barrel goes
+     * wherever the bone points it. This puts the stock end at a point in front
+     * of the eye and turns the barrel's own axis onto the line from there to
+     * the other player's head, so the weapon is aimed at the opponent by
+     * construction and the only numbers left are where the stock sits. */
+    window.__aim = (o = {}) => {
+      const g = scene.getObjectByName('weaponHold');
+      if (!g) return { error: 'no weapon up' };
+      const palm = scene.getObjectByName('palm');
+      const gun = palm && (palm.getObjectByName('heldWeapon') || palm.getObjectByName('shotgun'));
+      if (!gun) return { error: 'no gun on the palm', kids: palm ? palm.children.map((k) => k.name || k.type) : [] };
+      g.updateMatrixWorld(true);
+      const parent = g.parent;
+      parent.updateMatrixWorld(true);
+      /* the gun's own long axis, measured in its own frame, then carried out
+       * into the world by its rotation - the world AABB would hand back a
+       * diagonal and aim the weapon at nothing */
+      const wb = new THREE.Box3().setFromObject(gun);
+      const lb = new THREE.Box3();
+      for (let i = 0; i < 8; i += 1) {
+        const c = new THREE.Vector3(
+          i & 1 ? wb.max.x : wb.min.x,
+          i & 2 ? wb.max.y : wb.min.y,
+          i & 4 ? wb.max.z : wb.min.z,
+        );
+        lb.expandByPoint(gun.worldToLocal(c));
+      }
+      const size = lb.getSize(new THREE.Vector3());
+      const axis = size.x >= size.y && size.x >= size.z ? new THREE.Vector3(1, 0, 0)
+        : size.y >= size.z ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(0, 0, 1);
+      const gunQ = gun.getWorldQuaternion(new THREE.Quaternion());
+      const dir = axis.clone().applyQuaternion(gunQ).normalize();
+      const centre = lb.getCenter(new THREE.Vector3()).applyMatrix4(gun.matrixWorld);
+      const half = axis.dot(size) * 0.5;
+      const endA = centre.clone().addScaledVector(dir, half);
+      const endB = centre.clone().addScaledVector(dir, -half);
+      /* the stock end is the one nearer the eye; the muzzle is the other */
+      const near = endA.z > endB.z ? endA : endB;
+      const far = endA.z > endB.z ? endB : endA;
+      const S0 = near.clone();
+      const D = far.clone().sub(near).normalize();
+      const camLocal = new THREE.Vector3(o.right ?? 0.2, o.down ?? -0.3, -(o.out ?? 0.45));
+      const S = camera.localToWorld(camLocal.clone());
+      const T = new THREE.Vector3(o.tx ?? 0, o.ty ?? 1.29, o.tz ?? -21.15);
+      const Dt = T.clone().sub(S).normalize();
+      const rot = new THREE.Quaternion().setFromUnitVectors(D, Dt);
+      const M = new THREE.Matrix4()
+        .makeTranslation(S.x, S.y, S.z)
+        .multiply(new THREE.Matrix4().makeRotationFromQuaternion(rot))
+        .multiply(new THREE.Matrix4().makeTranslation(-S0.x, -S0.y, -S0.z))
+        .multiply(g.matrixWorld);
+      const local = new THREE.Matrix4().copy(parent.matrixWorld).invert().multiply(M);
+      const pos = new THREE.Vector3();
+      const quat = new THREE.Quaternion();
+      const scl = new THREE.Vector3();
+      local.decompose(pos, quat, scl);
+      g.position.copy(pos);
+      g.quaternion.copy(quat);
+      g.scale.copy(scl);
+      g.updateMatrixWorld(true);
+      /* write the solved numbers back into the exported hold, so the next
+       * render - the shot is re-fired every 300 ms - keeps them instead of
+       * snapping back to whatever was written in the file */
+      const e = new THREE.Euler().setFromQuaternion(quat, 'XYZ');
+      HOLD.position = pos.toArray();
+      HOLD.rotation = [e.x, e.y, e.z];
+      HOLD.scale = scl.x;
+      const out = {
+        hold: pos.toArray().map((n) => Number(n.toFixed(3))),
+        euler: [e.x, e.y, e.z].map((n) => Number(n.toFixed(4))),
+        quat: quat.toArray().map((n) => Number(n.toFixed(4))),
+        scale: scl.toArray().map((n) => Number(n.toFixed(3))),
+        stock: S0.toArray().map((n) => Number(n.toFixed(2))),
+        muzzle: far.toArray().map((n) => Number(n.toFixed(2))),
+        barrel: D.toArray().map((n) => Number(n.toFixed(3))),
+      };
+      const ndc = far.clone().project(camera);
+      out.muzzleScreen = [Number(((ndc.x * 0.5 + 0.5) * window.innerWidth).toFixed(0)),
+        Number(((-ndc.y * 0.5 + 0.5) * window.innerHeight).toFixed(0))];
+      out.targetScreen = (() => {
+        const n = T.clone().project(camera);
+        return [Number(((n.x * 0.5 + 0.5) * window.innerWidth).toFixed(0)),
+          Number(((-n.y * 0.5 + 0.5) * window.innerHeight).toFixed(0))];
+      })();
+      return out;
+    };
+    /* __aim2 - reproduce a known-good frame instead of inventing a hold.
+     * Given where the stock and the muzzle sat on screen in a frame that was
+     * right, it puts those two ends back on those two rays and turns the
+     * weapon's own axis between them, so the barrel lands exactly where it did
+     * and nothing is guessed. */
+    window.__aim2 = (o = {}) => {
+      const g = scene.getObjectByName('weaponHold');
+      if (!g) return { error: 'no weapon up' };
+      const palm = scene.getObjectByName('palm');
+      const gun = palm && (palm.getObjectByName('heldWeapon') || palm.getObjectByName('shotgun'));
+      if (!gun) return { error: 'no gun on the palm' };
+      const parent = g.parent;
+      const W = window.innerWidth;
+      const H = window.innerHeight;
+      const ray = (px, py) => new THREE.Vector3((px / W) * 2 - 1, -(py / H) * 2 + 1, 0.5)
+        .unproject(camera).sub(camera.position).normalize();
+      const d1 = ray(o.sx ?? 887, o.sy ?? 668);
+      const d2 = ray(o.mx ?? 785, o.my ?? 465);
+      const a = o.dist ?? 0.45;
+      const P1 = camera.position.clone().addScaledVector(d1, a);
+      const scr = (v) => {
+        const n = v.clone().project(camera);
+        return [Math.round((n.x * 0.5 + 0.5) * W), Math.round((-n.y * 0.5 + 0.5) * H)];
+      };
+      /* measure the gun's two ends in the world, from its own long axis */
+      const measure = () => {
+        g.updateMatrixWorld(true);
+        parent.updateMatrixWorld(true);
+        /* the gun's own box, from its geometry, not the world AABB turned
+         * back into local space - that inflated the length by the rotation
+         * and made the ends land outside the weapon */
+        const lb = new THREE.Box3();
+        const inv = new THREE.Matrix4().copy(gun.matrixWorld).invert();
+        gun.traverse((o2) => {
+          if (!o2.isMesh || !o2.geometry) return;
+          if (!o2.geometry.boundingBox) o2.geometry.computeBoundingBox();
+          const bb = o2.geometry.boundingBox;
+          const rel = new THREE.Matrix4().multiplyMatrices(inv, o2.matrixWorld);
+          for (let i = 0; i < 8; i += 1) {
+            const c = new THREE.Vector3(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z);
+            lb.expandByPoint(c.applyMatrix4(rel));
+          }
+        });
+        const size = lb.getSize(new THREE.Vector3());
+        const axis = size.x >= size.y && size.x >= size.z ? new THREE.Vector3(1, 0, 0)
+          : size.y >= size.z ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(0, 0, 1);
+        const gunQ = gun.getWorldQuaternion(new THREE.Quaternion());
+        const dir = axis.clone().applyQuaternion(gunQ).normalize();
+        const centre = lb.getCenter(new THREE.Vector3()).applyMatrix4(gun.matrixWorld);
+        const half = axis.dot(size) * 0.5;
+        const eA = centre.clone().addScaledVector(dir, half);
+        const eB = centre.clone().addScaledVector(dir, -half);
+        return { near: eA.z > eB.z ? eA : eB, far: eA.z > eB.z ? eB : eA, size };
+      };
+      let m = measure();
+      let b = 0;
+      /* apply, then measure again and correct: the first pass can only be
+       * right if every frame in the chain is what the maths assumed, and this
+       * reports what actually landed instead of trusting the arithmetic */
+      for (let it = 0; it < 4; it += 1) {
+        const L = m.near.distanceTo(m.far);
+        const u = P1.clone().sub(camera.position);
+        const bq = u.dot(d2);
+        const disc = bq * bq - (u.lengthSq() - L * L);
+        if (disc < 0) return { error: 'no barrel length fits those two points', L, a, it };
+        const r = Math.sqrt(disc);
+        const cands = [bq - r, bq + r].filter((v) => v > a && v > 0);
+        if (!cands.length) return { error: 'no forward solution', L, a, it };
+        b = Math.min(...cands);
+        const P2 = camera.position.clone().addScaledVector(d2, b);
+        const Dt = P2.clone().sub(P1).normalize();
+        const D = m.far.clone().sub(m.near).normalize();
+        const rot = new THREE.Quaternion().setFromUnitVectors(D, Dt);
+        const M = new THREE.Matrix4()
+          .makeTranslation(P1.x, P1.y, P1.z)
+          .multiply(new THREE.Matrix4().makeRotationFromQuaternion(rot))
+          .multiply(new THREE.Matrix4().makeTranslation(-m.near.x, -m.near.y, -m.near.z))
+          .multiply(g.matrixWorld);
+        const local = new THREE.Matrix4().copy(parent.matrixWorld).invert().multiply(M);
+        const pos = new THREE.Vector3();
+        const quat = new THREE.Quaternion();
+        const scl = new THREE.Vector3();
+        local.decompose(pos, quat, scl);
+        g.position.copy(pos);
+        g.quaternion.copy(quat);
+        g.scale.copy(scl);
+        const e = new THREE.Euler().setFromQuaternion(quat, 'XYZ');
+        HOLD.position = pos.toArray();
+        HOLD.rotation = [e.x, e.y, e.z];
+        HOLD.scale = scl.x;
+        m = measure();
+        const err = Math.hypot(scr(m.near)[0] - (o.sx ?? 887), scr(m.near)[1] - (o.sy ?? 668));
+        if (err < 2) break;
+      }
+      return {
+        L: Number(m.near.distanceTo(m.far).toFixed(3)),
+        stockScreen: scr(m.near), muzzleScreen: scr(m.far),
+        target: [o.sx ?? 887, o.sy ?? 668, o.mx ?? 785, o.my ?? 465],
+        hold: HOLD.position.map((n) => Number(n.toFixed(3))),
+        euler: HOLD.rotation.map((n) => Number(n.toFixed(4))),
+        scale: Number(HOLD.scale.toFixed(3)),
+      };
+    };
+    window.__shadowoff = () => {
+      const palm = scene.getObjectByName('palm');
+      const gun = palm && (palm.getObjectByName('heldWeapon') || palm.getObjectByName('shotgun'));
+      if (!gun) return { error: 'no gun' };
+      let n = 0;
+      gun.traverse((o2) => { if (o2.isMesh) { o2.receiveShadow = false; o2.castShadow = false; n += 1; } });
+      return { cleared: n };
+    };
+    window.__mat = () => {
+      const palm = scene.getObjectByName('palm');
+      const gun = palm && (palm.getObjectByName('heldWeapon') || palm.getObjectByName('shotgun'));
+      const out = { kids: palm ? palm.children.map((k) => k.name || k.type) : [] };
+      if (gun) {
+        out.gun = [];
+        gun.traverse((o2) => {
+          if (!o2.isMesh) return;
+          const m = o2.material;
+          out.gun.push({
+            name: o2.name, type: o2.type, mat: m && m.type, matName: m && m.name,
+            colour: m && m.color ? '#' + m.color.getHexString() : null,
+            map: !!(m && m.map), metal: m && m.metalness, rough: m && m.roughness,
+            emissive: m && m.emissive ? '#' + m.emissive.getHexString() : null,
+            lights: m && m.lights,
+          });
+        });
+      }
+      out.sceneHands = [];
+      scene.traverse((o2) => {
+        if (/hand|rig|shotgun/i.test(o2.name || '')) out.sceneHands.push(`${o2.name}:${o2.type}`);
+      });
       return out;
     };
     window.__pick = (sx, sy) => {
