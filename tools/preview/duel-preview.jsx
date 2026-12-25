@@ -28,6 +28,14 @@ import { AZIMUTH, ELEVATION, cameraOffset } from '../../src/office/layout.js';
 import '../../src/styles.css';
 
 const params = new URLSearchParams(location.search);
+
+/* ?fxhold=1 holds the muzzle flash and the kick at their peak, because the
+ * headless renderer paints a frame every few seconds and both live a fraction
+ * of one. Dev only: it never reaches the app. */
+if (params.get('fxhold') === '1') {
+  window.__flashHoldUntil = Date.now() + 1e9;
+  window.__kickHoldUntil = Date.now() + 1e9;
+}
 const state = params.get('state') || 'play';
 
 /* ?hold=x,y,z,rx,ry - move the raised weapon from the query while judging the
@@ -196,7 +204,10 @@ function HoldView({ seat }) {
       /* ?shell=live|blank attaches the shell the server would have drawn, which
        * is what the flash, the sound and the hit reaction key off; without it
        * the event is not a resolution and nothing fires */
-      setShot({ kind: 'shot', by: seat, at: Date.now(), n, target: params.get('at') || 'other', shell: params.get('shell') || null });
+      /* at is the protocol's own word for the target - self or other - and the
+       * moment goes in sent; the harness used to put a timestamp in at, which
+       * made every shot look like it was aimed at the other seat */
+      setShot({ kind: 'shot', by: seat, at: params.get('at') || 'other', sent: Date.now(), n, target: params.get('at') || 'other', shell: params.get('shell') || null });
     }, Number(params.get('gap') || 300));
     return () => clearInterval(id);
   }, [seat]);

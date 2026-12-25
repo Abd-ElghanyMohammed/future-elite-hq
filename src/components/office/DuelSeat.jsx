@@ -733,6 +733,15 @@ function HeldRig({ pose, pickupAt = null, shot = null }) {
     held.scale.set(1, 1, 1);
     host.add(held);
     gunRef.current = held.getObjectByName('shotgun');
+    /* A marker at the muzzle, so anything that needs to know where the barrel
+     * points - a probe, a capture - can read one world position instead of
+     * re-deriving the weapon's frame. It is an empty object: it draws nothing. */
+    if (gunRef.current && !gunRef.current.getObjectByName('muzzleTip')) {
+      const tip = new THREE.Object3D();
+      tip.name = 'muzzleTip';
+      tip.position.set(...MUZZLE_IN_GUN);
+      gunRef.current.add(tip);
+    }
   }, [held]);
   /* Only a resolved shot moves the weapon. The event carries the shell the
    * server drew; without that field it is not a resolution and nothing fires. */
@@ -749,7 +758,11 @@ function HeldRig({ pose, pickupAt = null, shot = null }) {
     const rec = recoilRef.current;
     if (rec) {
       const k = kick.current.start < 0 ? 0 : Math.max(0, 1 - (now - kick.current.start) / RECOIL_MS);
-      const ease = k * k * (3 - 2 * k);
+      /* __kickHoldUntil is a capture hook, like the flash one: it holds the
+       * kick at its peak so a renderer painting a frame every few seconds can
+       * still catch it */
+      const kickHold = (typeof window !== 'undefined' && window.__kickHoldUntil) || 0;
+      const ease = now < kickHold ? 1 : k * k * (3 - 2 * k);
       rec.position.set(0, ease * RECOIL_UP * 0.35, ease * RECOIL_BACK);
       rec.rotation.set(-ease * RECOIL_UP, 0, 0);
       if (now > kick.current.until) {
@@ -919,25 +932,38 @@ function useDamageSwing(life) {
 const HIT_MS = 260;
 
 function HitBurst({ seat, shot, far }) {
+  const { camera } = useThree();
   const ref = useRef(null);
   const lit = useRef({ start: -1 });
   const seen = useRef(null);
   useEffect(() => {
     if (!shot || shot.kind !== 'shot' || shot === seen.current) return;
     seen.current = shot;
+    /* a blank fires nothing here: the burst is for damage, and only a live shell
+     * does damage */
     if (shot.shell !== 'live') return;
     const by = Number(shot.by);
-    const target = shot.at === 'self' ? by : 1 - by;
-    if (target === Number(seat)) return;
-    lit.current = { start: performance.now() };
+    /* the event names the target as self or other, which is the protocol's own
+     * word for it; the harness has its own shape and is read as a fallback */
+    const at = shot.at === 'self' || shot.at === 'other' ? shot.at : shot.target;
+    const target = at === 'self' ? by : 1 - by;
+    lit.current = { start: performance.now(), mine: target === Number(seat) };
   }, [shot, seat]);
   useFrame(() => {
     const g = ref.current;
     if (!g) return;
+    /* where the damage landed: on my own seat it is at my own head, which in
+     * this first-person view is just in front of the eye and low; on the other
+     * seat it is at head height over the far anchor */
+    if (lit.current.mine) {
+      g.position.copy(camera.localToWorld(new THREE.Vector3(0.02, -0.26, -0.42)));
+    } else {
+      g.position.set(far.position[0], 1.29, far.position[2]);
+    }
     const age = lit.current.start < 0 ? 1 : (performance.now() - lit.current.start) / HIT_MS;
     if (age >= 1) {
       if (g.visible) g.visible = false;
-      lit.current = { start: -1 };
+      lit.current = { start: -1, mine: false };
       return;
     }
     g.visible = true;
@@ -946,9 +972,8 @@ function HitBurst({ seat, shot, far }) {
       if (c.material && c.material.transparent) c.material.opacity = 0.85 * (1 - age);
     });
   });
-  const pos = [far.position[0], 1.29, far.position[2]];
   return (
-    <group name="hitBurst" ref={ref} position={pos} visible={false}>
+    <group name="hitBurst" ref={ref} position={[far.position[0], 1.29, far.position[2]]} visible={false}>
       <mesh>
         <sphereGeometry args={[0.075, 10, 8]} />
         <meshBasicMaterial color="#8e1b18" transparent opacity={0.85} toneMapped={false} />
@@ -1133,6 +1158,16 @@ function PickProbe() {
       }
       out.gripTime = GRIP_TIME;
       return out;
+    };
+    window.__muzzle = () => {
+      const tip = scene.getObjectByName('muzzleTip');
+      if (!tip) return null;
+      const w = tip.getWorldPosition(new THREE.Vector3());
+      const n = w.clone().project(camera);
+      return {
+        world: w.toArray().map((q2) => Number(q2.toFixed(4))),
+        pixel: [Number(((n.x * 0.5 + 0.5) * window.innerWidth).toFixed(1)), Number(((-n.y * 0.5 + 0.5) * window.innerHeight).toFixed(1))],
+      };
     };
     window.__fx = () => {
       const fl = scene.getObjectByName('weaponHold');
