@@ -248,13 +248,20 @@ function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false }) {
  * butt's end cap in the middle of the frame as the largest shape in it. */
 export const HOLD = { position: [-0.72, 0.78, 0.22], rotation: [-0.235, 0.355, 0] };
 
-export const GRIP_R = { position: [0.09, 0.062, 0.628], rotation: [Math.PI / 2, 0, 0] };
+/* His rejection of the old pose, 01:29: the hand has to come at the weapon from
+ * the side and wrap it, the way the dealer's does, not sit on it from behind.
+ * The old turn put the back of the glove at the player and the palm into the far
+ * face, so the fingers crossed the top and the hand read as laid on the gun.
+ * This turn rolls the hand a quarter about the weapon's length: the palm goes on
+ * the stock's near side face, the fingers rise past it and curl over the top,
+ * and the wrist drops out of frame under the gun. */
+export const GRIP_R = { position: [0.115, 0.06, 0.70], rotation: [Math.PI / 2, 0, -Math.PI / 2] };
 /* The support hand, on the fore-end. Same rotation as the lead hand so both
  * backs face the player and both read the same way; the left rig is the mirror
  * of the right, so the same turn gives a mirrored grip - fingers over the top
  * and round the far side, thumb on the near side. Placed in the hold's own
  * frame, so it follows the weapon's yaw instead of being posed before it. */
-export const GRIP_L = { position: [0.09, 0.034, 0.926], rotation: [Math.PI / 2, 0, 0] };
+export const GRIP_L = { position: [0.065, 0.05, 0.975], rotation: [Math.PI / 2, 0, -Math.PI / 2] };
 
 function CodeHands({ tint = '#8d6a52' }) {
   return (

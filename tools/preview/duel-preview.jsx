@@ -18,7 +18,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Canvas, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import DuelSeatView, { DuelStandingView, HOLD } from '../../src/components/office/DuelSeat.jsx';
+import DuelSeatView, { DuelStandingView, HOLD, GRIP_R, GRIP_L } from '../../src/components/office/DuelSeat.jsx';
 import DuelRoom from '../../src/components/office/DuelRoom.jsx';
 import DuelHud from '../../src/components/office/DuelHud.jsx';
 import DuelShack from '../../src/components/office/DuelShack.jsx';
@@ -39,6 +39,17 @@ if (holdParam) {
     HOLD.position = [v[0], v[1], v[2]];
     HOLD.rotation = [v[3], v[4], 0];
   }
+}
+
+/* ?grip=rx,ry,rz[,x,y,z] and ?gripL=... - turn the hands about the weapon while
+ * judging the seat camera, so a pose can be tried without editing the component. */
+for (const [key, grip] of [['grip', GRIP_R], ['gripL', GRIP_L]]) {
+  const raw = params.get(key);
+  if (!raw) continue;
+  const v = raw.split(',').map(Number);
+  if (v.length < 3 || !v.every((n) => Number.isFinite(n))) continue;
+  grip.rotation = [v[0], v[1], v[2]];
+  if (v.length >= 6) grip.position = [v[3], v[4], v[5]];
 }
 
 const match = {
