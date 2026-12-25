@@ -176,8 +176,11 @@ export default function Login({ onLogin, error, busy, hint, mood = null }) {
     el.volume = 0.3;
     try { localStorage.setItem(MUTE_KEY, muted ? '1' : '0'); } catch { /* private mode */ }
     if (muted) { el.pause(); return undefined; }
+    /* started on the first touch or key, and not before: play() is what makes
+     * the browser fetch the file, so calling it on mount downloads 408 KB for
+     * a login screen nobody has touched - and autoplay would be refused
+     * anyway on most browsers */
     const go = () => { if (el.paused) el.play().catch(() => {}); };
-    go();
     window.addEventListener('pointerdown', go, { once: true });
     window.addEventListener('keydown', go, { once: true });
     return () => {
@@ -316,7 +319,9 @@ export default function Login({ onLogin, error, busy, hint, mood = null }) {
       >
         {muted ? 'Muted' : 'Music'}
       </button>
-      <audio ref={musicRef} src={musicClip} loop preload="auto" />
+      {/* nothing is fetched until the first gesture starts it: the track is
+          408 KB and a login that is never touched should cost nothing */}
+      <audio ref={musicRef} src={musicClip} loop preload="none" />
     </div>
   );
 }
