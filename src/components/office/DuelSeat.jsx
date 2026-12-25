@@ -663,7 +663,38 @@ function CameraHeld({ tint }) {
 
 function HeldHands({ tint = '#c9c0b4' }) {
   const hands = useHands();
-  if (false && !hands) return <CodeHands tint={tint} />;
+  /* The modelled pair, parented to the weapon's own origin: the clips are
+   * named for the part of the gun each hand closes on (grip_stock_R,
+   * grip_fore_L), so they were authored against the gun in its own place, and
+   * the same offset that puts the gun where the hold wants it puts the hands
+   * on it. Nothing is solved for by hand here.
+   *
+   * The built hands below are the fallback for a file that does not load. They
+   * are what every frame drew until now, because the GLB path sat behind a dead
+   * branch - a rounded box with capsules on it reads as a pale block at this
+   * scale, which is what it was. */
+  if (hands) {
+    /* useHands gives the two rigs themselves - rig_R posed on the stock wrist
+     * and rig_L on the fore-end - not a group, so each is placed on its own.
+     * Both sit at the weapon's own origin, which is the origin the clips were
+     * authored against, so they take the same offset the gun takes. */
+    /* Measured, not tuned: both rigs arrive at the same point, x 0.092,
+     * y 0.055, z 0.868 in the hold's frame - the clips pose the fingers and
+     * nothing else, so the rigs carry no placement of their own. Each is moved
+     * by the difference between that point and the section it closes on: the
+     * stock wrist at x 0.108, y 0.029, z 0.70 for the right hand, the fore-end
+     * at x 0.09, y -0.0005, z 0.97 for the left. */
+    return (
+      <group position={HELD_SHOTGUN}>
+        <group position={[0.016, -0.026, -0.168]}>
+          <primitive object={hands.right} />
+        </group>
+        <group position={[0, -0.056, 0.102]}>
+          <primitive object={hands.left} />
+        </group>
+      </group>
+    );
+  }
   return (
     <>
       <Fist section={SECTIONS.stock} tint={tint} />
@@ -855,6 +886,18 @@ function PickProbe() {
         scale: s,
         zMin: Number(zMin.toFixed(3)),
         zMax: Number(zMax.toFixed(3)),
+        hands: ['rig_R', 'rig_L'].map((n) => {
+          const o = scene.getObjectByName(n);
+          if (!o) return null;
+          const b = new THREE.Box3().setFromObject(o);
+          const c = b.getCenter(new THREE.Vector3());
+          const size = b.getSize(new THREE.Vector3());
+          return {
+            rig: n,
+            centreHold: g.worldToLocal(c.clone()).toArray().map((v) => Number(v.toFixed(3))),
+            size: size.toArray().map((v) => Number(v.toFixed(3))),
+          };
+        }),
         gunBox: {
           min: lbHold.min.toArray().map((n) => Number(n.toFixed(3))),
           max: lbHold.max.toArray().map((n) => Number(n.toFixed(3))),
