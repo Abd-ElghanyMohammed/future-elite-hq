@@ -20,7 +20,7 @@ import * as THREE from 'three';
 import { DUEL_DOOR, DUEL_SPOT, seatAnchor } from '../../office/duelPlan.js';
 import DuelRoom from './DuelRoom.jsx';
 import { useDuelModel } from '../../office/duelModels.js';
-import { useRig } from '../../office/duelRig.js';
+import { useHeld } from '../../office/duelHeld.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { useFace } from '../../office/duelFace.js';
 import { RoundedBox } from '@react-three/drei';
@@ -692,38 +692,32 @@ const GRIP_L_IN_GUN = {
 const GRIP_FRAME_TIME = 11 / 24;
 
 function HeldRig({ pose, pickupAt = null }) {
-  const rig = useRig({
+  /* One node now: the weapon with both hands already on it, in the hold that was
+   * approved. There is nothing to place - the assembly goes at the weapon
+   * transform and the hands follow. The bind pose is an open hand, so the grip
+   * clips are parked at time 0 to make it a closed one. */
+  const held = useHeld({
     clipRight: pickupAt != null ? 'pickup_R' : pose === 'self' ? 'selfshot_R' : 'grip_stock_R',
     clipLeft: 'grip_fore_L',
-    at: pickupAt != null ? pickupAt : GRIP_FRAME_TIME,
+    at: pickupAt != null ? pickupAt : 0,
   });
-  const weapon = useDuelModel('shotgun');
   const hostRef = useRef(null);
-  /* One frame holds all three: the weapon at its own origin, and the two rigs
-   * at the gun-local transforms above. The weapon is not the hands' parent -
-   * they are siblings in the weapon's frame - which is how the render had it
-   * and what keeps the gun-local numbers meaning what they say. */
   useEffect(() => {
     const host = hostRef.current;
-    if (!host || !rig || !weapon) return;
+    if (!host || !held) return;
     while (host.children.length) host.remove(host.children[0]);
-    weapon.name = 'heldWeapon';
-    weapon.position.set(0, 0, 0);
-    /* the render's weapon runs along y, -y at the muzzle; ours runs along +z,
-     * muzzle forward. A quarter turn about x maps +z onto -y, which is the same
-     * axis convention the two hands are placed in. */
-    weapon.rotation.set(Math.PI / 2, 0, 0);
-    weapon.scale.set(1, 1, 1);
-    host.add(weapon);
-    for (const [obj, spec] of [[rig.right, GRIP_R_IN_GUN], [rig.left, GRIP_L_IN_GUN]]) {
-      obj.position.set(...spec.position);
-      obj.quaternion.set(...spec.quaternion);
-      obj.scale.set(1, 1, 1);
-      host.add(obj);
-    }
-  }, [rig, weapon]);
-  if (!rig || !weapon) return <HeldHands />;
-  return <group ref={hostRef} />;
+    held.position.set(0, 0, 0);
+    held.quaternion.identity();
+    held.scale.set(1, 1, 1);
+    host.add(held);
+  }, [held]);
+  if (!held) return <HeldHands />;
+  /* The hold's rotation was solved for a weapon whose local -y runs to the
+   * muzzle. This file's shotgun runs along +z with the muzzle forward, so the
+   * assembly takes a quarter turn about x to put those two conventions on top
+   * of each other. It is applied here, to the frame around the node, so the
+   * shotgun node itself stays at identity and nothing downstream moves it. */
+  return <group ref={hostRef} rotation={[Math.PI / 2, 0, 0]} />;
 }
 
 function HeldHands({ tint = '#c9c0b4' }) {

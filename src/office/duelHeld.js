@@ -25,7 +25,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 
 /* the file the Blender agent exports; one name, changed here only */
-export const HELD_FILE = 'hands_shotgun';
+export const HELD_FILE = 'duel_hands_hold';
 
 function urlFor(id) {
   return new URL(`${import.meta.env.BASE_URL}models/duel/${id}.glb`, window.location.href).href;
@@ -66,8 +66,9 @@ export function loadHeld() {
  *
  * The action is left applied on purpose: stopping it makes the mixer restore
  * every bone's original transform and the hand snaps back to the bind pose.
- * `at` is the time to hold, or null for the end of the clip. */
-function playAt(scene, rig, clipName, at = null) {
+ * `at` is the time to hold - 0 for the grip as it sits, which is the rest state
+ * of the file - or null for the end of the clip. */
+function playAt(scene, rig, clipName, at = 0) {
   const clip = parsed.animations.find((a) => a.name === clipName);
   if (!clip) return false;
   const mixer = new THREE.AnimationMixer(scene);
@@ -81,7 +82,7 @@ function playAt(scene, rig, clipName, at = null) {
 
 /* A fresh assembly, posed on the clips asked for. One node comes back; the
  * weapon transform goes on it and everything else follows. */
-export function heldInstance({ clipRight = 'grip_stock_R', clipLeft = 'grip_fore_L', at = null } = {}) {
+export function heldInstance({ clipRight = 'grip_stock_R', clipLeft = 'grip_fore_L', at = 0 } = {}) {
   if (!parsed) return null;
   const scene = cloneSkinned(parsed.scene);
   scene.updateMatrixWorld(true);
