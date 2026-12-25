@@ -22,7 +22,21 @@ export default defineConfig({
     emptyOutDir: true,
     chunkSizeWarningLimit: 4000,
     assetsInlineLimit: 4096,
-    rollupOptions: { output: { manualChunks: undefined } },
+    /* three.js and React are the same bytes in every build, so they go in
+     * their own content-hashed files: a new build changes the app chunk and
+     * leaves the vendor files alone, and those are cached forever. Without
+     * this a single chunk carries both and every build invalidates all of it. */
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined;
+          if (id.includes('three')) return 'vendor-three';
+          if (id.includes('react') || id.includes('scheduler')) return 'vendor-react';
+          if (id.includes('agora')) return 'vendor-agora';
+          return 'vendor';
+        },
+      },
+    },
   },
   server: {
     host: '127.0.0.1',
