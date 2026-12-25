@@ -130,7 +130,12 @@ function CodeMask() {
  * member's own out of the near edge, and neither needs a second code path. */
 const SHOT_HOLD_MS = 900;
 
-function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false }) {
+/* rest: whether to draw the player's own hands lying on the felt when the
+ * weapon is down. Off in the seat view - from a camera above the table they
+ * were two unlit slabs and two black bars across the bottom of the frame, not
+ * hands, and the pair of room-side counters is what the eye should find there
+ * instead. */
+function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false, rest = false }) {
   /* The hold: where a first-person weapon is actually seen. The resting hands
    * stay on the felt at the seat's own spot; when the weapon comes up, the
    * whole assembly goes to HOLD - down and to the player's right, the butt
@@ -147,7 +152,7 @@ function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false }) {
       {/* One forearm, and only the lower part of it: it comes up out of the
           bottom of the frame to the wrist and is cut there, so there is no
           elbow and no upper arm in a first-person view. */}
-      {!up && (
+      {!up && rest && (
         <>
           <mesh position={[0.15, 0.01, 0.42]} rotation={[-0.16, 0.14, 0]} castShadow>
             <boxGeometry args={[0.085, 0.085, 0.5]} />
@@ -165,7 +170,7 @@ function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false }) {
           tapered pale cylinder) read as a table leg or a pipe; the hand on its
           own reads as a hand. The glove is capped at the wrist, so nothing
           hollow shows. */}
-      {!up && (
+      {!up && rest && (
         <>
           {/* resting: two hands lying on the felt, close together and low, so
               the near edge of the table cuts them the way your own hands are cut
@@ -325,6 +330,84 @@ function WristCut() {
       <boxGeometry args={WRIST_CUT.size} />
       <meshLambertMaterial color="#0b0c0e" />
     </mesh>
+  );
+}
+
+/* The life counter, in the room rather than over it.
+ *
+ * The life count was a line of text on a plate pinned to the corner of the
+ * screen: it read as an overlay, and the camera could not go to it. His word is
+ * that it belongs in the room - a counter beside each seat, the pair the same
+ * shape and the same light, standing where a swing to it can stop and the number
+ * can be watched coming down.
+ *
+ * So each is a small board on a post, the count painted on both faces by the
+ * same canvas, so it reads from its own seat and from across the table. The
+ * number is drawn, not modelled: a digit is a texture, and a texture redraws
+ * when the count changes without touching the geometry. A short warm lamp sits
+ * over each board so the pair carry their own light and stay legible while the
+ * room around them is dark. */
+const COUNTER_AT = { x: 1.38, z: 1.3 };
+const COUNTER_POST = { w: 0.055, h: 0.8, d: 0.055 };
+const COUNTER_BOARD = { w: 0.3, h: 0.36, d: 0.035 };
+const COUNTER_FACE = { w: 0.24, h: 0.3 };
+/* the board leans back off the post, so a camera looking down the table reads
+ * the number square on instead of edge-on */
+const COUNTER_TILT = -0.34;
+
+function lifeTexture(value, max) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 192;
+  canvas.height = 240;
+  const g = canvas.getContext('2d');
+  g.fillStyle = '#0c0d10';
+  g.fillRect(0, 0, canvas.width, canvas.height);
+  g.strokeStyle = '#3a2f22';
+  g.lineWidth = 6;
+  g.strokeRect(6, 6, canvas.width - 12, canvas.height - 12);
+  g.fillStyle = '#ffd9a0';
+  g.font = 'bold 132px ui-monospace, Menlo, monospace';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(String(value ?? 0), canvas.width / 2, canvas.height / 2 - 18);
+  g.fillStyle = '#7c6a52';
+  g.font = 'bold 30px ui-monospace, Menlo, monospace';
+  g.fillText(`/${max ?? 0}`, canvas.width / 2, canvas.height - 34);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function LifeCounter({ x, z, value, max, facing = 0 }) {
+  const face = useMemo(() => lifeTexture(value, max), [value, max]);
+  useEffect(() => () => face.dispose(), [face]);
+  return (
+    <group position={[x, 0, z]} rotation={[0, facing, 0]}>
+      <mesh position={[0, COUNTER_POST.h / 2, 0]} castShadow>
+        <boxGeometry args={[COUNTER_POST.w, COUNTER_POST.h, COUNTER_POST.d]} />
+        <meshLambertMaterial color="#1a1b1e" />
+      </mesh>
+      <group position={[0, COUNTER_POST.h + COUNTER_BOARD.h / 2, 0]} rotation={[COUNTER_TILT, 0, 0]}>
+        <mesh castShadow>
+          <boxGeometry args={[COUNTER_BOARD.w, COUNTER_BOARD.h, COUNTER_BOARD.d]} />
+          <meshLambertMaterial color="#2a2118" />
+        </mesh>
+        {[1, -1].map((side) => (
+          <mesh key={`face${side}`} position={[0, 0, side * (COUNTER_BOARD.d / 2 + 0.002)]} rotation={[0, side > 0 ? 0 : Math.PI, 0]}>
+            <planeGeometry args={[COUNTER_FACE.w, COUNTER_FACE.h]} />
+            <meshBasicMaterial map={face} toneMapped={false} />
+          </mesh>
+        ))}
+      </group>
+      <pointLight
+        position={[0, COUNTER_POST.h + COUNTER_BOARD.h + 0.06, 0.18]}
+        intensity={1.6}
+        distance={1.6}
+        decay={2}
+        color="#ffd9a0"
+      />
+    </group>
   );
 }
 
@@ -553,6 +636,15 @@ export function DuelSeatView({
   panel = null,
   shot = null,
   items = ['beer', 'cigarettes', 'glass', 'saw'],
+  /* the two life counts, seat 0 first, and their maximum: drawn on the boards
+     beside the seats, not on the plate over the screen */
+  life = null,
+  lifeMax = null,
+  counterAt = null,
+  /* a camera to use instead of the seat's own, for the raised framing */
+  cam = null,
+  lookAt = null,
+  fov = null,
 }) {
   /* the anchor of the table this match claimed, not the room's middle */
   const anchor = useMemo(() => seatAnchor(seat, table), [seat, table]);
@@ -566,13 +658,13 @@ export function DuelSeatView({
       <Canvas
         dpr={[1, 2]}
         shadows
-        camera={{ position: anchor.camera, fov: 52, near: 0.05, far: 200 }}
+        camera={{ position: cam || anchor.camera, fov: fov || 70, near: 0.05, far: 200 }}
         gl={{ antialias: true }}
       >
-        <SeatAim anchor={anchor} />
+        <SeatAim anchor={{ ...anchor, ...(cam ? { camera: cam } : {}), ...(lookAt ? { lookAt } : {}) }} />
         <color attach="background" args={['#0b0d10']} />
         <ambientLight intensity={0.32} />
-        <DuelRoom items={items} over={over} slots={slots}>
+        <DuelRoom items={items} over={over} slots={slots} hideSeat={seat}>
           {/* the member's own hands, at their own seat: flat on the felt until
               their shot, and holding the weapon when it is their turn to fire */}
           {anchor && (
@@ -583,6 +675,16 @@ export function DuelSeatView({
               <WeaponHands tint="#9a7558" up={raised === 'mine'} />
             </group>
           )}
+          {life && [0, 1].map((i) => (
+            <LifeCounter
+              key={`life${i}`}
+              x={(counterAt || COUNTER_AT).x}
+              z={i === 0 ? (counterAt || COUNTER_AT).z : -(counterAt || COUNTER_AT).z}
+              value={life[i]}
+              max={lifeMax ? lifeMax[i] : null}
+              facing={0}
+            />
+          ))}
           {far && (
             <SeatedOpponent
               x={far.position[0] - DUEL_SPOT.x}

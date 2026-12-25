@@ -52,6 +52,15 @@ for (const [key, grip] of [['grip', GRIP_R], ['gripL', GRIP_L]]) {
   if (v.length >= 6) grip.position = [v[3], v[4], v[5]];
 }
 
+/* ?cam=x,y,z&look=x,y,z - the seat camera, from the query, while the raised
+ * framing is judged; ?life=3,2&lifeMax=4,4 sets what the boards show. */
+const vec = (raw) => {
+  if (!raw) return null;
+  const v = raw.split(',').map(Number);
+  return v.length === 3 && v.every((n) => Number.isFinite(n)) ? v : null;
+};
+const cam = { cam: vec(params.get('cam')), lookAt: vec(params.get('look')), life: params.get('life'), lifeMax: params.get('lifeMax'), fov: params.get('fov'), counter: (() => { const v = (params.get('counter') || '').split(',').map(Number); return v.length === 2 && v.every((n) => Number.isFinite(n)) ? v : null; })() };
+
 const match = {
   id: 'preview',
   phase: state === 'stats' ? 'over' : 'playing',
@@ -168,7 +177,19 @@ function HoldView({ seat }) {
     }, 300);
     return () => clearInterval(id);
   }, [seat]);
-  return <DuelSeatView seat={seat} shot={shot} panel={null} />;
+  return (
+    <DuelSeatView
+      seat={seat}
+      shot={shot}
+      panel={null}
+      life={cam.life ? cam.life.split(',').map(Number) : match.seats.map((s) => s.hp)}
+      lifeMax={cam.lifeMax ? cam.lifeMax.split(',').map(Number) : match.seats.map((s) => s.hpMax)}
+      cam={cam.cam}
+      lookAt={cam.lookAt}
+      counterAt={cam.counter ? { x: cam.counter[0], z: cam.counter[1] } : null}
+      fov={cam.fov ? Number(cam.fov) : null}
+    />
+  );
 }
 
 function Page() {
@@ -179,9 +200,15 @@ function Page() {
   if (state === 'hold') return <HoldView seat={Number(params.get('seat') || 0)} />;
   return (
     <DuelSeatView
-      seat={0}
+      seat={Number(params.get('seat') || 0)}
       over={state === 'stats'}
       panel={<DuelHud match={match} lastEvent={null} />}
+      life={cam.life ? cam.life.split(',').map(Number) : match.seats.map((s) => s.hp)}
+      lifeMax={cam.lifeMax ? cam.lifeMax.split(',').map(Number) : match.seats.map((s) => s.hpMax)}
+      cam={cam.cam}
+      lookAt={cam.lookAt}
+      counterAt={cam.counter ? { x: cam.counter[0], z: cam.counter[1] } : null}
+      fov={cam.fov ? Number(cam.fov) : null}
     />
   );
 }

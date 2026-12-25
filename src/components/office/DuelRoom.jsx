@@ -77,6 +77,10 @@ export function DuelRoom({
   over = false,
   slots = [],
   items = ['beer', 'cigarettes', 'glass', 'saw', 'pills', 'adrenaline'],
+  /* the seat whose chair not to draw: from inside a seat the player is sitting
+     in their own chair, and its back and posts fill the bottom of the frame as
+     unlit slabs. The other chair stays, because it is the other player's. */
+  hideSeat = null,
 }) {
   /* The props are files now. They are fetched a moment after the office has
    * drawn, not during first paint, so the room is furnished by the time anyone
@@ -247,7 +251,7 @@ export function DuelRoom({
             <DuelTableProps items={items} top={DUEL_TABLE.h} />
             {over && <CashCase x={DUEL_TABLE.w / 2 + 0.62} z={-0.1} ry={-0.85} />}
           </group>
-          {seatsAt(table.index).map((s) => (
+          {seatsAt(table.index).filter((s) => s.seat !== hideSeat).map((s) => (
             <DuelChair
               key={`${table.index}-${s.seat}`}
               x={s.x - DUEL_SPOT.x}

@@ -38,7 +38,20 @@ export const DUEL_TABLE = { x: DUEL_SPOT.x, z: DUEL_SPOT.z, w: 2.5, d: 1.25, h: 
 
 const SEAT_GAP = 1.55;   // from the table's centre to the middle of a chair
 const EYE = 1.31;        // eye height of a seated person, over the chair's back
-const HEAD = 0.92;       // the felt in front of the other seat: a seated player looks
+const HEAD = 0.92;
+/* The seat camera, raised and angled down.
+ *
+ * His voice note: the camera sits above the table and looks down, so the whole
+ * table reads with both players' item counts on it, and a life counter stands
+ * beside each seat inside that frame. At eye height it was a level view of the
+ * far half of a table; from here it is a table with two ends.
+ *
+ * RAISED is the height of that eye, RAISED_BACK how far behind the seat, and
+ * FELT the height on the far side of the table it looks at. The old EYE and
+ * HEAD still place the seated figure in the room's other views. */
+const RAISED = 1.95;
+const RAISED_BACK = 2.9;
+const FELT = 0.62;      // the felt, the height the raised camera looks at
                          // down at the table, and the other face is still in frame above it
 
 /* One table. He settled it himself: the room is one table and one table only,
@@ -66,8 +79,8 @@ export function seatsAt(index = 0) {
       x: table.x,
       z: table.z + SEAT_GAP,
       facing: Math.PI,
-      camera: { x: table.x, y: EYE, z: table.z + SEAT_GAP + 0.62 },
-      lookAt: { x: table.x, y: HEAD, z: table.z - 1.2 },
+      camera: { x: table.x, y: RAISED, z: table.z + RAISED_BACK },
+      lookAt: { x: table.x, y: FELT, z: table.z - 0.3 },
     },
     {
       seat: 1,
@@ -75,8 +88,8 @@ export function seatsAt(index = 0) {
       x: table.x,
       z: table.z - SEAT_GAP,
       facing: 0,
-      camera: { x: table.x, y: EYE, z: table.z - SEAT_GAP - 0.62 },
-      lookAt: { x: table.x, y: HEAD, z: table.z + 1.2 },
+      camera: { x: table.x, y: RAISED, z: table.z - RAISED_BACK },
+      lookAt: { x: table.x, y: FELT, z: table.z + 0.3 },
     },
   ];
 }
