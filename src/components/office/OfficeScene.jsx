@@ -161,6 +161,17 @@ export default function OfficeScene({
   /* the newest shot event, handed to the seat view so the weapon comes up for
      the shot and goes down after it */
   const [duelShot, setDuelShot] = useState(null);
+  /* Nothing renders in a tab nobody is looking at: the room is a canvas and a
+   * canvas in a hidden tab still asks for frames. */
+  const [hidden, setHidden] = useState(false);
+  useEffect(() => {
+    const onVis = () => setHidden(document.hidden);
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
+  const coarse = typeof window !== 'undefined' && window.matchMedia
+    ? window.matchMedia('(pointer: coarse)').matches
+    : false;
 
   /* Who, if anyone, is already playing at the table. A seat that is free is not
    * a refusal: sitting down is how a member joins an open match. Two members
@@ -235,9 +246,13 @@ export default function OfficeScene({
   return (
     <>
           <Canvas
-            shadows
-            dpr={sharp ? [1, 2] : 1}
-            frameloop={paused ? 'never' : 'always'}
+            /* a phone drawing this scene at 2x its own pixels is paying four
+             * times the fill for detail nobody can see, and a soft shadow map
+             * on a tile GPU is worse again: both are capped on a coarse
+             * pointer, and the desktop keeps what it had */
+            shadows={!coarse}
+            dpr={coarse ? [1, 1.5] : sharp ? [1, 2] : 1}
+            frameloop={paused || hidden ? 'never' : 'always'}
             orthographic
             camera={camProps}
             gl={{ antialias: true }}

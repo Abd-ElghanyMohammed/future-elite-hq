@@ -510,6 +510,33 @@ function makeRnd(seed) {
   };
 }
 
+/* One frustum for every figure, rebuilt at most once per frame.
+ *
+ * Twenty-one figures each ran a full pose update every frame whether or not
+ * they were on screen, and from the far end of the floor most of them are
+ * behind the camera. The test is a bounding sphere against the camera's
+ * frustum, which is a handful of dot products; the work it skips is the whole
+ * body. A figure that comes back into view simply starts being drawn again -
+ * nothing is unloaded and nobody is removed.
+ */
+const viewFrustum = new THREE.Frustum();
+const viewProj = new THREE.Matrix4();
+const figureSphere = new THREE.Sphere(new THREE.Vector3(), 1.1);
+const figureAt = new THREE.Vector3();
+let frustumFrame = -1;
+
+function inView(camera, object, frameId) {
+  if (frustumFrame !== frameId) {
+    frustumFrame = frameId;
+    camera.updateMatrixWorld();
+    viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    viewFrustum.setFromProjectionMatrix(viewProj);
+  }
+  object.getWorldPosition(figureAt);
+  figureSphere.center.copy(figureAt);
+  return viewFrustum.intersectsSphere(figureSphere);
+}
+
 export default function Figure({ look, anim, dim = false, explain = false, voiceUid = null }) {
   const rootRef = useRef();
   const mouthRef = useRef();
@@ -530,6 +557,10 @@ export default function Figure({ look, anim, dim = false, explain = false, voice
     again: 0,
   });
   useFrame((state, delta) => {
+    /* off screen: no pose work at all this frame. The figure keeps its last
+     * pose and its place in the room; only the per-frame work is skipped. */
+    const g0 = rootRef.current;
+    if (g0 && !inView(state.camera, g0, Math.round(state.clock.elapsedTime * 60))) return;
     const a = anim && anim.current;
     const dt = Math.min(0.1, delta || 0.016);
     const now = state.clock.elapsedTime;
