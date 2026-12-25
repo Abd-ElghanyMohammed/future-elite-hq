@@ -93,7 +93,7 @@ export function PropFor({ kind, x = 0, z = 0, ry = 0, ...rest }) {
  * spot. Everything is lifted to the table's top, which is the one thing that
  * cannot be left to the caller - a prop at y = 0 is a prop on the floor, and a
  * gun on the floor is the whole room reading wrong. */
-export function DuelTableProps({ items = [], top = 0.75 }) {
+export function DuelTableProps({ items = [], top = 0.75, hide = null }) {
   /* Everything the clip puts on the table, in its own order, plus whatever the
    * round has dealt. Two of them stand on the rail rather than on the felt. */
   const fixed = [
@@ -102,9 +102,13 @@ export function DuelTableProps({ items = [], top = 0.75 }) {
     'phone', 'adrenaline',
   ];
   const drawn = new Set();
+  /* the weapon in a player's hands is off the table while they hold it, so the
+     table's own copy has to go with it: two shotguns in one frame is the first
+     thing the eye finds. Everything else stays where the round put it. */
+  const gone = hide ? new Set(hide) : null;
   const put = (id) => {
     const spot = PROP_SPOTS[id];
-    if (!spot || drawn.has(id)) return null;
+    if (!spot || drawn.has(id) || (gone && gone.has(id))) return null;
     drawn.add(id);
     return <PropFor key={id} kind={id} {...spot} y={spot.railY ? RAIL_TOP : 0} />;
   };

@@ -86,6 +86,9 @@ export function DuelRoom({
      whatever is in front of it, so the swing to a counter had it floating over
      the board. ?nogreeter=1 in the preview proves what he is drawing. */
   hideGreeter = false,
+  /* props to leave off the table for the frame, by id: a weapon that is in a
+     player's hands must not still be lying on the felt */
+  hideProps = null,
 }) {
   /* The props are files now. They are fetched a moment after the office has
    * drawn, not during first paint, so the room is furnished by the time anyone
@@ -258,7 +261,7 @@ export function DuelRoom({
         <group key={`table${table.index}`}>
           <DuelTable x={table.x - DUEL_SPOT.x} z={table.z - DUEL_SPOT.z} />
           <group position={[table.x - DUEL_SPOT.x, 0, table.z - DUEL_SPOT.z]}>
-            <DuelTableProps items={items} top={DUEL_TABLE.h} />
+            <DuelTableProps items={items} top={DUEL_TABLE.h} hide={hideProps} />
             {over && <CashCase x={DUEL_TABLE.w / 2 + 0.62} z={-0.1} ry={-0.85} />}
           </group>
           {seatsAt(table.index).filter((s) => s.seat !== hideSeat).map((s) => (

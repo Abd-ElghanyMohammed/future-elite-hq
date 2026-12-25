@@ -258,7 +258,7 @@ function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false, rest = 
  * frame - so the weapon reads as held toward the dealer, not laid on the
  * table. Earlier numbers aimed the axis near the eye itself, which put the
  * butt's end cap in the middle of the frame as the largest shape in it. */
-export const HOLD = { position: [-0.25, 1.187, -0.44], rotation: [-0.029, 0.071, 0.001], scale: 0.8 };
+export const HOLD = { position: [-0.269, 1.117, -0.238], rotation: [-0.052, 0.08, 0.002], scale: 0.65 };
 
 /* The other hold: the shot at yourself.
  *
@@ -810,6 +810,15 @@ function PickProbe() {
         );
         lb.expandByPoint(parent.worldToLocal(c));
       }
+      const lbHold = new THREE.Box3();
+      for (let i = 0; i < 8; i += 1) {
+        const c = new THREE.Vector3(
+          i & 1 ? box.max.x : box.min.x,
+          i & 2 ? box.max.y : box.min.y,
+          i & 4 ? box.max.z : box.min.z,
+        );
+        lbHold.expandByPoint(g.worldToLocal(c));
+      }
       const zMin = lb.min.z;
       const zMax = lb.max.z;
       const spin = new THREE.Matrix3().setFromMatrix4(parent.matrixWorld).invert();
@@ -846,6 +855,10 @@ function PickProbe() {
         scale: s,
         zMin: Number(zMin.toFixed(3)),
         zMax: Number(zMax.toFixed(3)),
+        gunBox: {
+          min: lbHold.min.toArray().map((n) => Number(n.toFixed(3))),
+          max: lbHold.max.toArray().map((n) => Number(n.toFixed(3))),
+        },
         onScreen: { stock: at(zMin), mid: at((zMin + zMax) / 2), muzzle: at(zMax), head: proj(parent.localToWorld(head.clone())) },
       };
     };
@@ -973,7 +986,7 @@ export function DuelSeatView({
         <SwingCamera base={{ ...anchor, ...(cam ? { camera: cam } : {}), ...(lookAt ? { lookAt } : {}) }} swing={swing} counterAt={counterAt} swingT={swingT} />
         <color attach="background" args={['#0b0d10']} />
         <ambientLight intensity={0.32} />
-        <DuelRoom items={items} over={over} slots={slots} hideSeat={seat} hideGreeter>
+        <DuelRoom items={items} over={over} slots={slots} hideSeat={seat} hideGreeter hideProps={raised === 'mine' ? ['shotgun'] : null}>
           {/* the member's own hands, at their own seat: flat on the felt until
               their shot, and holding the weapon when it is their turn to fire */}
           {anchor && (
