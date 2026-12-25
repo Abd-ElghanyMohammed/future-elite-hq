@@ -1,0 +1,48 @@
+/* pick.mjs — ask the running preview what is under a point on the screen.
+ * usage: node tools/preview/pick.mjs "<query>" x,y [x,y ...]
+ */
+import puppeteer from 'puppeteer-core';
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+
+const [, , base = '', ...pts] = process.argv;
+const ROOT = '/tmp/pv';
+const PAGE = '/tools/preview/duel-preview.html';
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
+  '.glb': 'model/gltf-binary', '.gltf': 'model/gltf+json', '.png': 'image/png', '.jpg': 'image/jpeg',
+  '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.webp': 'image/webp', '.woff2': 'font/woff2' };
+
+const server = http.createServer((req, res) => {
+  const u = decodeURIComponent((req.url || '/').split('?')[0]);
+  const f = path.join(ROOT, u);
+  if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end('no'); return; }
+  res.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' });
+  fs.createReadStream(f).pipe(res);
+});
+await new Promise((r) => server.listen(5299, '127.0.0.1', r));
+
+const browser = await puppeteer.launch({
+  executablePath: '/usr/bin/google-chrome',
+  headless: 'new',
+  args: ['--no-sandbox', '--disable-dev-shm-usage', '--enable-unsafe-swiftshader',
+    '--use-gl=angle', '--use-angle=swiftshader', '--window-size=1280,800'],
+  defaultViewport: { width: 1280, height: 800 },
+});
+const page = await browser.newPage();
+page.on('pageerror', (e) => console.log('pageerror: ' + e.message));
+await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1 });
+await page.goto(`http://127.0.0.1:5299${PAGE}${base}&dpr=1&pick=1`, { waitUntil: 'load', timeout: 60000 });
+await page.waitForFunction('window.__swingReady === true', { timeout: 60000 });
+await page.waitForFunction('typeof window.__pick === "function"', { timeout: 60000 });
+await new Promise((r) => setTimeout(r, 4000));
+await page.evaluate(() => window.__setSwing && window.__setSwing(1400));
+await new Promise((r) => setTimeout(r, 800));
+for (const pt of pts) {
+  const [x, y] = pt.split(',').map(Number);
+  const hits = await page.evaluate((a, b) => window.__pick(a, b), x, y);
+  console.log(`== ${x},${y}`);
+  for (const h of hits) console.log(JSON.stringify(h));
+}
+await browser.close();
+server.close();

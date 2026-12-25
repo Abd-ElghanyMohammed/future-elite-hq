@@ -637,6 +637,32 @@ function useDamageSwing(life) {
   return swing;
 }
 
+/* PickProbe - name the object under a point on the screen.
+ *
+ * A pale slab appeared above the counter in the swing close-up and could have
+ * been a wall, a panel, a chair back or stray geometry. This answers which,
+ * from the real scene, rather than by looking at it.
+ */
+function PickProbe() {
+  const { camera, scene } = useThree();
+  useEffect(() => {
+    window.__pick = (sx, sy) => {
+      const ray = new THREE.Raycaster();
+      const ndc = new THREE.Vector2((sx / window.innerWidth) * 2 - 1, -(sy / window.innerHeight) * 2 + 1);
+      ray.setFromCamera(ndc, camera);
+      return ray.intersectObjects(scene.children, true).slice(0, 5).map((h) => ({
+        distance: Number(h.distance.toFixed(2)),
+        type: h.object.type,
+        name: h.object.name || '',
+        geometry: h.object.geometry ? h.object.geometry.type : '',
+        colour: h.object.material && h.object.material.color ? '#' + h.object.material.color.getHexString() : '',
+        point: h.point.toArray().map((n) => Number(n.toFixed(2))),
+      }));
+    };
+  }, [camera, scene]);
+  return null;
+}
+
 /* Move the camera out to the counter and back.
  *
  * Eased in and out, so the move reads as a camera going somewhere rather than a
@@ -723,6 +749,9 @@ export function DuelSeatView({
   swingT = null,
   swingSeat = 0,
   dpr = [1, 2],
+  /* a development hook: what is under a point on the screen, so a slab in the
+     frame can be named instead of guessed at */
+  probe = false,
 }) {
   /* the anchor of the table this match claimed, not the room's middle */
   const anchor = useMemo(() => seatAnchor(seat, table), [seat, table]);
@@ -742,10 +771,11 @@ export function DuelSeatView({
         camera={{ position: cam || anchor.camera, fov: fov || 70, near: 0.05, far: 200 }}
         gl={{ antialias: true }}
       >
+        {probe ? <PickProbe /> : null}
         <SwingCamera base={{ ...anchor, ...(cam ? { camera: cam } : {}), ...(lookAt ? { lookAt } : {}) }} swing={swing} counterAt={counterAt} swingT={swingT} />
         <color attach="background" args={['#0b0d10']} />
         <ambientLight intensity={0.32} />
-        <DuelRoom items={items} over={over} slots={slots} hideSeat={seat}>
+        <DuelRoom items={items} over={over} slots={slots} hideSeat={seat} hideGreeter>
           {/* the member's own hands, at their own seat: flat on the felt until
               their shot, and holding the weapon when it is their turn to fire */}
           {anchor && (

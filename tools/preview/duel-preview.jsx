@@ -247,6 +247,7 @@ function Page() {
       swingT={frameT}
       swingSeat={hurtSeat}
       dpr={dpr}
+      probe={params.get('pick') === '1'}
     />
   );
 }

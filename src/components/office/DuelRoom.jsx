@@ -81,6 +81,11 @@ export function DuelRoom({
      in their own chair, and its back and posts fill the bottom of the frame as
      unlit slabs. The other chair stays, because it is the other player's. */
   hideSeat = null,
+  /* the greeter at the door, and the plate over his head: from inside a seat he
+     is behind the player, and his name is a screen-space label that draws over
+     whatever is in front of it, so the swing to a counter had it floating over
+     the board. ?nogreeter=1 in the preview proves what he is drawing. */
+  hideGreeter = false,
 }) {
   /* The props are files now. They are fetched a moment after the office has
    * drawn, not during first paint, so the room is furnished by the time anyone
@@ -130,6 +135,11 @@ export function DuelRoom({
           <meshLambertMaterial color="#e3e6ea" />
         </mesh>
       ))}
+      {/* the doorway is cut the full height of the wall, and the skin above it
+          was what showed from inside: a bright pale slab over the door, in the
+          frame whenever a camera turned back towards it. The wall above the
+          door was simply missing, so it is put back at the door's own height. */}
+      <Slab p={[0, 2.7, HALF_D]} s={[DUEL_ROOM.door, 1, t]} c="#2a2e35" />
       <mesh position={[0, 2.7, HALF_D + t / 2 + 0.02]}>
         <boxGeometry args={[DUEL_ROOM.door + 0.24, 1, 0.04]} />
         <meshLambertMaterial color="#e3e6ea" />
@@ -264,7 +274,7 @@ export function DuelRoom({
 
       {/* the man at the door. Not a member and not a prop of the match: he is
           part of the room, so he is drawn with it in every view of it. */}
-      <Greeter onOpen={onGreet} />
+      {hideGreeter ? null : <Greeter onOpen={onGreet} />}
 
       {/* anything a match wants inside the room: figures, props, a shell on the
           table. Local coordinates, with the room's centre at the origin. */}
