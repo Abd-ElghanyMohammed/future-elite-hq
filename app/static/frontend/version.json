@@ -1,8 +1,8 @@
 {
-  "build": "d9e25c25bed7",
-  "commit": "d9e25c25bed707666b291eff078aff88da88331a",
-  "branch": "ship/duel-merged",
+  "build": "bd8ae6ea4a69",
+  "commit": "bd8ae6ea4a692ff2b352f07758ba1a1e663d5c85",
+  "branch": "fix/duel-fails",
   "dirty": false,
-  "builtAt": "2026-12-24T19:27:06.013Z",
-  "parent": "733a9528a9898a0f76919c8c564c3d6a804671e0"
+  "builtAt": "2026-12-25T09:55:32.106Z",
+  "parent": "867f59830ba286643af79d3a4909a4bdd353cfee"
 }
