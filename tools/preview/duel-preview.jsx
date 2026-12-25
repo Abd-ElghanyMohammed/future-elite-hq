@@ -167,6 +167,8 @@ function PorchView() {
  * that window - the same event the match sends, not a second code path. */
 function HoldView({ seat }) {
   const [shot, setShot] = useState(null);
+  /* the boards read the same counts here as in the match view */
+  const life = cam.life ? cam.life.split(',').map(Number) : match.seats.map((s) => s.hp);
   useEffect(() => {
     /* re-sent inside the 900 ms hold, so the frame is taken of the weapon up */
     let n = 0;
