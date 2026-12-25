@@ -13,9 +13,17 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   '.glb': 'model/gltf-binary', '.gltf': 'model/gltf+json', '.png': 'image/png', '.jpg': 'image/jpeg',
   '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.webp': 'image/webp', '.woff2': 'font/woff2' };
 
+/* The preview page sits in a subdirectory, so a model fetched relative to it
+ * lands under tools/preview/models/... while the build puts models at the
+ * root. Without this fallback the hands 404 and the code hands draw instead -
+ * exactly the "flat pale plates" the seat view was being judged on. */
 const server = http.createServer((req, res) => {
   const u = decodeURIComponent((req.url || '/').split('?')[0]);
-  const f = path.join(ROOT, u);
+  let f = path.join(ROOT, u);
+  if (!fs.existsSync(f)) {
+    const tail = u.match(/(models|audio|assets)\/(.*)$/);
+    if (tail) f = path.join(ROOT, tail[1], tail[2]);
+  }
   if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end('no'); return; }
   res.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' });
   fs.createReadStream(f).pipe(res);
@@ -32,10 +40,11 @@ const browser = await puppeteer.launch({
 });
 const page = await browser.newPage();
 page.on('pageerror', (e) => console.log('pageerror: ' + e.message));
+page.on('requestfailed', (r) => console.log('reqfail: ' + r.url() + ' ' + (r.failure() && r.failure().errorText)));
 await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1 });
 await page.goto(`http://127.0.0.1:5299${PAGE}${base}&dpr=1`, { waitUntil: 'load', timeout: 60000 });
 await page.waitForFunction('window.__swingReady === true', { timeout: 60000 });
-await new Promise((r) => setTimeout(r, 4000));
+await new Promise((r) => setTimeout(r, Number(process.env.WAIT || 4000)));
 
 let n = Number(process.env.START_AT || 0);
 for (let t = Number(t0); t <= Number(t1); t += Number(step)) {
