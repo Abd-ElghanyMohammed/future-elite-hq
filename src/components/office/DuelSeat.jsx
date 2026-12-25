@@ -855,7 +855,7 @@ function RoomEnv() {
 }
 
 function PickProbe() {
-  const { camera, scene } = useThree();
+  const { camera, scene, gl } = useThree();
   useEffect(() => {
     window.__rig = () => {
       const rig = scene.getObjectByName('rig_R');
@@ -926,6 +926,11 @@ function PickProbe() {
       const near = eA.z > eB.z ? eA : eB;
       const far = eA.z > eB.z ? eB : eA;
       return {
+        fov: camera.fov,
+        aspect: Number(camera.aspect.toFixed(4)),
+        pixelRatio: gl.getPixelRatio(),
+        drawingBuffer: [gl.domElement.width, gl.domElement.height],
+        viewport: [window.innerWidth, window.innerHeight],
         groupWorld: gw.toArray().map((n) => Number(n.toFixed(5))),
         gunWorld: gunw.toArray().map((n) => Number(n.toFixed(5))),
         camWorld: camera.position.toArray().map((n) => Number(n.toFixed(3))),
