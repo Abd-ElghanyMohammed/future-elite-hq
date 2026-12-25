@@ -12,6 +12,7 @@ drops the connection, or a frame the client would refuse to parse.
 from __future__ import annotations
 
 import sys
+import threading
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -29,22 +30,48 @@ def _member(token: str):
 
 def _app() -> TestClient:
     duel_ws.table.__init__()
-    # the invite's expiry timer outlives the match by a minute, and a test that
-    # waits for it is a test nobody runs
-    duel_table.INVITE_SECONDS = 0
+    # A window long enough that the accept lands inside it. This used to be 0,
+    # which read as "keep the expiry timer short" but meant the invite expired a
+    # second after it was sent: the accept then found it gone, the server said
+    # "That invite is gone." to the invitee, and the host's socket - waiting for
+    # the lobby state - waited forever. The timer this leaves behind is dropped
+    # with the event loop at the end of the test.
+    duel_table.INVITE_SECONDS = 30
     duel_ws.ready_member_from_token = _member  # the only stub: there is no database here
     app = FastAPI()
     app.include_router(duel_ws.router)
     return TestClient(app)
 
 
+# A read that never comes back costs the whole suite: the runner has no timeout of
+# its own, so one frame that never arrives hangs every test behind it and the
+# report says nothing about what was wrong. Every read here is bounded instead,
+# and the failure names the frames that did arrive.
+READ_TIMEOUT_SECONDS = 10.0
+
+
+def _recv(socket, timeout: float = READ_TIMEOUT_SECONDS):
+    """One frame, or None if nothing arrives inside the timeout."""
+    box: list[dict] = []
+    reader = threading.Thread(target=lambda: box.append(socket.receive_json()), daemon=True)
+    reader.start()
+    reader.join(timeout)
+    return box[0] if box else None
+
+
 def _expect(socket, kind: str, limit: int = 12) -> dict:
     """Read until `kind` arrives. Anything else is a frame we did not need."""
+    seen: list[str] = []
     for _ in range(limit):
-        message = socket.receive_json()
+        message = _recv(socket)
+        if message is None:
+            raise AssertionError(
+                f"no {kind} within {READ_TIMEOUT_SECONDS}s; frames that did arrive: {seen}"
+            )
+        seen.append(message["type"])
         if message["type"] == kind:
             return message
-    raise AssertionError(f"no {kind} arrived")
+    raise AssertionError(f"no {kind} in {limit} frames; frames that did arrive: {seen}")
 
 
 def test_a_whole_round_over_two_real_sockets():
@@ -82,6 +109,14 @@ def test_a_whole_round_over_two_real_sockets():
             state = playing
             if state["phase"] == "over":
                 break
+            if state["phase"] == "between":
+                # a round just ended. The next one is dealt when both seats say
+                # ready, so a loop that only ever shoots would sit here getting
+                # not_your_turn until it timed out.
+                a.send_json({"type": "duel.ready", "game": state["id"]})
+                b.send_json({"type": "duel.ready", "game": state["id"]})
+                playing = _expect(a, "duel.state", limit=40)["match"]
+                continue
             seat = state["game"]["turn"]
             socket = a if seat == state["you"] else b
             socket.send_json(
