@@ -187,6 +187,27 @@ export default function OfficeScene({
     setDuelSeat(0);
   }, [tableBusy, goTo]);
 
+  /* One panel for the whole room, not one per view. Standing up used to unmount
+   * the seated view's panel and mount the standing view's own, which closed the
+   * duel socket and opened a second one at the worst possible moment: mid-match.
+   * It also meant the standing panel never published the table state, so the
+   * sit gate had nothing to refuse with. The room owns the socket now and hands
+   * the same panel to both views. */
+  const duelPanel = !film && (duelInside || duelSeat !== null) ? (
+    <DuelPanel
+      active
+      me={me}
+      onMatch={setDuelMatch}
+      onTables={setDuelSlots}
+      onShot={setDuelShot}
+      onSeat={() => setDuelSeat(0)}
+      onExit={() => {
+        setDuelSeat(null);
+        goTo({ x: DUEL_DOOR.mark.x, z: DUEL_DOOR.mark.z + 1.4 });
+      }}
+    />
+  ) : null;
+
   useEffect(() => {
     if (!seatNotice) return undefined;
     const timer = setTimeout(() => setSeatNotice(null), 6000);
@@ -451,7 +472,7 @@ export default function OfficeScene({
           </Canvas>
       {!film && duelSeat === null && duelInside && (
         <DuelStandingView
-          panel={<DuelPanel active={duelInside || duelSeat !== null} me={me} onMatch={setDuelMatch} onSeat={() => setDuelSeat(0)} onShot={setDuelShot} />}
+          panel={duelPanel}
           onSit={sitDown}
           onLeave={() => goTo({ x: DUEL_DOOR.mark.x, z: DUEL_DOOR.mark.z + 1.4 })}
           greeterNear={greeterNear}
@@ -503,19 +524,7 @@ export default function OfficeScene({
           slots={duelSlots}
           over={!!duelMatch && duelMatch.phase === 'over'}
           shot={duelShot}
-          panel={
-            <DuelPanel
-              active
-              me={me}
-              onMatch={setDuelMatch}
-              onTables={setDuelSlots}
-              onShot={setDuelShot}
-              onExit={() => {
-                setDuelSeat(null);
-                goTo({ x: DUEL_DOOR.mark.x, z: DUEL_DOOR.mark.z + 1.4 });
-              }}
-            />
-          }
+          panel={duelPanel}
           onStand={() => setDuelSeat(null)}
         />
       )}
