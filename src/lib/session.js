@@ -25,7 +25,7 @@ const LEGACY_KEYS = ['fe.token.v1', 'fe.cache.v1', 'fe.cache.v2'];
  * leader's and Karim's were still sitting in browsers weeks later. Two account
  * tokens in one profile is this file's whole complaint in another drawer, and
  * nothing in the app reads or writes them, so they go too. */
-const LEGACY_PREFIXES = ['proof.'];
+const LEGACY_PREFIXES = ['proof.', 'hq:'];
 
 let memToken = '';
 let memCache = null;
@@ -40,7 +40,9 @@ function tab() {
 
 /* A browser that has run an older build still carries a token and a roster in
  * localStorage. Wipe them on boot: nothing reads them any more, and leaving a
- * bearer token behind is the thing this file exists to stop. */
+ * bearer token behind is the thing this file exists to stop. The demo build's
+ * own keys go too (hq:my-spot and the like): they are what made a signed-out
+ * browser look like a returning member. */
 export function purgeLegacy() {
   try {
     LEGACY_KEYS.forEach((k) => localStorage.removeItem(k));

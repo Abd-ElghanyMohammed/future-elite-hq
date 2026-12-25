@@ -152,11 +152,46 @@ export default function OfficeScene({
     return () => clearTimeout(timer);
   }, [briefingNotice]);
 
-/* every table in the room and who is at it: open, or taken and by whom */
+  /* every table in the room and who is at it: open, or taken and by whom */
   const [duelSlots, setDuelSlots] = useState([]);
+  /* The table's own answer when a member tries to sit at a table that is in a
+   * match: sitting used to be a local camera move, so a third member could sit
+   * down beside two people mid-round and be told the room was empty. */
+  const [seatNotice, setSeatNotice] = useState(null);
   /* the newest shot event, handed to the seat view so the weapon comes up for
      the shot and goes down after it */
   const [duelShot, setDuelShot] = useState(null);
+
+  /* Who, if anyone, is already playing at the table. A seat that is free is not
+   * a refusal: sitting down is how a member joins an open match. Two members
+   * mid-round is a refusal, in the server's own words. */
+  const tableBusy = useMemo(() => {
+    const list = Array.isArray(duelSlots) ? duelSlots : [];
+    const slot = list.find((s) => s && s.table === 0) || list[0];
+    if (!slot || slot.open) return null;
+    const myName = me ? me.display_name || me.username || '' : '';
+    const holder = String(slot.holder || '');
+    const names = holder.split('&').map((n) => n.trim()).filter(Boolean);
+    if (myName && names.includes(myName)) return null;
+    return holder || 'another pair';
+  }, [duelSlots, me]);
+
+  const sitDown = useCallback(() => {
+    if (tableBusy) {
+      setSeatNotice(`The table is taken by ${tableBusy}, who are playing. Come back when it is free.`);
+      return;
+    }
+    setSeatNotice(null);
+    const anchor = seatAnchor(0);
+    goTo({ x: anchor.position[0], z: anchor.position[2] });
+    setDuelSeat(0);
+  }, [tableBusy, goTo]);
+
+  useEffect(() => {
+    if (!seatNotice) return undefined;
+    const timer = setTimeout(() => setSeatNotice(null), 6000);
+    return () => clearTimeout(timer);
+  }, [seatNotice]);
 
   /* near is "the seat is offered", inside is "you are in the room": the room
    * cannot be seen from the office camera, so being inside it opens its own
@@ -417,20 +452,14 @@ export default function OfficeScene({
       {!film && duelSeat === null && duelInside && (
         <DuelStandingView
           panel={<DuelPanel active={duelInside || duelSeat !== null} me={me} onMatch={setDuelMatch} onSeat={() => setDuelSeat(0)} onShot={setDuelShot} />}
-          onSit={() => {
-            const anchor = seatAnchor(0);
-            goTo({ x: anchor.position[0], z: anchor.position[2] });
-            setDuelSeat(0);
-          }}
+          onSit={sitDown}
           onLeave={() => goTo({ x: DUEL_DOOR.mark.x, z: DUEL_DOOR.mark.z + 1.4 })}
           greeterNear={greeterNear}
           onBrief={() => setBriefing(true)}
           /* skip hands the member straight to the table and tells the match so */
           onSkip={() => {
             announceChoice('skip');
-            const anchor = seatAnchor(0);
-            goTo({ x: anchor.position[0], z: anchor.position[2] });
-            setDuelSeat(0);
+            sitDown();
           }}
         />
       )}
@@ -455,15 +484,14 @@ export default function OfficeScene({
         <div className="board-prompt duel-prompt">
           <button
             className="board-btn"
-            onClick={() => {
-              const anchor = seatAnchor(0);
-              goTo({ x: anchor.position[0], z: anchor.position[2] });
-              setDuelSeat(0);
-            }}
+            onClick={sitDown}
           >
             Sit at the table
           </button>
         </div>
+      )}
+      {!film && seatNotice && (
+        <div className="board-prompt duel-notice">{seatNotice}</div>
       )}
       {!film && briefingNotice && (
         <div className="board-prompt greeter-notice" dir="rtl">{briefingNotice}</div>
