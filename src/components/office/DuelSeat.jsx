@@ -203,6 +203,9 @@ function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false, rest = 
               so the receiver, the barrel and both hands separate from the room.
               They are short-range on purpose - they light the gun, not the room. */}
           <pointLight position={[-1.0, 0.9, 0.45]} intensity={4.5} distance={3.2} decay={2} color="#ffe8c8" />
+          {/* grazing light along the top of the gun: without it the receiver
+              and barrel are one black silhouette and the weapon stops reading */}
+          <pointLight position={[-0.05, 0.42, 0.95]} intensity={7.5} distance={2.2} decay={2} color="#ffe2b8" />
           <pointLight position={[-0.4, -0.2, 0.9]} intensity={1.8} distance={2.4} decay={2} color="#c8d6e8" />
           <HeldHands tint={tint} />
           <HeldWeapon />
@@ -252,7 +255,7 @@ function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false, rest = 
  * frame - so the weapon reads as held toward the dealer, not laid on the
  * table. Earlier numbers aimed the axis near the eye itself, which put the
  * butt's end cap in the middle of the frame as the largest shape in it. */
-export const HOLD = { position: [0.80, 0.64, -0.35], rotation: [-0.24, -1.42, 0.10], scale: 2.1 };
+export const HOLD = { position: [0.05, 0.55, -0.35], rotation: [-0.12, -1.42, 0.10], scale: 1.95 };
 
 /* His rejection of the old pose, 01:29: the hand has to come at the weapon from
  * the side and wrap it, the way the dealer's does, not sit on it from behind.
@@ -538,7 +541,7 @@ function GripSolve({ rig, grip, section }) {
  * hand in zoom_806 is a chunky low-poly glove and this is built to that
  * silhouette. Sizes are metres in the gun's own frame, whose origin is the
  * centre of the gun's base and whose muzzle runs down +z. */
-function Fist({ section, scale = 1.45, tint = '#efe9de', knuckles = '#f6f2ea' }) {
+function Fist({ section, scale = 1, tint = '#efe9de', knuckles = '#f6f2ea' }) {
   const [cx, cy, cz] = section.centre;
   const [hx, hy, hz] = section.half;
   const nearX = cx - hx;
