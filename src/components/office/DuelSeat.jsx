@@ -319,7 +319,7 @@ export const HOLD = {
  * back toward the player instead of across the table, and low enough that the
  * muzzle sits in the lower middle of the frame rather than over the opponent. */
 export const HOLD_SELF = { position: [-0.22, 0.62, 1.02], rotation: [1.05, 0.12, 0.06] };
-/* Both shots are clips on the rigged hand now - the aim hold is raise_R and
+/* Both shots are clips on the rigged hand now - the aim hold is raise and
  * the shot at yourself is selfshot - so the camera-frame hold this file used
  * to carry is gone. A group that rides the camera was never the right answer
  * once the hand could carry the weapon itself. */
