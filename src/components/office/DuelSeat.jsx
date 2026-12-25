@@ -572,8 +572,8 @@ function Fist({ section, scale = 1, tint = '#efe9de', knuckles = '#f6f2ea' }) {
           );
         })}
         {/* knuckles over the top, tying the back of the hand to the fingers */}
-        <RoundedBox args={[hx * 2 + 0.052, 0.030, deep - 0.010]} radius={0.014} smoothness={3}
-          position={[cx - 0.002, cy + hy + 0.013, cz]} castShadow>
+        <RoundedBox args={[hx * 2 + 0.034, 0.020, deep - 0.010]} radius={0.010} smoothness={3}
+          position={[cx - 0.002, cy + hy + 0.004, cz]} castShadow>
           <meshLambertMaterial color={tint} emissive="#4b473f" />
         </RoundedBox>
         {/* the thumb, over the top and down the gun's near side */}
