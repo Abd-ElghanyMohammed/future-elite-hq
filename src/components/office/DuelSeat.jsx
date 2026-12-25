@@ -145,7 +145,7 @@ function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false, rest = 
    * itself, converging toward the middle of the frame, with the fore-end hand
    * further along the barrel and in view. */
   return (
-    <group position={up ? (pose === 'self' ? HOLD_SELF.position : HOLD.position) : [0, 0.755, 0]} rotation={up ? (pose === 'self' ? HOLD_SELF.rotation : HOLD.rotation) : [0, 0, 0]} scale={up ? HOLD.scale : 1}>
+    <group name="weaponHold" position={up ? (pose === 'self' ? HOLD_SELF.position : HOLD.position) : [0, 0.755, 0]} rotation={up ? (pose === 'self' ? HOLD_SELF.rotation : HOLD.rotation) : [0, 0, 0]} scale={up ? HOLD.scale : 1}>
       {/* The forearms. Each comes up out of the dark from behind its own grip:
           the right to the wrist under the stock, the left across to the wrist
           under the fore-end. They used to run along the gun's own line, which
@@ -209,7 +209,9 @@ function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false, rest = 
           <pointLight position={[-0.05, 0.42, 0.95]} intensity={2.4} distance={2.2} decay={2} color="#ffe2b8" />
           <pointLight position={[-0.4, -0.2, 0.9]} intensity={0.7} distance={2.4} decay={2} color="#c8d6e8" />
           <HeldHands tint={tint} />
-          <HeldWeapon />
+          <group name="heldWeapon">
+            <HeldWeapon />
+          </group>
         </>
       )}
     </group>
@@ -256,7 +258,7 @@ function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false, rest = 
  * frame - so the weapon reads as held toward the dealer, not laid on the
  * table. Earlier numbers aimed the axis near the eye itself, which put the
  * butt's end cap in the middle of the frame as the largest shape in it. */
-export const HOLD = { position: [-0.72, 0.78, 0.22], rotation: [-0.235, 0.355, 0] };
+export const HOLD = { position: [-0.25, 1.187, -0.44], rotation: [-0.029, 0.071, 0.001], scale: 0.8 };
 
 /* The other hold: the shot at yourself.
  *
@@ -784,6 +786,68 @@ function PickProbe() {
         colour: h.object.material && h.object.material.color ? '#' + h.object.material.color.getHexString() : '',
         point: h.point.toArray().map((n) => Number(n.toFixed(2))),
       }));
+    };
+    /* __place - put the raised weapon where it should be read from, instead of
+     * guessing at a hold transform. The stock end goes to a point in front of
+     * the eye (side, down, back, in camera space) and the barrel's own axis is
+     * turned onto the line from there to the other player's head, so the weapon
+     * is aimed at the opponent by construction and the only numbers left are
+     * how far out, how low and how far right it is held. */
+    window.__place = (o = {}) => {
+      const g = scene.getObjectByName('weaponHold');
+      const w = scene.getObjectByName('heldWeapon');
+      if (!g || !w) return { error: 'no weapon up' };
+      const parent = g.parent;
+      g.updateMatrixWorld(true);
+      parent.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(w);
+      const lb = new THREE.Box3();
+      for (let i = 0; i < 8; i += 1) {
+        const c = new THREE.Vector3(
+          i & 1 ? box.max.x : box.min.x,
+          i & 2 ? box.max.y : box.min.y,
+          i & 4 ? box.max.z : box.min.z,
+        );
+        lb.expandByPoint(parent.worldToLocal(c));
+      }
+      const zMin = lb.min.z;
+      const zMax = lb.max.z;
+      const spin = new THREE.Matrix3().setFromMatrix4(parent.matrixWorld).invert();
+      const dirIn = (v) => v.clone().applyMatrix3(spin).normalize();
+      const camPos = parent.worldToLocal(camera.position.clone());
+      const right = dirIn(new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0));
+      const up = dirIn(new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1));
+      const fwd = dirIn(new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 2)).negate();
+      const s = o.scale ?? 1;
+      const B = camPos.clone()
+        .addScaledVector(right, o.side ?? 0.22)
+        .addScaledVector(up, -(o.down ?? 0.30))
+        .addScaledVector(fwd, o.back ?? 0.35);
+      const head = new THREE.Vector3(0, 1.29, 3.10);
+      const dir = head.clone().sub(B).normalize();
+      const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
+      if (o.roll) q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), o.roll));
+      const pos = B.clone().sub(new THREE.Vector3(0, 0, zMin * s).applyQuaternion(q));
+      g.scale.setScalar(s);
+      g.quaternion.copy(q);
+      g.position.copy(pos);
+      g.updateMatrixWorld(true);
+      const W = window.innerWidth;
+      const H = window.innerHeight;
+      const proj = (p) => {
+        const v = p.clone().project(camera);
+        return [Math.round((v.x + 1) / 2 * W), Math.round((1 - v.y) / 2 * H)];
+      };
+      const at = (z) => proj(g.localToWorld(new THREE.Vector3(0, 0, z)));
+      return {
+        position: pos.toArray().map((n) => Number(n.toFixed(3))),
+        rotation: [q.x, q.y, q.z, q.w].map((n) => Number(n.toFixed(3))),
+        euler: [g.rotation.x, g.rotation.y, g.rotation.z].map((n) => Number(n.toFixed(3))),
+        scale: s,
+        zMin: Number(zMin.toFixed(3)),
+        zMax: Number(zMax.toFixed(3)),
+        onScreen: { stock: at(zMin), mid: at((zMin + zMax) / 2), muzzle: at(zMax), head: proj(parent.localToWorld(head.clone())) },
+      };
     };
   }, [camera, scene]);
   return null;
