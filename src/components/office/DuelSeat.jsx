@@ -353,7 +353,9 @@ function WristCut() {
  */
 const COUNTER_AT = { x: 1.2, z: 0.0 };
 /* the screen's face, in the room's coordinates, read off the model itself */
-const COUNTER_SCREEN = { y: 0.255, w: 0.268, h: 0.166, z: 0.0425 };
+/* the screen's centre sits at the model's 0.255 up, and the model stands on
+ * the rail: 0.75 of table top plus 0.07 of rail, so 1.075 in the room. */
+const COUNTER_SCREEN = { y: 1.075, w: 0.268, h: 0.166, z: 0.0425 };
 
 function bloodTexture(mine, theirs) {
   const canvas = document.createElement('canvas');
@@ -753,7 +755,7 @@ function SwingCamera({ base, swing, counterAt, swingT = null }) {
        move still reads as that player's own */
     const stand = new THREE.Vector3(
       board.x - 0.46,
-      COUNTER_SCREEN.y + 0.17,
+      COUNTER_SCREEN.y + 0.10,
       board.z + (swing.seat === 0 ? 0.24 : -0.24),
     );
     /* a fixed elapsed time, for a capture that steps the move frame by frame

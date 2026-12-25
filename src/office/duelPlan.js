@@ -49,8 +49,8 @@ const HEAD = 0.92;
  * RAISED is the height of that eye, RAISED_BACK how far behind the seat, and
  * FELT the height on the far side of the table it looks at. The old EYE and
  * HEAD still place the seated figure in the room's other views. */
-const RAISED = 1.85;
-const RAISED_BACK = 2.6;
+const RAISED = 1.62;
+const RAISED_BACK = 1.75;
 const FELT = 0.70;      // the felt, the height the raised camera looks at
                          // down at the table, and the other face is still in frame above it
 
