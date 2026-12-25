@@ -193,8 +193,11 @@ function HoldView({ seat }) {
     const id = setInterval(() => {
       n += 1;
       document.title = `hold ${n}`;
-      setShot({ kind: 'shot', by: seat, at: Date.now(), n, target: params.get('at') || 'other' });
-    }, 300);
+      /* ?shell=live|blank attaches the shell the server would have drawn, which
+       * is what the flash, the sound and the hit reaction key off; without it
+       * the event is not a resolution and nothing fires */
+      setShot({ kind: 'shot', by: seat, at: Date.now(), n, target: params.get('at') || 'other', shell: params.get('shell') || null });
+    }, Number(params.get('gap') || 300));
     return () => clearInterval(id);
   }, [seat]);
   return (

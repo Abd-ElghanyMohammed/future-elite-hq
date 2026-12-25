@@ -22,6 +22,7 @@ import DuelRoom from './DuelRoom.jsx';
 import { useDuelModel } from '../../office/duelModels.js';
 import { useHeld, GRIP_TIME } from '../../office/duelHeld.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { play } from '../../lib/sound.js';
 import { useFace } from '../../office/duelFace.js';
 import { RoundedBox } from '@react-three/drei';
 
@@ -137,7 +138,7 @@ const SHOT_HOLD_MS = 900;
  * were two unlit slabs and two black bars across the bottom of the frame, not
  * hands, and the pair of room-side counters is what the eye should find there
  * instead. */
-function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false, rest = false, pose = 'aim', pickupAt = null }) {
+function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false, rest = false, pose = 'aim', pickupAt = null, shot = null }) {
   /* The held assembly rides the camera. It is put there by hand rather than by
    * props because the shot re-renders every few hundred milliseconds, and a
    * transform written as a prop is written again on every one of those renders;
@@ -252,7 +253,7 @@ function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false, rest = 
               and barrel are one black silhouette and the weapon stops reading */}
           <pointLight position={[-0.05, 0.42, 0.95]} intensity={2.4} distance={2.2} decay={2} color="#ffe2b8" />
           <pointLight position={[-0.4, -0.2, 0.9]} intensity={0.7} distance={2.4} decay={2} color="#c8d6e8" />
-          <HeldRig pose={pose} pickupAt={pickupAt} />
+          <HeldRig pose={pose} pickupAt={pickupAt} shot={shot} />
         </>
       )}
     </group>
@@ -691,7 +692,20 @@ const GRIP_L_IN_GUN = {
  * and the frames are 1-based, so frame 12 is 11/24 s. */
 const GRIP_FRAME_TIME = 11 / 24;
 
-function HeldRig({ pose, pickupAt = null }) {
+/* The muzzle, in the weapon's own frame, measured off the mesh: the barrel's
+ * centre at the tip. The flash is placed here every frame it is lit, so it
+ * follows the weapon wherever a clip has moved it. */
+const MUZZLE_IN_GUN = [0, 0.0691, 0.3853];
+
+/* How long the flash and the kick last. The flash is a burst of light, not a
+ * sprite that lingers; the kick is over in a fifth of a second and ends exactly
+ * on the hold, which is the pose that was verified to zero pixels. */
+const FLASH_MS = 70;
+const RECOIL_MS = 190;
+const RECOIL_BACK = 0.055;
+const RECOIL_UP = 0.075;
+
+function HeldRig({ pose, pickupAt = null, shot = null }) {
   /* One node now: the weapon with both hands already on it, in the hold that was
    * approved. There is nothing to place - the assembly goes at the weapon
    * transform and the hands follow. The bind pose is an open hand, so the grip
@@ -705,6 +719,11 @@ function HeldRig({ pose, pickupAt = null }) {
     weaponDelta: pickupAt != null || pose === 'self',
   });
   const hostRef = useRef(null);
+  const recoilRef = useRef(null);
+  const flashRef = useRef(null);
+  const gunRef = useRef(null);
+  const kick = useRef({ start: -1, until: -1 });
+  const flashUntil = useRef(-1);
   useEffect(() => {
     const host = hostRef.current;
     if (!host || !held) return;
@@ -713,12 +732,66 @@ function HeldRig({ pose, pickupAt = null }) {
     held.quaternion.identity();
     held.scale.set(1, 1, 1);
     host.add(held);
+    gunRef.current = held.getObjectByName('shotgun');
   }, [held]);
+  /* Only a resolved shot moves the weapon. The event carries the shell the
+   * server drew; without that field it is not a resolution and nothing fires. */
+  useEffect(() => {
+    if (!shot || shot.kind !== 'shot' || !shot.shell) return;
+    const now = performance.now();
+    kick.current = { start: now, until: now + RECOIL_MS };
+    flashUntil.current = now + FLASH_MS;
+  }, [shot]);
+  useFrame(() => {
+    const now = performance.now();
+    /* the kick: straight back toward the eye and a little up, eased out, and
+     * pinned to zero the moment it is over so the hold lands where it was */
+    const rec = recoilRef.current;
+    if (rec) {
+      const k = kick.current.start < 0 ? 0 : Math.max(0, 1 - (now - kick.current.start) / RECOIL_MS);
+      const ease = k * k * (3 - 2 * k);
+      rec.position.set(0, ease * RECOIL_UP * 0.35, ease * RECOIL_BACK);
+      rec.rotation.set(-ease * RECOIL_UP, 0, 0);
+      if (now > kick.current.until) {
+        kick.current = { start: -1, until: -1 };
+        rec.position.set(0, 0, 0);
+        rec.rotation.set(0, 0, 0);
+      }
+    }
+    /* the flash: at the muzzle's world position, moved into this frame so it
+     * sits on the barrel however the clip has the weapon */
+    const fl = flashRef.current;
+    if (fl) {
+      /* __flashHoldUntil is a capture hook: it keeps the flash lit long enough
+       * for a screenshot on a machine that renders at a few frames a second. */
+      const held = (typeof window !== 'undefined' && window.__flashHoldUntil) || 0;
+      if (now < Math.max(flashUntil.current, held) && gunRef.current) {
+        const world = gunRef.current.localToWorld(new THREE.Vector3(...MUZZLE_IN_GUN));
+        fl.parent.worldToLocal(world);
+        fl.position.copy(world);
+        fl.visible = true;
+        const age = 1 - (flashUntil.current - now) / FLASH_MS;
+        fl.scale.setScalar(0.85 + age * 0.45);
+      } else if (fl.visible) {
+        fl.visible = false;
+      }
+    }
+  });
   if (!held) return <HeldHands />;
-  /* One transform on the assembly and no axis bridge: the hold above is the
-   * shotgun node expressed directly in the camera's frame, in the file's own
-   * axes, so the node sits at identity inside this frame. */
-  return <group ref={hostRef} />;
+  return (
+    <group ref={recoilRef}>
+      <group ref={hostRef} />
+      {/* the flash itself: a small sphere of light and the light it throws. Both
+          are off except for the two or three frames after a shot. */}
+      <group name="muzzleFlash" ref={flashRef} visible={false}>
+        <mesh>
+          <sphereGeometry args={[0.017, 10, 8]} />
+          <meshBasicMaterial color="#ffd9a0" transparent opacity={0.95} toneMapped={false} />
+        </mesh>
+        <pointLight color="#ffcf8a" intensity={14} distance={4.5} decay={2} />
+      </group>
+    </group>
+  );
 }
 
 function HeldHands({ tint = '#c9c0b4' }) {
@@ -834,6 +907,61 @@ function useDamageSwing(life) {
  * been a wall, a panel, a chair back or stray geometry. This answers which,
  * from the real scene, rather than by looking at it.
  */
+/* HitBurst - what a live shell looks like landing on the other seat.
+ *
+ * There is no body at the far chair in this view, only the chair and the dark,
+ * so the hit has to be the thing that reads: a burst at the height of a head
+ * over the far anchor, opening and gone in a quarter of a second. It plays on a
+ * resolved event only - shell live, and the seat that took it is not mine.
+ *
+ * A blank fires nothing here. That is the rule the whole effect set follows:
+ * the server resolves, the client shows. */
+const HIT_MS = 260;
+
+function HitBurst({ seat, shot, far }) {
+  const ref = useRef(null);
+  const lit = useRef({ start: -1 });
+  const seen = useRef(null);
+  useEffect(() => {
+    if (!shot || shot.kind !== 'shot' || shot === seen.current) return;
+    seen.current = shot;
+    if (shot.shell !== 'live') return;
+    const by = Number(shot.by);
+    const target = shot.at === 'self' ? by : 1 - by;
+    if (target === Number(seat)) return;
+    lit.current = { start: performance.now() };
+  }, [shot, seat]);
+  useFrame(() => {
+    const g = ref.current;
+    if (!g) return;
+    const age = lit.current.start < 0 ? 1 : (performance.now() - lit.current.start) / HIT_MS;
+    if (age >= 1) {
+      if (g.visible) g.visible = false;
+      lit.current = { start: -1 };
+      return;
+    }
+    g.visible = true;
+    g.scale.setScalar(0.5 + age * 1.4);
+    g.children.forEach((c) => {
+      if (c.material && c.material.transparent) c.material.opacity = 0.85 * (1 - age);
+    });
+  });
+  const pos = [far.position[0], 1.29, far.position[2]];
+  return (
+    <group name="hitBurst" ref={ref} position={pos} visible={false}>
+      <mesh>
+        <sphereGeometry args={[0.075, 10, 8]} />
+        <meshBasicMaterial color="#8e1b18" transparent opacity={0.85} toneMapped={false} />
+      </mesh>
+      <mesh position={[0.05, -0.03, 0.04]}>
+        <sphereGeometry args={[0.04, 8, 6]} />
+        <meshBasicMaterial color="#5d0f0e" transparent opacity={0.8} toneMapped={false} />
+      </mesh>
+      <pointLight color="#a8241c" intensity={3} distance={1.6} decay={2} />
+    </group>
+  );
+}
+
 /* RoomEnv - a small neutral environment, and the only thing that keeps metal
  * from rendering black. Every prop's gunmetal is a pure metal with nothing to
  * reflect, so under point lights alone it comes out as a silhouette: the
@@ -1005,6 +1133,22 @@ function PickProbe() {
       }
       out.gripTime = GRIP_TIME;
       return out;
+    };
+    window.__fx = () => {
+      const fl = scene.getObjectByName('weaponHold');
+      let flash = null;
+      let recoil = null;
+      if (fl) {
+        fl.traverse((o2) => {
+          if (o2.isMesh && o2.material && o2.material.color && o2.material.color.getHexString() === 'ffd9a0') {
+            flash = { visible: o2.parent.visible, world: o2.getWorldPosition(new THREE.Vector3()).toArray().map((q) => Number(q.toFixed(3))) };
+          }
+        });
+        const rec = fl.children.find((c) => c.children && c.children.length >= 1 && c.children[0].name === undefined);
+        recoil = fl.children.map((c) => ({ pos: c.position.toArray().map((q) => Number(q.toFixed(4))), rot: [c.rotation.x, c.rotation.y, c.rotation.z].map((q) => Number(q.toFixed(4))) }));
+      }
+      const burst = scene.getObjectByName('hitBurst');
+      return { flash, recoil, burst: burst ? { visible: burst.visible, world: burst.getWorldPosition(new THREE.Vector3()).toArray().map((q) => Number(q.toFixed(2))) } : null };
     };
     window.__verify = () => {
       const W = window.innerWidth;
@@ -1463,6 +1607,25 @@ export function DuelSeatView({
   /* which way the shot went decides which hold: across the table at the other
      player, or up under your own face */
   const selfAim = !!(shot && (shot.target === 'self' || shot.at === 'self'));
+  /* The shot itself, in sound. It fires on the event the server resolved - the
+   * one carrying a shell - and never on a synthetic one, so nothing is heard
+   * for a shot that did not happen. A round that ends mid-shot cuts it. */
+  const stopShot = useRef(null);
+  const heardShot = useRef(null);
+  useEffect(() => {
+    if (!shot || shot.kind !== 'shot' || !shot.shell || shot === heardShot.current) return;
+    heardShot.current = shot;
+    if (stopShot.current) stopShot.current();
+    stopShot.current = play.shot();
+  }, [shot]);
+  useEffect(() => {
+    if (!over) return;
+    if (stopShot.current) {
+      stopShot.current();
+      stopShot.current = null;
+    }
+  }, [over]);
+  useEffect(() => () => { if (stopShot.current) stopShot.current(); }, []);
   const autoSwing = useDamageSwing(life);
   const swing = swingT == null ? autoSwing : { seat: swingSeat };
   const counterAt = counterAtProp || COUNTER_AT;
@@ -1480,6 +1643,7 @@ export function DuelSeatView({
         <color attach="background" args={['#0b0d10']} />
         <ambientLight intensity={0.32} />
         <RoomEnv />
+        <HitBurst seat={seat} shot={shot} far={far} />
         <DuelRoom items={items} over={over} slots={slots} hideSeat={seat} hideGreeter hideProps={raised === 'mine' ? ['shotgun'] : null}>
           {/* the member's own hands, at their own seat: flat on the felt until
               their shot, and holding the weapon when it is their turn to fire */}
@@ -1488,7 +1652,7 @@ export function DuelSeatView({
               position={[anchor.position[0] - DUEL_SPOT.x, 0, anchor.position[2] - DUEL_SPOT.z]}
               rotation={[0, anchor.facing, 0]}
             >
-              <WeaponHands tint="#9a7558" up={raised === 'mine'} pose={selfAim ? 'self' : 'aim'} pickupAt={pickupAt} />
+              <WeaponHands tint="#9a7558" up={raised === 'mine'} pose={selfAim ? 'self' : 'aim'} pickupAt={pickupAt} shot={shot} />
             </group>
           )}
           {life && (

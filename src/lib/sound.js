@@ -227,8 +227,47 @@ function step() {
   src.stop(t + 0.13);
 }
 
+/* A gunshot, synthesised: a noise crack that opens wide and closes fast, and a
+ * low thump under it. No sample, so there is no file to licence and nothing to
+ * fetch mid-round. Returns a stop function, so a round that ends mid-shot can
+ * cut it rather than leave it ringing over the result. */
+function gunshot() {
+  if (!state.ready || !state.enabled) return null;
+  const ctx = state.ctx;
+  const t = now();
+  const src = ctx.createBufferSource();
+  src.buffer = noiseBuffer(0.45, 1);
+  const lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.setValueAtTime(2600, t);
+  lp.frequency.exponentialRampToValueAtTime(220, t + 0.3);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.5, t + 0.004);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.36);
+  src.connect(lp).connect(g).connect(state.sfx);
+  const thump = ctx.createOscillator();
+  thump.type = 'sine';
+  thump.frequency.setValueAtTime(130, t);
+  thump.frequency.exponentialRampToValueAtTime(44, t + 0.18);
+  const tg = ctx.createGain();
+  tg.gain.setValueAtTime(0.0001, t);
+  tg.gain.exponentialRampToValueAtTime(0.34, t + 0.006);
+  tg.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
+  thump.connect(tg).connect(state.sfx);
+  src.start(t);
+  thump.start(t);
+  src.stop(t + 0.45);
+  thump.stop(t + 0.26);
+  return () => {
+    try { src.stop(); } catch { /* already stopped */ }
+    try { thump.stop(); } catch { /* already stopped */ }
+  };
+}
+
 export const play = {
   step,
+  shot: gunshot,
   click: () => blip(660, 90, 'triangle', 0.05, 880),
   open: () => blip(420, 140, 'sine', 0.045, 560),
   close: () => blip(520, 120, 'sine', 0.04, 360),
