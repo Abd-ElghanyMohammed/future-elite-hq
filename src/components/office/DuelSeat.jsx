@@ -337,81 +337,68 @@ function WristCut() {
   );
 }
 
-/* The life counter, in the room rather than over it.
+/* The blood counter in the room is the modelled one.
  *
- * The life count was a line of text on a plate pinned to the corner of the
- * screen: it read as an overlay, and the camera could not go to it. His word is
- * that it belongs in the room - a counter beside each seat, the pair the same
- * shape and the same light, standing where a swing to it can stop and the number
- * can be watched coming down.
+ * His words: the counter is the object built in Blender, the one that shows his
+ * blood and the opponent's side by side, and the camera goes to that, not to
+ * anything drawn for it. The two boards on posts that used to stand here were
+ * mine, and they are gone: nothing of his came out with them.
  *
- * So each is a small board on a post, the count painted on both faces by the
- * same canvas, so it reads from its own seat and from across the table. The
- * number is drawn, not modelled: a digit is a texture, and a texture redraws
- * when the count changes without touching the geometry. A short warm lamp sits
- * over each board so the pair carry their own light and stay legible while the
- * room around them is dark. */
-const COUNTER_AT = { x: -1.68, z: 0.62 };
-const COUNTER_POST = { w: 0.055, h: 0.8, d: 0.055 };
-const COUNTER_BOARD = { w: 0.3, h: 0.36, d: 0.035 };
-const COUNTER_FACE = { w: 0.24, h: 0.3 };
-/* the board leans back off the post, so a camera looking down the table reads
- * the number square on instead of edge-on */
-const COUNTER_TILT = -0.34;
+ * counter.glb is a CRT on the right rail, one node, materials rust, bezel and
+ * crt. Its screen is a flat quad in the model's own frame: x -0.134..0.134,
+ * y 0.172..0.338, z 0.0425, facing +Z. The counter is placed at PROP_SPOTS.
+ * counter, turned -90 degrees, so that quad faces -X, into the table. The blood
+ * is painted on that face, both values in one texture, and the swing goes to
+ * the model's own place in the room.
+ */
+const COUNTER_AT = { x: 1.2, z: 0.0 };
+/* the screen's face, in the room's coordinates, read off the model itself */
+const COUNTER_SCREEN = { y: 0.255, w: 0.268, h: 0.166, z: 0.0425 };
 
-function lifeTexture(value, max) {
+function bloodTexture(mine, theirs) {
   const canvas = document.createElement('canvas');
-  canvas.width = 192;
-  canvas.height = 240;
+  canvas.width = 512;
+  canvas.height = 318;
   const g = canvas.getContext('2d');
-  g.fillStyle = '#0c0d10';
+  g.fillStyle = '#06100b';
   g.fillRect(0, 0, canvas.width, canvas.height);
-  g.strokeStyle = '#3a2f22';
-  g.lineWidth = 6;
-  g.strokeRect(6, 6, canvas.width - 12, canvas.height - 12);
-  g.fillStyle = '#ffd9a0';
-  g.font = 'bold 132px ui-monospace, Menlo, monospace';
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.fillText(String(value ?? 0), canvas.width / 2, canvas.height / 2 - 18);
-  g.fillStyle = '#7c6a52';
-  g.font = 'bold 30px ui-monospace, Menlo, monospace';
-  g.fillText(`/${max ?? 0}`, canvas.width / 2, canvas.height - 34);
+  /* the scanlines of a CRT, faint enough to read through */
+  g.fillStyle = 'rgba(140, 255, 190, 0.05)';
+  for (let y = 0; y < canvas.height; y += 6) g.fillRect(0, y, canvas.width, 2);
+  const digit = (value, x) => {
+    g.fillStyle = '#9dffc8';
+    g.font = 'bold 196px ui-monospace, Menlo, monospace';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(String(value ?? 0), x, canvas.height / 2 + 8);
+  };
+  digit(mine, canvas.width * 0.27);
+  digit(theirs, canvas.width * 0.73);
+  g.strokeStyle = 'rgba(157, 255, 200, 0.32)';
+  g.lineWidth = 4;
+  g.beginPath();
+  g.moveTo(canvas.width / 2, 44);
+  g.lineTo(canvas.width / 2, canvas.height - 44);
+  g.stroke();
   const tex = new THREE.CanvasTexture(canvas);
   tex.anisotropy = 4;
   tex.needsUpdate = true;
   return tex;
 }
 
-function LifeCounter({ x, z, value, max, facing = 0 }) {
-  const face = useMemo(() => lifeTexture(value, max), [value, max]);
+/* Both values on the counter's own screen: yours on the left, theirs on the
+ * right, in one texture on one face. */
+function CounterScreen({ mine, theirs }) {
+  const face = useMemo(() => bloodTexture(mine, theirs), [mine, theirs]);
   useEffect(() => () => face.dispose(), [face]);
   return (
-    <group position={[x, 0, z]} rotation={[0, facing, 0]}>
-      <mesh position={[0, COUNTER_POST.h / 2, 0]} castShadow>
-        <boxGeometry args={[COUNTER_POST.w, COUNTER_POST.h, COUNTER_POST.d]} />
-        <meshLambertMaterial color="#1a1b1e" />
-      </mesh>
-      <group position={[0, COUNTER_POST.h + COUNTER_BOARD.h / 2, 0]} rotation={[COUNTER_TILT, 0, 0]}>
-        <mesh castShadow>
-          <boxGeometry args={[COUNTER_BOARD.w, COUNTER_BOARD.h, COUNTER_BOARD.d]} />
-          <meshLambertMaterial color="#2a2118" />
-        </mesh>
-        {[1, -1].map((side) => (
-          <mesh key={`face${side}`} position={[0, 0, side * (COUNTER_BOARD.d / 2 + 0.002)]} rotation={[0, side > 0 ? 0 : Math.PI, 0]}>
-            <planeGeometry args={[COUNTER_FACE.w, COUNTER_FACE.h]} />
-            <meshBasicMaterial map={face} toneMapped={false} />
-          </mesh>
-        ))}
-      </group>
-      <pointLight
-        position={[0, COUNTER_POST.h + COUNTER_BOARD.h + 0.06, 0.18]}
-        intensity={1.6}
-        distance={1.6}
-        decay={2}
-        color="#ffd9a0"
-      />
-    </group>
+    <mesh
+      position={[COUNTER_AT.x - (COUNTER_SCREEN.z + 0.001), COUNTER_SCREEN.y, COUNTER_AT.z]}
+      rotation={[0, -Math.PI / 2, 0]}
+    >
+      <planeGeometry args={[COUNTER_SCREEN.w, COUNTER_SCREEN.h]} />
+      <meshBasicMaterial map={face} toneMapped={false} />
+    </mesh>
   );
 }
 
@@ -753,16 +740,21 @@ function SwingCamera({ base, swing, counterAt, swingT = null }) {
       camera.lookAt(at);
       return;
     }
-    const zRoom = swing.seat === 0 ? counterAt.z : -counterAt.z;
-    /* the board in the room's own coordinates, and a camera a step in front of
-       it and a little above, looking at the number */
-    const board = new THREE.Vector3(DUEL_SPOT.x + counterAt.x, 0.98, DUEL_SPOT.z + zRoom);
-    /* square on to the board's own face, so the number reads flat instead of
-       leaning away across the frame */
+    /* the counter's own screen, in the room's coordinates. One object holds
+       both blood values, so both seats swing to the same face rather than to a
+       board of their own. */
+    const board = new THREE.Vector3(
+      DUEL_SPOT.x + counterAt.x,
+      COUNTER_SCREEN.y,
+      DUEL_SPOT.z + counterAt.z,
+    );
+    /* a step off that screen, square on to it, so the two numbers read flat
+       across the frame; each seat stands off it a little differently so the
+       move still reads as that player's own */
     const stand = new THREE.Vector3(
-      DUEL_SPOT.x + counterAt.x - 0.1,
-      1.02,
-      DUEL_SPOT.z + zRoom + (swing.seat === 0 ? 0.58 : -0.58),
+      board.x - 0.46,
+      COUNTER_SCREEN.y + 0.17,
+      board.z + (swing.seat === 0 ? 0.24 : -0.24),
     );
     /* a fixed elapsed time, for a capture that steps the move frame by frame
        instead of streaming it: same camera path, same easing, chosen instant */
@@ -856,16 +848,9 @@ export function DuelSeatView({
               <WeaponHands tint="#9a7558" up={raised === 'mine'} />
             </group>
           )}
-          {life && [0, 1].map((i) => (
-            <LifeCounter
-              key={`life${i}`}
-              x={counterAt.x}
-              z={i === 0 ? counterAt.z : -counterAt.z}
-              value={life[i]}
-              max={lifeMax ? lifeMax[i] : null}
-              facing={0}
-            />
-          ))}
+          {life && (
+            <CounterScreen mine={life[seat]} theirs={life[seat === 0 ? 1 : 0]} />
+          )}
           {far && (
             <SeatedOpponent
               x={far.position[0] - DUEL_SPOT.x}
