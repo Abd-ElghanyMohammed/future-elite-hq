@@ -21,6 +21,7 @@ import { DUEL_DOOR, DUEL_SPOT, seatAnchor } from '../../office/duelPlan.js';
 import DuelRoom from './DuelRoom.jsx';
 import { useDuelModel } from '../../office/duelModels.js';
 import { useHands } from '../../office/duelHands.js';
+import { useRig } from '../../office/duelRig.js';
 import { useFace } from '../../office/duelFace.js';
 import { RoundedBox } from '@react-three/drei';
 
@@ -194,8 +195,7 @@ function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false, rest = 
           ))}
         </>
       )}
-      {up && pose === 'self' && <CameraHeld tint={tint} />}
-      {up && pose !== 'self' && (
+      {up && (
         <>
           {/* The room's one lamp is over the table, so a weapon raised to eye
               height sits in its shadow and the whole shape merges with the dark.
@@ -208,10 +208,7 @@ function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false, rest = 
               and barrel are one black silhouette and the weapon stops reading */}
           <pointLight position={[-0.05, 0.42, 0.95]} intensity={2.4} distance={2.2} decay={2} color="#ffe2b8" />
           <pointLight position={[-0.4, -0.2, 0.9]} intensity={0.7} distance={2.4} decay={2} color="#c8d6e8" />
-          <HeldHands tint={tint} />
-          <group name="heldWeapon">
-            <HeldWeapon />
-          </group>
+          <HeldRig pose={pose} />
         </>
       )}
     </group>
@@ -258,7 +255,7 @@ function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false, rest = 
  * frame - so the weapon reads as held toward the dealer, not laid on the
  * table. Earlier numbers aimed the axis near the eye itself, which put the
  * butt's end cap in the middle of the frame as the largest shape in it. */
-export const HOLD = { position: [-0.269, 1.117, -0.238], rotation: [-0.052, 0.08, 0.002], scale: 0.65 };
+export const HOLD = { position: [-0.15, 1.20, 0.35], rotation: [-0.052, 0.08, 0], scale: 0.9 };
 
 /* The other hold: the shot at yourself.
  *
@@ -269,11 +266,10 @@ export const HOLD = { position: [-0.269, 1.117, -0.238], rotation: [-0.052, 0.08
  * back toward the player instead of across the table, and low enough that the
  * muzzle sits in the lower middle of the frame rather than over the opponent. */
 export const HOLD_SELF = { position: [-0.22, 0.62, 1.02], rotation: [1.05, 0.12, 0.06] };
-/* NOT IN USE YET. CameraHeld is the camera-frame hold for the shot at
- * yourself, and it still draws nothing: the group is placed in the parent's
- * space from the camera's world matrix and the assembly does not appear, so
- * something in that path is wrong and it has to be found rather than guessed
- * at again. Both shots use HOLD until then. */
+/* Both shots are clips on the rigged hand now - the aim hold is raise_R and
+ * the shot at yourself is selfshot_R - so the camera-frame hold this file used
+ * to carry is gone. A group that rides the camera was never the right answer
+ * once the hand could carry the weapon itself. */
 
 /* His rejection of the old pose, 01:29: the hand has to come at the weapon from
  * the side and wrap it, the way the dealer's does, not sit on it from behind.
@@ -622,43 +618,47 @@ function Sleeve({ at, dir = -1 }) {
  *
  * The hands ride in this same frame, so the fist closes on the grip that is
  * here, not on a grip computed somewhere else. */
-const CAMERA_HOLD = { position: [0.16, -0.26, -0.42], rotation: [0.06, 0.1, 0.02] };
+/* The weapon in the hand, bound where the Blender rig says.
+ *
+ * The weapon is a child of the palm bone of rig_R at the local transform the
+ * Blender agent solved - position (-0.0980, 0.1055, -0.0185), a quarter turn
+ * about the bone's Z, unit scale - so the hand carries the gun and the clips
+ * move the hand. The left hand is never parented: it sits at the fore-end of
+ * the weapon, in the same frame, so it follows the gun without being part of
+ * the right hand's chain.
+ *
+ * Both poses are clips on this one rig: the aim hold is raise_R, the shot at
+ * yourself is selfshot_R, which lifts the hand and pitches the muzzle up under
+ * the face. There is no second arrangement and no camera-frame group. */
+const GRIP_IN_PALM = {
+  position: [0.098, 0.1055, -0.0845],
+  quaternion: [0, 0, 0.7071, 0.7071],
+};
+const FORE_IN_WEAPON = [0, 0.0416, 0.18];
 
-function CameraHeld({ tint }) {
-  const { camera } = useThree();
-  const root = useRef(null);
-  /* The camera is not a node in the scene graph, so a child of it never draws.
-   * This group rides on the camera instead: every frame it takes the camera's
-   * world position and turn, and the weapon and the fists are placed inside it.
-   * Same frame, same result, and it renders. */
-  useFrame(() => {
-    const node = root.current;
-    if (!node) return;
-    camera.updateMatrixWorld();
-    const parent = node.parent;
-    if (!parent) return;
-    /* the group sits inside the seat's own group, so the camera's world matrix
-     * has to be brought into that parent's space. Copying the world position
-     * straight in put the weapon behind the camera, which is why the pose drew
-     * nothing at all. */
-    parent.updateMatrixWorld();
-    const local = parent.matrixWorld.clone().invert().multiply(camera.matrixWorld);
-    local.decompose(node.position, node.quaternion, node.scale);
+function HeldRig({ pose }) {
+  const rig = useRig({
+    clipRight: pose === 'self' ? 'selfshot_R' : 'raise_R',
+    clipLeft: 'grip_fore_L',
   });
-  return (
-    <group ref={root}>
-      <group position={CAMERA_HOLD.position} rotation={CAMERA_HOLD.rotation}>
-        {/* the same three lights the aim hold carries: without them the gun is
-            a black shape on a black room, which is what "nothing rendered"
-            looked like the first two times */}
-        <pointLight position={[-0.35, 0.22, 0.1]} intensity={1.9} distance={1.6} decay={2} color="#ffe8c8" />
-        <pointLight position={[0.1, 0.28, -0.25]} intensity={2.6} distance={1.4} decay={2} color="#ffe2b8" />
-        <pointLight position={[0.0, -0.15, -0.3]} intensity={0.9} distance={1.6} decay={2} color="#c8d6e8" />
-        <HeldHands tint={tint} />
-        <HeldWeapon />
-      </group>
-    </group>
-  );
+  const weapon = useDuelModel('shotgun');
+  useEffect(() => {
+    if (!rig || !weapon) return;
+    const palm = rig.right.getObjectByName('palm');
+    if (!palm) return;
+    palm.add(weapon);
+    weapon.position.set(...GRIP_IN_PALM.position);
+    weapon.quaternion.set(...GRIP_IN_PALM.quaternion);
+    weapon.scale.set(1, 1, 1);
+    const fore = new THREE.Group();
+    fore.position.set(...FORE_IN_WEAPON);
+    palm.add(fore);
+    fore.add(rig.left);
+    rig.left.position.set(0, 0, 0);
+    rig.left.quaternion.identity();
+  }, [rig, weapon]);
+  if (!rig || !weapon) return <HeldHands />;
+  return <primitive object={rig.right} />;
 }
 
 function HeldHands({ tint = '#c9c0b4' }) {
@@ -805,6 +805,29 @@ function useDamageSwing(life) {
 function PickProbe() {
   const { camera, scene } = useThree();
   useEffect(() => {
+    window.__rig = () => {
+      const rig = scene.getObjectByName('rig_R');
+      if (!rig) return { rig: false };
+      const v = new THREE.Vector3();
+      const box = new THREE.Box3().setFromObject(rig);
+      const palm = rig.getObjectByName('palm');
+      const out = {
+        rig: rig.getWorldPosition(v.clone()).toArray().map((n) => Number(n.toFixed(2))),
+        rigBox: [box.min.toArray().map((n) => Number(n.toFixed(2))), box.max.toArray().map((n) => Number(n.toFixed(2)))],
+        rigScale: rig.getWorldScale(v.clone()).toArray().map((n) => Number(n.toFixed(3))),
+        cam: camera.position.toArray().map((n) => Number(n.toFixed(2))),
+      };
+      if (palm) {
+        out.palm = palm.getWorldPosition(v.clone()).toArray().map((n) => Number(n.toFixed(2)));
+        out.palmKids = palm.children.map((k) => k.name || k.type);
+        const gun = palm.children.find((k) => k.name === 'shotgun');
+        if (gun) {
+          const gb = new THREE.Box3().setFromObject(gun);
+          out.gunBox = [gb.min.toArray().map((n) => Number(n.toFixed(2))), gb.max.toArray().map((n) => Number(n.toFixed(2)))];
+        }
+      }
+      return out;
+    };
     window.__pick = (sx, sy) => {
       const ray = new THREE.Raycaster();
       const ndc = new THREE.Vector2((sx / window.innerWidth) * 2 - 1, -(sy / window.innerHeight) * 2 + 1);
