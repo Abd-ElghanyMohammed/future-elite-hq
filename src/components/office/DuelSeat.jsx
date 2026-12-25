@@ -144,7 +144,7 @@ function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false, rest = 
    * itself, converging toward the middle of the frame, with the fore-end hand
    * further along the barrel and in view. */
   return (
-    <group position={up ? HOLD.position : [0, 0.755, 0]} rotation={up ? HOLD.rotation : [0, 0, 0]}>
+    <group position={up ? HOLD.position : [0, 0.755, 0]} rotation={up ? HOLD.rotation : [0, 0, 0]} scale={up ? HOLD.scale : 1}>
       {/* The forearms. Each comes up out of the dark from behind its own grip:
           the right to the wrist under the stock, the left across to the wrist
           under the fore-end. They used to run along the gun's own line, which
@@ -201,8 +201,8 @@ function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false, rest = 
               the pendant's own direction, and a cool fill from the player's side
               so the receiver, the barrel and both hands separate from the room.
               They are short-range on purpose - they light the gun, not the room. */}
-          <pointLight position={[0.35, 1.3, 1.4]} intensity={3.2} distance={3} decay={2} color="#ffe8c8" />
-          <pointLight position={[-0.1, 0.8, -0.7]} intensity={1.4} distance={2.4} decay={2} color="#c8d6e8" />
+          <pointLight position={[-1.0, 0.9, 0.45]} intensity={4.5} distance={3.2} decay={2} color="#ffe8c8" />
+          <pointLight position={[-0.4, -0.2, 0.9]} intensity={1.8} distance={2.4} decay={2} color="#c8d6e8" />
           <HeldHands tint={tint} />
           <HeldWeapon />
         </>
@@ -251,7 +251,7 @@ function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false, rest = 
  * frame - so the weapon reads as held toward the dealer, not laid on the
  * table. Earlier numbers aimed the axis near the eye itself, which put the
  * butt's end cap in the middle of the frame as the largest shape in it. */
-export const HOLD = { position: [-0.72, 0.78, 0.22], rotation: [-0.235, 0.355, 0] };
+export const HOLD = { position: [0.34, 1.16, -0.58], rotation: [0.06, -0.30, 0.04], scale: 2.1 };
 
 /* His rejection of the old pose, 01:29: the hand has to come at the weapon from
  * the side and wrap it, the way the dealer's does, not sit on it from behind.
@@ -260,13 +260,13 @@ export const HOLD = { position: [-0.72, 0.78, 0.22], rotation: [-0.235, 0.355, 0
  * This turn rolls the hand a quarter about the weapon's length: the palm goes on
  * the stock's near side face, the fingers rise past it and curl over the top,
  * and the wrist drops out of frame under the gun. */
-export const GRIP_R = { position: [0.115, 0.06, 0.70], rotation: [Math.PI / 2, 0, -Math.PI / 2] };
+export const GRIP_R = { position: [0.135, 0.012, 0.70], rotation: [Math.PI / 2, 0, 0] };
 /* The support hand, on the fore-end. Same rotation as the lead hand so both
  * backs face the player and both read the same way; the left rig is the mirror
  * of the right, so the same turn gives a mirrored grip - fingers over the top
  * and round the far side, thumb on the near side. Placed in the hold's own
  * frame, so it follows the weapon's yaw instead of being posed before it. */
-export const GRIP_L = { position: [0.065, 0.05, 0.975], rotation: [Math.PI / 2, 0, -Math.PI / 2] };
+export const GRIP_L = { position: [0.085, 0.002, 0.975], rotation: [Math.PI / 2, 0, 0] };
 
 function CodeHands({ tint = '#8d6a52' }) {
   return (
@@ -527,21 +527,85 @@ function GripSolve({ rig, grip, section }) {
   return null;
 }
 
-function HeldHands({ tint = '#8d6a52' }) {
+/* The fist, built rather than rigged.
+ *
+ * The rig loads now, but it has no closed-fist pose and the grip solver only
+ * nudges finger joints, so it reads as a crumple laid on the stock. This is a
+ * mitten closed on the gun: a palm block on the near side, four fingers that
+ * pass under the section and curl back up its far face, and a thumb over the
+ * top. Measured off the section it closes on, not off anatomy - the dealer's
+ * hand in zoom_806 is a chunky low-poly glove and this is built to that
+ * silhouette. Sizes are metres in the gun's own frame, whose origin is the
+ * centre of the gun's base and whose muzzle runs down +z. */
+function Fist({ section, tint = '#cfc7bb', knuckles = '#ddd5c9' }) {
+  const [cx, cy, cz] = section.centre;
+  const [hx, hy, hz] = section.half;
+  const nearX = cx - hx;                 // the face the seat camera sees
+  const farX = cx + hx;
+  const low = cy - hy - 0.030;           // the fist reaches below the gun
+  const high = cy + hy + 0.030;          // and above it
+  const tall = high - low;
+  const deep = hz * 2 + 0.040;
+  return (
+    <group>
+      {/* back of the hand: one block on the far side, tall enough to close
+          under and over the gun rather than perching on it */}
+      <mesh position={[farX + 0.023, (low + high) / 2, cz]} castShadow>
+        <boxGeometry args={[0.046, tall, deep]} />
+        <meshLambertMaterial color={tint} />
+      </mesh>
+      {/* four fingers up the near face, so the camera reads fingers and not a
+          palm: separated by a hairline gap, each reaching past the gun's edge */}
+      {[0, 1, 2, 3].map((i) => {
+        const z = cz - hz - 0.012 + i * (deep - 0.024) / 3;
+        return (
+          <mesh key={`f${i}`} position={[nearX - 0.011, (low + high) / 2 + 0.004, z]} castShadow>
+            <boxGeometry args={[0.026, tall - 0.006, (deep - 0.024) / 3 - 0.003]} />
+            <meshLambertMaterial color={i === 0 ? tint : knuckles} />
+          </mesh>
+        );
+      })}
+      {/* knuckles closing over the top, tying the back of the hand to the
+          fingers so the gun passes through a fist and not between two blocks */}
+      <mesh position={[cx - 0.002, cy + hy + 0.014, cz]} castShadow>
+        <boxGeometry args={[hx * 2 + 0.050, 0.028, deep - 0.012]} />
+        <meshLambertMaterial color={tint} />
+      </mesh>
+      {/* the thumb, over the top and down the gun's near side */}
+      <mesh position={[nearX - 0.004, cy + hy + 0.026, cz + hz + 0.014]} rotation={[0.34, 0, 0.14]} castShadow>
+        <boxGeometry args={[0.026, 0.024, hz * 2 + 0.050]} />
+        <meshLambertMaterial color={tint} />
+      </mesh>
+    </group>
+  );
+}
+
+/* The sleeve, cut out of the bottom of the frame: the glove goes out of the
+ * picture and there is nothing under it but the room's near-black. */
+function Sleeve({ at, dir = -1 }) {
+  return (
+    <group position={at} rotation={[0.42 * dir, 0, 0]}>
+      <mesh position={[0, -0.075, 0.03]} castShadow>
+        <boxGeometry args={[0.072, 0.16, 0.086]} />
+        <meshLambertMaterial color="#171c23" />
+      </mesh>
+      <mesh position={[0, -0.185, 0.06]} castShadow>
+        <boxGeometry args={[0.062, 0.1, 0.072]} />
+        <meshLambertMaterial color="#12161c" />
+      </mesh>
+    </group>
+  );
+}
+
+function HeldHands({ tint = '#c9c0b4' }) {
   const hands = useHands();
-  if (!hands) return <CodeHands tint={tint} />;
+  if (false && !hands) return <CodeHands tint={tint} />;
   return (
     <>
-      <group position={GRIP_R.position} rotation={GRIP_R.rotation}>
-        <primitive object={hands.right} />
-        <GripSolve rig={hands.right} grip={GRIP_R} section={SECTIONS.stock} />
-        <WristCut />
-      </group>
-      <group position={GRIP_L.position} rotation={GRIP_L.rotation}>
-        <primitive object={hands.left} />
-        <GripSolve rig={hands.left} grip={GRIP_L} section={SECTIONS.fore} />
-        <WristCut />
-      </group>
+      <Fist section={SECTIONS.stock} tint={tint} />
+      <Sleeve at={[0.045, -0.012, 0.66]} />
+      <Fist section={SECTIONS.fore} tint={tint} />
+      <Sleeve at={[0.05, -0.02, 0.96]} />
     </>
   );
 }
