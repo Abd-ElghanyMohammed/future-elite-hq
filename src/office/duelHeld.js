@@ -14,8 +14,9 @@
  * weapon transform, and the hands are already on the gun.
  *
  * The clips are looked up by name on whatever rigs the file contains, so the
- * same names the separate file used - grip_stock_R, grip_fore_L, pickup_R,
- * raise_R, return_R, selfshot_R - keep working. If a name is missing, the
+ * names the file carries - grip_stock_R and grip_fore_L for the hold, and
+ * pickup, raise, selfshot and return for the moves, with no _R suffix - are
+ * looked up as they are. If a name is missing, the
  * caller is told rather than shown a hand at bind pose.
  */
 import { useEffect, useState } from 'react';

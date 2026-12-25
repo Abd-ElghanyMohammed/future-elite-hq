@@ -3,7 +3,7 @@
  *
  * hands_rigged.glb is the same pair of rigs as hands.glb (rig_R, rig_L, a
  * `palm` bone on each, hand_R / hand_L carrying the skinned mesh) with the four
- * grip clips plus pickup_R, raise_R, return_R and selfshot_R, all 24 fps.
+ * grip clips plus the move clips, all 24 fps.
  *
  * The binding is the point of this file. Until now the weapon and the hands
  * were three independent transforms in the hold's frame, held together by

@@ -320,7 +320,7 @@ export const HOLD = {
  * muzzle sits in the lower middle of the frame rather than over the opponent. */
 export const HOLD_SELF = { position: [-0.22, 0.62, 1.02], rotation: [1.05, 0.12, 0.06] };
 /* Both shots are clips on the rigged hand now - the aim hold is raise_R and
- * the shot at yourself is selfshot_R - so the camera-frame hold this file used
+ * the shot at yourself is selfshot - so the camera-frame hold this file used
  * to carry is gone. A group that rides the camera was never the right answer
  * once the hand could carry the weapon itself. */
 
@@ -697,7 +697,7 @@ function HeldRig({ pose, pickupAt = null }) {
    * transform and the hands follow. The bind pose is an open hand, so the grip
    * clips are parked at the render's own frame, 0.5 s, where the fingers close. */
   const held = useHeld({
-    clipRight: pickupAt != null ? 'pickup_R' : pose === 'self' ? 'selfshot_R' : 'grip_stock_R',
+    clipRight: pickupAt != null ? 'pickup' : pose === 'self' ? 'selfshot' : 'grip_stock_R',
     clipLeft: 'grip_fore_L',
     at: pickupAt != null ? pickupAt : GRIP_TIME,
   });
@@ -986,6 +986,10 @@ function PickProbe() {
           tipWorld: wp ? wp.toArray().map((q) => Number(q.toFixed(4))) : null,
           tipInCamera: wp ? camera.worldToLocal(wp.clone()).toArray().map((q) => Number(q.toFixed(4))) : null,
           tipQuat: wq ? wq.toArray().map((q) => Number(q.toFixed(4))) : null,
+          palmName: bones[0] ? bones[0].name : null,
+          palmLocalQuat: bones[0] ? bones[0].quaternion.toArray().map((q) => Number(q.toFixed(4))) : null,
+          palmWorldQuat: bones[0] ? bones[0].getWorldQuaternion(new THREE.Quaternion()).toArray().map((q) => Number(q.toFixed(4))) : null,
+          palmWorldPos: bones[0] ? bones[0].getWorldPosition(new THREE.Vector3()).toArray().map((q) => Number(q.toFixed(4))) : null,
           joint2Name: joint1 ? joint1.name : null,
           joint2Quat: j2q ? [j2q.x, j2q.y, j2q.z, j2q.w].map((q) => Number(q.toFixed(4))) : null,
           joint2Deg: j2deg,
