@@ -1,14 +1,25 @@
-"""Two pairs at once: every match is its own state.
+"""One table, and everybody else waits: the room's own promise.
 
-The room used to be one table, so a pair at it blocked everybody else. These are
-the checks that say otherwise: two matches, started at the same time, driven
-through the socket's own handlers with four fake sockets, and nothing one match
-does reaching the other.
+The room is one table. That was settled for the product and it is written in
+`src/office/duelPlan.js` as well as here: one table, and two pairs playing at
+once is a game-server idea, not this room. These checks are what that promise
+actually means, driven through the socket's own handlers with fake sockets:
 
-Each match carries its own id, its own seats, its own tube, health, turn and
-counters. What is asserted here is that a shot in one leaves the other's numbers
-exactly as they were, that a round ending in one does not bank a round in the
-other, and that a leave in one does not end the other.
+- the two members who take the table are the only ones in a match, each with
+  their own seat, their own tube, their own counters;
+- a third member is refused when they try to start a second match, is told why
+  in words they can act on, and is not seated anywhere by the refusal;
+- that same third member can take a free seat at a table that is still in its
+  lobby, which is the way in the refusal points them at;
+- a round won at the table banks one round, once;
+- a leave ends that one match and clears both seats.
+
+The earlier version of this file asserted two matches at once. It was written
+against the multi-table idea the room had before the one-table decision, and it
+failed on the second invite for that reason alone - the server was right and the
+test was describing a product that does not exist. If a second table is ever
+wanted, this file is the first thing that has to change, and it should change
+with `DUEL_TABLE_COUNT` and `DUEL_TABLES`, not before them.
 """
 
 from __future__ import annotations
@@ -18,6 +29,11 @@ import copy
 from types import SimpleNamespace
 
 from app.api import duel_table as duel
+
+TABLE_TAKEN_WHILE_PLAYING = (
+    "The table is taken by A and B, who are playing. "
+    "Come back when their match ends, or ask them when they are done."
+)
 
 
 class FakeSocket:
@@ -33,6 +49,9 @@ class FakeSocket:
             if payload["type"] == kind:
                 return payload
         return None
+
+    def kinds(self) -> list[str]:
+        return [p["type"] for p in self.sent]
 
 
 def member(member_id: str, name: str):
@@ -64,143 +83,131 @@ async def start(match_id: str, a: str, b: str) -> None:
     await duel._ready(member(b, b.upper()), {"game": match_id})
 
 
-def view_of(match_id: str, who: str) -> dict:
-    from app.game.match import match_view
-
-    match = duel.table.matches[match_id]
-    seat = next(s["index"] for s in match["seats"] if s["memberId"] == who)
-    return match_view(match, seat)
-
-
 def run(scenario):
     return asyncio.run(scenario())
 
 
-def test_two_matches_at_once_have_their_own_state():
+def test_two_members_at_the_table_are_the_only_ones_in_a_match():
     async def scenario():
-        sockets = seats_for("a", "b", "c", "d")
-        first = await open_table("a", "b")
-        second = await open_table("c", "d")
-        assert first != second, "two pairs are two matches"
-        await start(first, "a", "b")
-        await start(second, "c", "d")
+        seats_for("a", "b", "c", "d")
+        only = await open_table("a", "b")
+        await start(only, "a", "b")
 
-        one = duel.table.matches[first]
-        two = duel.table.matches[second]
-        assert one["game"]["id"] != two["game"]["id"]
-        assert one["seats"][0]["memberId"] == "a"
-        assert two["seats"][0]["memberId"] == "c"
-        assert one["game"]["tube"] is not two["game"]["tube"]
+        assert list(duel.table.matches) == [only], "the room opened more than one match"
+        match = duel.table.matches[only]
+        assert match["phase"] == "playing"
+        assert [s["memberId"] for s in match["seats"]] == ["a", "b"]
+        assert match["game"]["tube"] and match["stats"]
+        assert duel.table.by_member == {"a": only, "b": only}
 
-        # a shot in the first match changes nothing about the second
-        before = copy.deepcopy(two)
-        seat = one["game"]["turn"]
-        shooter = one["seats"][seat]["memberId"]
-        await duel._action(
-            member(shooter, shooter.upper()),
-            {"game": first, "action": {"kind": "shoot", "at": "self"}},
-        )
-        after = duel.table.matches[second]
-        assert after["game"] == before["game"], "the other table's round moved"
-        assert after["stats"] == before["stats"]
-        assert after["roundWins"] == before["roundWins"]
-        assert duel.table.matches[first]["stats"] != before["stats"]
-
-        # and the shot landed on the first match's own seat only
-        assert sockets["c"].sent, "the other pair was told nothing"
-        assert all(
-            p.get("game") != second for p in sockets["a"].sent if p["type"] == "duel.event"
-        ), "an event from one match reached the other pair"
+        # c and d are online and in no match at all
+        assert "c" not in duel.table.by_member
+        assert "d" not in duel.table.by_member
 
     run(scenario)
 
 
-def test_a_round_ending_in_one_match_does_not_bank_the_other():
+def test_a_third_member_is_refused_and_left_unseated():
+    async def scenario():
+        sockets = seats_for("a", "b", "c", "d")
+        only = await open_table("a", "b")
+        await start(only, "a", "b")
+
+        await duel._invite(member("c", "C"), {"to": "d"})
+
+        refusal = sockets["c"].last("duel.error")
+        assert refusal is not None, "the third member was told nothing"
+        assert refusal["code"] == "table_taken"
+        assert refusal["detail"] == TABLE_TAKEN_WHILE_PLAYING
+        assert sockets["d"].last("duel.invited") is None, "d was offered a table that is taken"
+        assert "c" not in duel.table.by_member
+        assert "d" not in duel.table.by_member
+        assert list(duel.table.matches) == [only], "a second match was created anyway"
+
+        # and the table they were refused is still the two of them, untouched
+        assert duel.table.matches[only]["phase"] == "playing"
+        assert [s["memberId"] for s in duel.table.matches[only]["seats"]] == ["a", "b"]
+
+    run(scenario)
+
+
+def test_a_third_member_can_take_a_free_seat_at_a_lobby_table():
     async def scenario():
         seats_for("a", "b", "c", "d")
-        first = await open_table("a", "b")
-        second = await open_table("c", "d")
-        await start(first, "a", "b")
-        await start(second, "c", "d")
+        only = await open_table("a", "b")
 
-        # put the first match one live shell from a win
-        match = duel.table.matches[first]
+        # a table that is still in its lobby, with the far seat empty, is on offer
+        duel.table.matches[only]["phase"] = "lobby"
+        duel.table.matches[only]["seats"][1] = {"index": 1, "memberId": None, "name": ""}
+        duel.table.by_member.pop("b", None)
+
+        open_tables = duel.table.open_tables()
+        assert [t["id"] for t in open_tables] == [only]
+        assert open_tables[0]["open"] == 1
+        assert duel.table.table_states()[0]["open"] is True
+
+        await duel._join(member("d", "D"), {"game": only})
+
+        joined = duel.table.matches[only]
+        assert joined["seats"][1]["memberId"] == "d"
+        assert duel.table.by_member["d"] == only
+        assert duel.table.open_tables() == []
+
+    run(scenario)
+
+
+def test_a_round_won_at_the_table_banks_one_round_once():
+    async def scenario():
+        seats_for("a", "b")
+        only = await open_table("a", "b")
+        await start(only, "a", "b")
+
+        # one live shell from a win, with the other seat on its last health
+        match = duel.table.matches[only]
         game = copy.deepcopy(match["game"])
         shooter_seat = game["turn"]
         game["tube"] = ["live"] + list(game["tube"])[1:]
         game["seats"][1 - shooter_seat]["hp"] = 1
-        duel.table.matches[first] = {**match, "game": game}
+        duel.table.matches[only] = {**match, "game": game}
         shooter = match["seats"][shooter_seat]["memberId"]
         await duel._action(
             member(shooter, shooter.upper()),
-            {"game": first, "action": {"kind": "shoot", "at": "other"}},
+            {"game": only, "action": {"kind": "shoot", "at": "other"}},
         )
 
-        assert duel.table.matches[first]["roundWins"][shooter_seat] == 1
-        assert duel.table.matches[second]["roundWins"] == [0, 0], "a round was banked on both"
-        assert duel.table.matches[second]["round"] == 1
+        after = duel.table.matches[only]
+        assert after["roundWins"][shooter_seat] == 1, "the round was not banked"
+        assert after["roundWins"][1 - shooter_seat] == 0, "the other seat was credited too"
+        assert after["round"] == 1, "the round counter moved on a single win"
+        assert list(duel.table.matches) == [only]
 
     run(scenario)
 
 
-def test_a_leave_in_one_match_leaves_the_other_playing():
+def test_a_leave_ends_the_match_and_clears_both_seats():
     async def scenario():
-        seats_for("a", "b", "c", "d")
-        first = await open_table("a", "b")
-        second = await open_table("c", "d")
-        await start(first, "a", "b")
-        await start(second, "c", "d")
+        seats_for("a", "b")
+        only = await open_table("a", "b")
+        await start(only, "a", "b")
 
-        await duel._leave(member("a", "A"), {"game": first})
+        await duel._leave(member("a", "A"), {"game": only})
 
-        assert duel.table.matches.get(first) is None, "the left match is gone"
+        assert duel.table.matches.get(only) is None, "the left match is gone"
         assert duel.table.by_member.get("a") is None
         assert duel.table.by_member.get("b") is None
-        playing = duel.table.matches.get(second)
-        assert playing is not None, "the other pair was ended by somebody else's leave"
-        assert playing["phase"] == "playing"
-        assert playing["cancelledBy"] is None
-
-    run(scenario)
-
-
-def test_a_member_walking_in_can_see_an_open_table_and_join_it():
-    async def scenario():
-        seats_for("a", "b", "c", "d")
-        first = await open_table("a", "b")
-        await start(first, "a", "b")
-
-        # a table that is playing is not on offer
-        assert duel.table.open_tables() == []
-
-        # a table opened by an invite that nobody has taken yet is
-        await duel._invite(member("c", "C"), {"to": "d"})
-        challenge = duel.table.sockets["d"].last("duel.invited")["challenge"]["id"]
-        # the host of a fresh match: accept seats both, so open a table the other
-        # way - one seat taken, one free - by joining an invite's match
-        await duel._accept(member("d", "D"), {"challenge": challenge})
-        second = duel.table.by_member["c"]
-        duel.table.matches[second]["phase"] = "lobby"
-        duel.table.matches[second]["seats"][1] = {"index": 1, "memberId": None, "name": ""}
-        duel.table.by_member.pop("d", None)
-
-        open_tables = duel.table.open_tables()
-        assert [t["id"] for t in open_tables] == [second]
-
-        await duel._join(member("d", "D"), {"game": second})
-        joined = duel.table.matches[second]
-        assert joined["seats"][1]["memberId"] == "d"
-        assert duel.table.open_tables() == []
+        # and the table is free again for the next pair
+        assert duel.table.free_table() == 0
 
     run(scenario)
 
 
 def main() -> None:
     tests = [
-        test_two_matches_at_once_have_their_own_state,
-        test_a_round_ending_in_one_match_does_not_bank_the_other,
-        test_a_leave_in_one_match_leaves_the_other_playing,
-        test_a_member_walking_in_can_see_an_open_table_and_join_it,
+        test_two_members_at_the_table_are_the_only_ones_in_a_match,
+        test_a_third_member_is_refused_and_left_unseated,
+        test_a_third_member_can_take_a_free_seat_at_a_lobby_table,
+        test_a_round_won_at_the_table_banks_one_round_once,
+        test_a_leave_ends_the_match_and_clears_both_seats,
     ]
     for test in tests:
         test()
