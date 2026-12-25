@@ -519,6 +519,21 @@ function makeRnd(seed) {
  * body. A figure that comes back into view simply starts being drawn again -
  * nothing is unloaded and nobody is removed.
  */
+const GREY = new THREE.Color('#8a8f98');
+const greyMats = new Map();
+function greyFor(mat) {
+  let g = greyMats.get(mat.uuid);
+  if (!g) {
+    g = mat.clone();
+    g.color.copy(mat.color).lerp(GREY, 0.72);
+    g.transparent = true;
+    g.opacity = 0.55;
+    g.depthWrite = false;
+    greyMats.set(mat.uuid, g);
+  }
+  return g;
+}
+
 const viewFrustum = new THREE.Frustum();
 const viewProj = new THREE.Matrix4();
 const figureSphere = new THREE.Sphere(new THREE.Vector3(), 1.1);
@@ -539,6 +554,7 @@ function inView(camera, object, frameId) {
 
 export default function Figure({ look, anim, dim = false, explain = false, voiceUid = null }) {
   const rootRef = useRef();
+  const dimRef = useRef(null);
   const mouthRef = useRef();
   const headRef = useRef();
   const lidRef = [useRef(), useRef()];
@@ -709,26 +725,32 @@ export default function Figure({ look, anim, dim = false, explain = false, voice
   // Someone who is not in the app is still in the room, just not lit. Opacity
   // alone was too subtle to read on a busy floor, so the colours themselves go
   // grey and the figure loses most of its contrast against the desks.
+  //
+  // This used to mutate every material in place and set needsUpdate on each
+  // one, on every presence change - and needsUpdate makes three.js rebuild the
+  // program for that material, which is the multi-second stall that hit the
+  // room every couple of seconds as presence arrived. Now each material gets one
+  // grey twin, cached across figures and across flips, and the swap is an
+  // assignment: no recompile, no allocation, no work when dim has not changed.
   useEffect(() => {
     const g = rootRef.current;
     if (!g) return;
-    const grey = new THREE.Color('#8a8f98');
     g.traverse((o) => {
       if (!o.isMesh || !o.material) return;
-      if (!dim) {
-        if (o.userData.baseColor) o.material.color.copy(o.userData.baseColor);
-        else o.userData.baseColor = o.material.color.clone();
-        o.material.transparent = false;
-        o.material.opacity = 1;
-        o.material.depthWrite = true;
-      } else {
-        if (!o.userData.baseColor) o.userData.baseColor = o.material.color.clone();
-        o.material.color.copy(o.userData.baseColor).lerp(grey, 0.72);
-        o.material.transparent = true;
-        o.material.opacity = 0.55;
-        o.material.depthWrite = false;
-      }
-      o.material.needsUpdate = true;
+      if (!o.userData.baseMat || !dim) o.userData.baseMat = o.material;
+    });
+    dimRef.current = null;
+  }, [look]);
+  useEffect(() => {
+    const g = rootRef.current;
+    if (!g) return;
+    if (dimRef.current === dim) return;
+    dimRef.current = dim;
+    g.traverse((o) => {
+      if (!o.isMesh || !o.material) return;
+      const base = o.userData.baseMat || o.material;
+      o.userData.baseMat = base;
+      o.material = dim ? greyFor(base) : base;
     });
   }, [dim, look]);
   const L = look && look.top ? look : lookOf({ avatar: look || {} });
