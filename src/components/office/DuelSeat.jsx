@@ -137,7 +137,7 @@ const SHOT_HOLD_MS = 900;
  * were two unlit slabs and two black bars across the bottom of the frame, not
  * hands, and the pair of room-side counters is what the eye should find there
  * instead. */
-function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false, rest = false, pose = 'aim' }) {
+function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false, rest = false, pose = 'aim', pickupAt = null }) {
   /* The held assembly rides the camera. It is put there by hand rather than by
    * props because the shot re-renders every few hundred milliseconds, and a
    * transform written as a prop is written again on every one of those renders;
@@ -152,6 +152,7 @@ function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false, rest = 
     p: new THREE.Vector3(),
     q: new THREE.Quaternion(),
     s: new THREE.Vector3(),
+    e: new THREE.Euler(),
   }), []);
   /* Set every frame, not once: the shot re-renders this component several times
    * a second, and anything written as a prop or from a one-shot effect is put
@@ -170,7 +171,8 @@ function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false, rest = 
       return;
     }
     tmp.p.fromArray(HOLD.position);
-    tmp.q.fromArray(HOLD.quaternion);
+    if (HOLD.quaternion) tmp.q.fromArray(HOLD.quaternion);
+    else tmp.q.setFromEuler(tmp.e.set(...HOLD.rotation));
     tmp.s.setScalar(HOLD.scale);
     tmp.m.compose(tmp.p, tmp.q, tmp.s);
     camera.updateMatrixWorld();
@@ -250,7 +252,7 @@ function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false, rest = 
               and barrel are one black silhouette and the weapon stops reading */}
           <pointLight position={[-0.05, 0.42, 0.95]} intensity={2.4} distance={2.2} decay={2} color="#ffe2b8" />
           <pointLight position={[-0.4, -0.2, 0.9]} intensity={0.7} distance={2.4} decay={2} color="#c8d6e8" />
-          <HeldRig pose={pose} />
+          <HeldRig pose={pose} pickupAt={pickupAt} />
         </>
       )}
     </group>
@@ -303,7 +305,7 @@ function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false, rest = 
  * -z and up is +y in both - so they drop in without conversion. The held
  * assembly is a child of the camera, which is what a first-person weapon is. */
 export const HOLD = {
-  position: [0.12545, -0.25745, -0.7081],
+  position: [0.12545, -0.25745, -0.95],
   quaternion: [-0.01264, -0.51157, -0.85894, 0.01877],
   scale: 1,
 };
@@ -687,10 +689,14 @@ const GRIP_IN_PALM = {
 };
 const FORE_IN_WEAPON = [0, 0.0416, 0.18];
 
-function HeldRig({ pose }) {
+function HeldRig({ pose, pickupAt = null }) {
+  /* pickupAt holds the pickup clip partway through instead of at its end, which
+   * is how a frame of the weapon coming up is caught rather than the weapon
+   * already up. The end of a clip is the default everywhere else. */
   const rig = useRig({
-    clipRight: pose === 'self' ? 'selfshot_R' : 'raise_R',
+    clipRight: pickupAt != null ? 'pickup_R' : pose === 'self' ? 'selfshot_R' : 'raise_R',
     clipLeft: 'grip_fore_L',
+    at: pickupAt,
   });
   const weapon = useDuelModel('shotgun');
   useEffect(() => {
@@ -702,9 +708,14 @@ function HeldRig({ pose }) {
     weapon.position.set(...GRIP_IN_PALM.position);
     weapon.quaternion.set(...GRIP_IN_PALM.quaternion);
     weapon.scale.set(1, 1, 1);
+    /* The fore-end hand hangs off the WEAPON, not off the palm: the offset is
+     * measured from the weapon's origin, 0.18 along its own barrel and 0.0416
+     * above its base, and only the weapon's frame means that. Parented to the
+     * palm instead it sat behind the trigger hand, near the camera, and read as
+     * a flat disc on the receiver. */
     const fore = new THREE.Group();
     fore.position.set(...FORE_IN_WEAPON);
-    palm.add(fore);
+    weapon.add(fore);
     fore.add(rig.left);
     rig.left.position.set(0, 0, 0);
     rig.left.quaternion.identity();
@@ -889,6 +900,31 @@ function PickProbe() {
     /* __check - the sanity checks the Blender numbers come with: where the held
      * group ended up in the world, and where the weapon's two ends land on
      * screen, so a mismatch in the parent chain shows up as a number. */
+    /* __hands - every mesh in the held assembly, with where it came from, so a
+     * stray hand from another file or one sitting at bind pose shows up as a
+     * row instead of a shape to argue about. */
+    window.__hands = () => {
+      const g = scene.getObjectByName('weaponHold');
+      if (!g) return { error: 'no hold' };
+      const rows = [];
+      g.traverse((o2) => {
+        if (!o2.isMesh) return;
+        let root = o2;
+        while (root.parent && root.parent !== g) root = root.parent;
+        rows.push({
+          name: o2.name || o2.type,
+          root: root.name || root.type,
+          type: o2.type,
+          verts: o2.geometry && o2.geometry.attributes.position ? o2.geometry.attributes.position.count : 0,
+          skinned: !!o2.isSkinnedMesh,
+          bones: o2.isSkinnedMesh && o2.skeleton ? o2.skeleton.bones.length : null,
+          mat: o2.material && o2.material.name ? o2.material.name : null,
+          colour: o2.material && o2.material.color ? '#' + o2.material.color.getHexString() : null,
+          world: o2.getWorldPosition(new THREE.Vector3()).toArray().map((n) => Number(n.toFixed(3))),
+        });
+      });
+      return { count: rows.length, rows };
+    };
     window.__check = () => {
       const g = scene.getObjectByName('weaponHold');
       const palm = scene.getObjectByName('palm');
@@ -1217,6 +1253,7 @@ export function DuelSeatView({
   /* a development hook: what is under a point on the screen, so a slab in the
      frame can be named instead of guessed at */
   probe = false,
+  pickupAt = null,
 }) {
   /* the anchor of the table this match claimed, not the room's middle */
   const anchor = useMemo(() => seatAnchor(seat, table), [seat, table]);
@@ -1252,7 +1289,7 @@ export function DuelSeatView({
               position={[anchor.position[0] - DUEL_SPOT.x, 0, anchor.position[2] - DUEL_SPOT.z]}
               rotation={[0, anchor.facing, 0]}
             >
-              <WeaponHands tint="#9a7558" up={raised === 'mine'} pose="aim" />
+              <WeaponHands tint="#9a7558" up={raised === 'mine'} pose="aim" pickupAt={pickupAt} />
             </group>
           )}
           {life && (

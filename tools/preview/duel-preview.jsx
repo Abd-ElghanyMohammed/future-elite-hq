@@ -35,11 +35,18 @@ const state = params.get('state') || 'play';
 const holdParam = params.get('hold');
 if (holdParam) {
   const v = holdParam.split(',').map(Number);
-  if (v.length >= 5 && v.every((n) => Number.isFinite(n))) {
+  /* three numbers move the hold and keep its rotation; five also turn it */
+  if (v.length >= 3 && v.every((n) => Number.isFinite(n))) {
     HOLD.position = [v[0], v[1], v[2]];
-    HOLD.rotation = [v[3], v[4], 0];
+    if (v.length >= 5) {
+      HOLD.rotation = [v[3], v[4], 0];
+      HOLD.quaternion = null;
+    }
   }
 }
+/* ?hs=0.85 - the hold's scale, so a smaller gun can be judged from the query */
+const holdScaleParam = params.get('hs');
+if (holdScaleParam && Number.isFinite(Number(holdScaleParam))) HOLD.scale = Number(holdScaleParam);
 
 /* ?holdself=x,y,z,rx,ry,rz - the same override for the shot at yourself, so the
  * second hold can be judged without editing HOLD_SELF and rebuilding. */
@@ -202,6 +209,7 @@ function HoldView({ seat }) {
       counterAt={cam.counter ? { x: cam.counter[0], z: cam.counter[1] } : null}
       fov={cam.fov ? Number(cam.fov) : null}
       probe={params.get('pick') === '1'}
+      pickupAt={params.get('pickup') != null ? Number(params.get('pickup')) : null}
     />
   );
 }
