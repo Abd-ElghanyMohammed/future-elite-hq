@@ -291,7 +291,10 @@ function musicElement() {
     const el = new Audio();
     el.src = new URL(`${import.meta.env.BASE_URL}${MUSIC_FILE}`, window.location.href).href;
     el.loop = true;          // rendered seamless, so the join is inaudible
-    el.preload = 'auto';
+    /* nothing is fetched until somebody is actually in the duel room: the
+     * theme is 710 KB and most visits never hear it. startMusic() turns the
+     * preload back on at the moment it is wanted. */
+    el.preload = 'none';
     el.volume = 1;           // the bus owns the level, not the element
     state.musicEl = el;
     return el;
@@ -320,6 +323,8 @@ function startMusic() {
   const el = musicElement();
   if (!el || !state.ready) return;
   wireElement();
+  /* the fetch starts here and nowhere else */
+  if (el.preload !== 'auto') el.preload = 'auto';
   const p = el.play();
   /* Autoplay is still refused on some browsers even after a gesture. Fail
    * silently: no throw, no unhandled rejection, and the next gesture tries
