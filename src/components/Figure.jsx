@@ -20,7 +20,24 @@ const VOL = { thin: 0.9, medium: 1, thick: 1.12 };
 const SLEEVES = { tee: 'short', shirt: 'long', hoodie: 'long', blazer: 'long', sweater: 'long', tank: 'none', dress: 'short', sundress: 'none' };
 const ONEPIECE = { dress: true, sundress: true };
 
-const mat = (color) => <meshLambertMaterial color={color} flatShading />;
+/* One material per colour, shared by every figure.
+ *
+ * R3F builds a new material for every <meshLambertMaterial> element it renders,
+ * and the figures re-render whenever presence or position arrives - so the room
+ * was creating hundreds of materials a minute, and each new one costs a program
+ * build the first time it is drawn. Sharing them by colour means a re-render
+ * reuses the instance and nothing is rebuilt.
+ */
+const matCache = new Map();
+function lambert(color) {
+  let m = matCache.get(color);
+  if (!m) {
+    m = new THREE.MeshLambertMaterial({ color, flatShading: true });
+    matCache.set(color, m);
+  }
+  return m;
+}
+const mat = (color) => <primitive object={lambert(color)} attach="material" />;
 
 /* lighten (k > 0) or darken (k < 0) a hex colour, for trims and belts */
 function shade(hex, k) {
@@ -31,7 +48,16 @@ function shade(hex, k) {
   const b = f(n & 255);
   return '#' + ((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1);
 }
-const soft = (color) => <meshLambertMaterial color={color} transparent opacity={0.6} />;
+const softCache = new Map();
+function softLambert(color) {
+  let m = softCache.get(color);
+  if (!m) {
+    m = new THREE.MeshLambertMaterial({ color, transparent: true, opacity: 0.6 });
+    softCache.set(color, m);
+  }
+  return m;
+}
+const soft = (color) => <primitive object={softLambert(color)} attach="material" />;
 
 function Hair({ style, color, vol }) {
   const cap = (
