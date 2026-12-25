@@ -192,8 +192,20 @@ function HoldView({ seat }) {
   );
 }
 
+/* ?frame=<ms>&hurt=<seat>: the damage move frozen at that instant, with the
+ * seat's life already down - the same move the swing runs, stepped for a
+ * capture instead of streamed, because the headless renderer paints at 2 fps */
+const frameRaw = params.get('frame');
+const frameT = frameRaw != null && Number.isFinite(Number(frameRaw)) ? Number(frameRaw) : null;
+const hurtSeat = Number(params.get('hurt') || 0);
+const dprRaw = Number(params.get('dpr') || 0);
+const dpr = dprRaw > 0 ? dprRaw : [1, 2];
+
 function Page() {
-  const [life, setLife] = useState(() => (cam.life ? cam.life.split(',').map(Number) : match.seats.map((s) => s.hp)));
+  const [life, setLife] = useState(() => {
+    const base = cam.life ? cam.life.split(',').map(Number) : match.seats.map((s) => s.hp);
+    return frameT == null ? base : base.map((v, i) => (i === hurtSeat ? Math.max(0, v - 1) : v));
+  });
   /* ?swing=<ms>&hurt=<seat>: drop that seat's life at that time, which is what
      a landed shot looks like to the seat view */
   useEffect(() => {
@@ -219,6 +231,9 @@ function Page() {
       lookAt={cam.lookAt}
       counterAt={cam.counter ? { x: cam.counter[0], z: cam.counter[1] } : null}
       fov={cam.fov ? Number(cam.fov) : null}
+      swingT={frameT}
+      swingSeat={hurtSeat}
+      dpr={dpr}
     />
   );
 }

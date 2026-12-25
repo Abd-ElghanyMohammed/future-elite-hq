@@ -347,7 +347,7 @@ function WristCut() {
  * when the count changes without touching the geometry. A short warm lamp sits
  * over each board so the pair carry their own light and stay legible while the
  * room around them is dark. */
-const COUNTER_AT = { x: 1.38, z: 1.3 };
+const COUNTER_AT = { x: -1.68, z: 0.62 };
 const COUNTER_POST = { w: 0.055, h: 0.8, d: 0.055 };
 const COUNTER_BOARD = { w: 0.3, h: 0.36, d: 0.035 };
 const COUNTER_FACE = { w: 0.24, h: 0.3 };
@@ -642,7 +642,7 @@ function useDamageSwing(life) {
  * Eased in and out, so the move reads as a camera going somewhere rather than a
  * cut: out over SWING_MS, still for SWING_HOLD_MS while the number drops, back
  * over SWING_MS. When there is no swing the camera is the seat's own. */
-function SwingCamera({ base, swing, counterAt }) {
+function SwingCamera({ base, swing, counterAt, swingT = null }) {
   const { camera } = useThree();
   const from = useMemo(() => new THREE.Vector3(base.camera[0], base.camera[1], base.camera[2]), [base]);
   const at = useMemo(() => new THREE.Vector3(base.lookAt[0], base.lookAt[1], base.lookAt[2]), [base]);
@@ -661,12 +661,16 @@ function SwingCamera({ base, swing, counterAt }) {
     /* the board in the room's own coordinates, and a camera a step in front of
        it and a little above, looking at the number */
     const board = new THREE.Vector3(DUEL_SPOT.x + counterAt.x, 0.98, DUEL_SPOT.z + zRoom);
+    /* square on to the board's own face, so the number reads flat instead of
+       leaning away across the frame */
     const stand = new THREE.Vector3(
-      DUEL_SPOT.x + counterAt.x - 0.95,
-      1.16,
-      DUEL_SPOT.z + zRoom + (swing.seat === 0 ? 0.35 : -0.35),
+      DUEL_SPOT.x + counterAt.x - 0.1,
+      1.02,
+      DUEL_SPOT.z + zRoom + (swing.seat === 0 ? 0.58 : -0.58),
     );
-    const t = Date.now() - swing.started;
+    /* a fixed elapsed time, for a capture that steps the move frame by frame
+       instead of streaming it: same camera path, same easing, chosen instant */
+    const t = swingT == null ? Date.now() - swing.started : swingT;
     const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
     const k = ease(Math.min(1, t / SWING_MS)) * (1 - ease(Math.max(0, (t - SWING_MS - SWING_HOLD_MS) / SWING_MS)));
     camera.position.lerpVectors(from, stand, k);
@@ -714,6 +718,11 @@ export function DuelSeatView({
   cam = null,
   lookAt = null,
   fov = null,
+  /* a fixed instant of the damage move, in ms from the shot landing, so the
+     move can be stepped for a capture; null lets it run on its own clock */
+  swingT = null,
+  swingSeat = 0,
+  dpr = [1, 2],
 }) {
   /* the anchor of the table this match claimed, not the room's middle */
   const anchor = useMemo(() => seatAnchor(seat, table), [seat, table]);
@@ -721,18 +730,19 @@ export function DuelSeatView({
   const far = useMemo(() => seatAnchor(1 - seat, table), [seat, table]);
   /* whose weapon is up right now, if anyone's: the shot event decides */
   const raised = useRaisedWeapon(shot, seat);
-  const swing = useDamageSwing(life);
+  const autoSwing = useDamageSwing(life);
+  const swing = swingT == null ? autoSwing : { seat: swingSeat };
   const counterAt = counterAtProp || COUNTER_AT;
   if (!anchor) return null;
   return (
     <div className="duel-seat-view" role="dialog" aria-label="At the table">
       <Canvas
-        dpr={[1, 2]}
+        dpr={dpr}
         shadows
         camera={{ position: cam || anchor.camera, fov: fov || 70, near: 0.05, far: 200 }}
         gl={{ antialias: true }}
       >
-        <SwingCamera base={{ ...anchor, ...(cam ? { camera: cam } : {}), ...(lookAt ? { lookAt } : {}) }} swing={swing} counterAt={counterAt} />
+        <SwingCamera base={{ ...anchor, ...(cam ? { camera: cam } : {}), ...(lookAt ? { lookAt } : {}) }} swing={swing} counterAt={counterAt} swingT={swingT} />
         <color attach="background" args={['#0b0d10']} />
         <ambientLight intensity={0.32} />
         <DuelRoom items={items} over={over} slots={slots} hideSeat={seat}>
@@ -766,7 +776,9 @@ export function DuelSeatView({
           )}
         </DuelRoom>
       </Canvas>
-      {panel}
+      {/* the card over the screen would sit across the board the camera is
+          swinging to, so it steps out of the way while the move is running */}
+      {swing ? null : panel}
       {onStand && (
         <div className="duel-seat-actions">
           <button type="button" className="board-btn" onClick={onStand}>

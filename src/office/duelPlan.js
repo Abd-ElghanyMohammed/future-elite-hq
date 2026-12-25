@@ -49,9 +49,9 @@ const HEAD = 0.92;
  * RAISED is the height of that eye, RAISED_BACK how far behind the seat, and
  * FELT the height on the far side of the table it looks at. The old EYE and
  * HEAD still place the seated figure in the room's other views. */
-const RAISED = 1.95;
-const RAISED_BACK = 2.9;
-const FELT = 0.62;      // the felt, the height the raised camera looks at
+const RAISED = 1.85;
+const RAISED_BACK = 2.6;
+const FELT = 0.70;      // the felt, the height the raised camera looks at
                          // down at the table, and the other face is still in frame above it
 
 /* One table. He settled it himself: the room is one table and one table only,
@@ -80,7 +80,7 @@ export function seatsAt(index = 0) {
       z: table.z + SEAT_GAP,
       facing: Math.PI,
       camera: { x: table.x, y: RAISED, z: table.z + RAISED_BACK },
-      lookAt: { x: table.x, y: FELT, z: table.z - 0.3 },
+      lookAt: { x: table.x, y: FELT, z: table.z - 0.2 },
     },
     {
       seat: 1,
@@ -89,7 +89,7 @@ export function seatsAt(index = 0) {
       z: table.z - SEAT_GAP,
       facing: 0,
       camera: { x: table.x, y: RAISED, z: table.z - RAISED_BACK },
-      lookAt: { x: table.x, y: FELT, z: table.z + 0.3 },
+      lookAt: { x: table.x, y: FELT, z: table.z + 0.2 },
     },
   ];
 }
