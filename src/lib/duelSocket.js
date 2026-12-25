@@ -45,7 +45,12 @@ export function openDuelSocket({
     const msg = parseServer(raw);
     if (!msg) return;
     switch (msg.type) {
-      case SERVER.ONLINE: onOnline && onOnline(msg.members); break;
+      /* the whole message, not just the names: it carries `tables` and
+         `slots`, and handing only `members` to the panel dropped the room's
+         table state on the floor. Every reader of the table state - the room's
+         drawing and the sit gate - has been looking at an empty list ever
+         since. */
+      case SERVER.ONLINE: onOnline && onOnline(msg); break;
       case SERVER.INVITED: onInvited && onInvited(msg.challenge); break;
       case SERVER.WITHDRAWN: onWithdrawn && onWithdrawn(msg.challenge); break;
       case SERVER.STATE: onState && onState(msg.match); break;

@@ -38,7 +38,12 @@ export function useDuelSession({ active = false, me = null, onMatch = null, onEx
     if (!active) return undefined;
     const client = openDuelSocket({
       onOpen: () => setState((prev) => ({ ...prev, connected: true })),
-      onOnline: (members) => setState((prev) => reduce(prev, { type: 'duel.online', members })),
+      /* the socket hands over the whole online message; keep every part of it,
+         including the table state */
+      onOnline: (msg) => setState((prev) => reduce(
+        prev,
+        Array.isArray(msg) ? { type: 'duel.online', members: msg } : { type: 'duel.online', ...(msg || {}) },
+      )),
       onInvited: (challenge) => setState((prev) => reduce(prev, { type: 'duel.invited', challenge })),
       /* the inviter took it back: without this the invite stayed on screen with
        * a live-looking Accept on an invite the server had already dropped */
