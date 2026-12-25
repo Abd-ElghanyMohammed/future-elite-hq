@@ -1,6 +1,5 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import { viteSingleFile } from 'vite-plugin-singlefile';
 import { buildMetaPlugin } from './tools/build-meta.mjs';
 
 // The front end builds into the folder the API serves, so this repository
@@ -17,12 +16,13 @@ export default defineConfig({
   /* The build writes config.json and version.json beside the bundle: the
    * dashboard is served by a static host, so the API host has to be in the
    * build, and the version file has to name the build that made it. */
-  plugins: [react(), viteSingleFile(), buildMetaPlugin()],
+  plugins: [react(), buildMetaPlugin()],
   build: {
     outDir: 'app/static/frontend',
     emptyOutDir: true,
     chunkSizeWarningLimit: 4000,
-    assetsInlineLimit: 100000000,
+    assetsInlineLimit: 4096,
+    rollupOptions: { output: { manualChunks: undefined } },
   },
   server: {
     host: '127.0.0.1',

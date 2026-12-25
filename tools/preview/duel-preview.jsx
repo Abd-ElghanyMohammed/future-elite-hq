@@ -35,6 +35,7 @@ const params = new URLSearchParams(location.search);
 if (params.get('fxhold') === '1') {
   window.__flashHoldUntil = Date.now() + 1e9;
   window.__kickHoldUntil = Date.now() + 1e9;
+  window.__burstHoldUntil = Date.now() + 1e9;
 }
 const state = params.get('state') || 'play';
 

@@ -784,7 +784,12 @@ function HeldRig({ pose, pickupAt = null, shot = null }) {
         fl.position.copy(world);
         fl.visible = true;
         const age = 1 - (flashUntil.current - now) / FLASH_MS;
-        fl.scale.setScalar(0.85 + age * 0.45);
+        /* sized against its own distance from the eye, so it reads the same on
+         * a shot across the table as it does at arm's length and neither
+         * disappears nor whites the frame out */
+        const dist = fl.position.length();
+        const near = Math.max(0.35, dist);
+        fl.scale.setScalar((0.55 + age * 0.5) * Math.min(1.6, Math.max(0.45, near * 0.75)));
       } else if (fl.visible) {
         fl.visible = false;
       }
@@ -798,10 +803,10 @@ function HeldRig({ pose, pickupAt = null, shot = null }) {
           are off except for the two or three frames after a shot. */}
       <group name="muzzleFlash" ref={flashRef} visible={false}>
         <mesh>
-          <sphereGeometry args={[0.017, 10, 8]} />
+          <sphereGeometry args={[0.03, 12, 10]} />
           <meshBasicMaterial color="#ffd9a0" transparent opacity={0.95} toneMapped={false} />
         </mesh>
-        <pointLight color="#ffcf8a" intensity={14} distance={4.5} decay={2} />
+        <pointLight color="#ffd39a" intensity={30} distance={7} decay={2} />
       </group>
     </group>
   );
@@ -960,29 +965,48 @@ function HitBurst({ seat, shot, far }) {
     } else {
       g.position.set(far.position[0], 1.29, far.position[2]);
     }
-    const age = lit.current.start < 0 ? 1 : (performance.now() - lit.current.start) / HIT_MS;
+    const burstHold = (typeof window !== 'undefined' && window.__burstHoldUntil) || 0;
+    const age = burstHold > performance.now() ? 0.12 : lit.current.start < 0 ? 1 : (performance.now() - lit.current.start) / HIT_MS;
     if (age >= 1) {
       if (g.visible) g.visible = false;
       lit.current = { start: -1, mine: false };
       return;
     }
     g.visible = true;
-    g.scale.setScalar(0.5 + age * 1.4);
+    /* it reads at whatever distance it happens: the size is set against the
+     * distance from the eye, so the far seat and a self shot both show a burst
+     * of the same size on screen */
+    const dist = camera.position.distanceTo(g.position);
+    g.scale.setScalar(Math.min(2.4, Math.max(0.5, dist * 0.42)) * (0.85 + age * 0.9));
+    const fade = age < 0.18 ? 1 : 1 - (age - 0.18) / 0.82;
     g.children.forEach((c) => {
-      if (c.material && c.material.transparent) c.material.opacity = 0.85 * (1 - age);
+      if (c.material && c.material.transparent) c.material.opacity = Math.max(0, fade) * 0.95;
     });
   });
   return (
     <group name="hitBurst" ref={ref} position={[far.position[0], 1.29, far.position[2]]} visible={false}>
+      {/* a hot core, a red shell around it and a few drops thrown off it. All
+          unlit, so the burst carries its own brightness into a dark room
+          instead of depending on the lamp over the table. */}
       <mesh>
-        <sphereGeometry args={[0.075, 10, 8]} />
-        <meshBasicMaterial color="#8e1b18" transparent opacity={0.85} toneMapped={false} />
+        <sphereGeometry args={[0.05, 12, 10]} />
+        <meshBasicMaterial color="#fff0d0" transparent opacity={0.95} toneMapped={false} />
       </mesh>
-      <mesh position={[0.05, -0.03, 0.04]}>
-        <sphereGeometry args={[0.04, 8, 6]} />
-        <meshBasicMaterial color="#5d0f0e" transparent opacity={0.8} toneMapped={false} />
+      <mesh>
+        <sphereGeometry args={[0.115, 12, 10]} />
+        <meshBasicMaterial color="#ff4a26" transparent opacity={0.9} toneMapped={false} />
       </mesh>
-      <pointLight color="#a8241c" intensity={3} distance={1.6} decay={2} />
+      <mesh>
+        <sphereGeometry args={[0.19, 12, 10]} />
+        <meshBasicMaterial color="#8e1b18" transparent opacity={0.65} toneMapped={false} />
+      </mesh>
+      {[[0.22, 0.06, 0.05], [-0.18, -0.08, 0.04], [0.06, 0.2, -0.05], [-0.05, -0.21, 0.03]].map((d, i) => (
+        <mesh key={`drop${i}`} position={d}>
+          <sphereGeometry args={[0.028, 8, 6]} />
+          <meshBasicMaterial color="#b3221a" transparent opacity={0.85} toneMapped={false} />
+        </mesh>
+      ))}
+      <pointLight color="#ff5a3a" intensity={9} distance={3.2} decay={2} />
     </group>
   );
 }
