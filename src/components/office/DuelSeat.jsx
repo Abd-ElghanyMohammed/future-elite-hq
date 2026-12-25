@@ -22,6 +22,7 @@ import DuelRoom from './DuelRoom.jsx';
 import { useDuelModel } from '../../office/duelModels.js';
 import { useHands } from '../../office/duelHands.js';
 import { useFace } from '../../office/duelFace.js';
+import { RoundedBox } from '@react-three/drei';
 
 /* Point the canvas's own camera at the other seat. This runs on the camera the
  * Canvas made, so there is no swap to get wrong. */
@@ -178,17 +179,17 @@ function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false, rest = 
               which read as two slabs floating over the edge. */}
           <mesh position={[0.075, 0.026, 0.9]} rotation={[0, 0.06, 0]} castShadow>
             <boxGeometry args={[0.115, 0.03, 0.2]} />
-            <meshLambertMaterial color={tint} />
+            <meshLambertMaterial color={tint} emissive="#4b473f" />
           </mesh>
           <mesh position={[-0.055, 0.026, 0.92]} rotation={[0, 0.16, 0]} castShadow>
             <boxGeometry args={[0.115, 0.03, 0.2]} />
-            <meshLambertMaterial color={tint} />
+            <meshLambertMaterial color={tint} emissive="#4b473f" />
           </mesh>
           {/* the fingers, so a hand has an end and not just an edge */}
           {[-0.03, 0.0, 0.03].map((dx, i) => (
             <mesh key={`rest-finger${i}`} position={[0.075 + dx, 0.022, 1.0]}>
               <boxGeometry args={[0.026, 0.022, 0.06]} />
-              <meshLambertMaterial color={tint} />
+              <meshLambertMaterial color={tint} emissive="#4b473f" />
             </mesh>
           ))}
         </>
@@ -251,7 +252,7 @@ function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false, rest = 
  * frame - so the weapon reads as held toward the dealer, not laid on the
  * table. Earlier numbers aimed the axis near the eye itself, which put the
  * butt's end cap in the middle of the frame as the largest shape in it. */
-export const HOLD = { position: [0.34, 1.16, -0.58], rotation: [0.06, -0.30, 0.04], scale: 2.1 };
+export const HOLD = { position: [0.80, 0.64, -0.35], rotation: [-0.24, -1.42, 0.10], scale: 2.1 };
 
 /* His rejection of the old pose, 01:29: the hand has to come at the weapon from
  * the side and wrap it, the way the dealer's does, not sit on it from behind.
@@ -274,16 +275,16 @@ function CodeHands({ tint = '#8d6a52' }) {
       {/* a fist on the grip, a palm under the barrel */}
       <mesh position={[0.1, 0.0, 0.66]} castShadow>
         <boxGeometry args={[0.1, 0.09, 0.13]} />
-        <meshLambertMaterial color={tint} />
+        <meshLambertMaterial color={tint} emissive="#4b473f" />
       </mesh>
       <mesh position={[0.02, -0.02, 0.82]} rotation={[0, 0, 0.1]} castShadow>
         <boxGeometry args={[0.13, 0.075, 0.14]} />
-        <meshLambertMaterial color={tint} />
+        <meshLambertMaterial color={tint} emissive="#4b473f" />
       </mesh>
       {[-0.035, 0.0, 0.035].map((dz, i) => (
         <mesh key={`finger${i}`} position={[0.02, 0.035, 0.8 + dz]}>
           <boxGeometry args={[0.115, 0.032, 0.026]} />
-          <meshLambertMaterial color={tint} />
+          <meshLambertMaterial color={tint} emissive="#4b473f" />
         </mesh>
       ))}
     </>
@@ -537,45 +538,47 @@ function GripSolve({ rig, grip, section }) {
  * hand in zoom_806 is a chunky low-poly glove and this is built to that
  * silhouette. Sizes are metres in the gun's own frame, whose origin is the
  * centre of the gun's base and whose muzzle runs down +z. */
-function Fist({ section, tint = '#cfc7bb', knuckles = '#ddd5c9' }) {
+function Fist({ section, scale = 1.45, tint = '#efe9de', knuckles = '#f6f2ea' }) {
   const [cx, cy, cz] = section.centre;
   const [hx, hy, hz] = section.half;
-  const nearX = cx - hx;                 // the face the seat camera sees
+  const nearX = cx - hx;
   const farX = cx + hx;
-  const low = cy - hy - 0.030;           // the fist reaches below the gun
-  const high = cy + hy + 0.030;          // and above it
+  const low = cy - hy - 0.030;
+  const high = cy + hy + 0.030;
   const tall = high - low;
   const deep = hz * 2 + 0.040;
+  const fingerR = 0.0145;
   return (
-    <group>
-      {/* back of the hand: one block on the far side, tall enough to close
-          under and over the gun rather than perching on it */}
-      <mesh position={[farX + 0.023, (low + high) / 2, cz]} castShadow>
-        <boxGeometry args={[0.046, tall, deep]} />
-        <meshLambertMaterial color={tint} />
-      </mesh>
-      {/* four fingers up the near face, so the camera reads fingers and not a
-          palm: separated by a hairline gap, each reaching past the gun's edge */}
-      {[0, 1, 2, 3].map((i) => {
-        const z = cz - hz - 0.012 + i * (deep - 0.024) / 3;
-        return (
-          <mesh key={`f${i}`} position={[nearX - 0.011, (low + high) / 2 + 0.004, z]} castShadow>
-            <boxGeometry args={[0.026, tall - 0.006, (deep - 0.024) / 3 - 0.003]} />
-            <meshLambertMaterial color={i === 0 ? tint : knuckles} />
-          </mesh>
-        );
-      })}
-      {/* knuckles closing over the top, tying the back of the hand to the
-          fingers so the gun passes through a fist and not between two blocks */}
-      <mesh position={[cx - 0.002, cy + hy + 0.014, cz]} castShadow>
-        <boxGeometry args={[hx * 2 + 0.050, 0.028, deep - 0.012]} />
-        <meshLambertMaterial color={tint} />
-      </mesh>
-      {/* the thumb, over the top and down the gun's near side */}
-      <mesh position={[nearX - 0.004, cy + hy + 0.026, cz + hz + 0.014]} rotation={[0.34, 0, 0.14]} castShadow>
-        <boxGeometry args={[0.026, 0.024, hz * 2 + 0.050]} />
-        <meshLambertMaterial color={tint} />
-      </mesh>
+    <group scale={scale} position={[cx, cy, cz]}>
+      <group position={[-cx, -cy, -cz]}>
+        {/* back of the hand: a rounded block on the far side, tall enough to
+            close under and over the gun rather than perch on it */}
+        <RoundedBox args={[0.048, tall, deep]} radius={0.016} smoothness={3}
+          position={[farX + 0.023, (low + high) / 2, cz]} castShadow>
+          <meshLambertMaterial color={tint} emissive="#4b473f" />
+        </RoundedBox>
+        {/* four fingers up the near face as capsules, so the silhouette breaks
+            instead of reading as a crate: rounded ends, a hairline between */}
+        {[0, 1, 2, 3].map((i) => {
+          const z = cz - hz - 0.012 + i * (deep - 0.024) / 3;
+          return (
+            <mesh key={`f${i}`} position={[nearX - 0.012, (low + high) / 2 + 0.004, z]} castShadow>
+              <capsuleGeometry args={[fingerR, tall - 2 * fingerR - 0.004, 4, 10]} />
+              <meshLambertMaterial color={i === 0 ? tint : knuckles} emissive="#565149" />
+            </mesh>
+          );
+        })}
+        {/* knuckles over the top, tying the back of the hand to the fingers */}
+        <RoundedBox args={[hx * 2 + 0.052, 0.030, deep - 0.010]} radius={0.014} smoothness={3}
+          position={[cx - 0.002, cy + hy + 0.013, cz]} castShadow>
+          <meshLambertMaterial color={tint} emissive="#4b473f" />
+        </RoundedBox>
+        {/* the thumb, over the top and down the gun's near side */}
+        <mesh position={[nearX - 0.004, cy + hy + 0.026, cz + hz + 0.016]} rotation={[1.35, 0, 0.14]} castShadow>
+          <capsuleGeometry args={[0.014, hz * 2 + 0.03, 4, 10]} />
+          <meshLambertMaterial color={tint} emissive="#4b473f" />
+        </mesh>
+      </group>
     </group>
   );
 }
