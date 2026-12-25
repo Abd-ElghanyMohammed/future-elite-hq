@@ -1,8 +1,8 @@
 {
-  "build": "f2959622eaa2",
-  "commit": "f2959622eaa23e13bbfb7dfa258e5643668fbe50",
+  "build": "a1947b83a592",
+  "commit": "a1947b83a592f1cabb198f8dbb6389fc078d9844",
   "branch": "fix/duel-fails-held",
   "dirty": false,
-  "builtAt": "2026-12-25T10:09:09.097Z",
-  "parent": "e1b5daa165a264f96d694d0a68813e9a1f53f06a"
+  "builtAt": "2026-12-25T10:20:24.194Z",
+  "parent": "b93be0c7ea14de7ee90754bb39911c3686665e9f"
 }
