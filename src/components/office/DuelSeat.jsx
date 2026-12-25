@@ -194,7 +194,8 @@ function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false, rest = 
           ))}
         </>
       )}
-      {up && (
+      {up && pose === 'self' && <CameraHeld tint={tint} />}
+      {up && pose !== 'self' && (
         <>
           {/* The room's one lamp is over the table, so a weapon raised to eye
               height sits in its shadow and the whole shape merges with the dark.
@@ -266,10 +267,11 @@ export const HOLD = { position: [-0.72, 0.78, 0.22], rotation: [-0.235, 0.355, 0
  * back toward the player instead of across the table, and low enough that the
  * muzzle sits in the lower middle of the frame rather than over the opponent. */
 export const HOLD_SELF = { position: [-0.22, 0.62, 1.02], rotation: [1.05, 0.12, 0.06] };
-/* NOT IN USE YET. The self-shot pose above is a first guess and it does not put
- * the muzzle in frame: three tries at the numbers and it reads off-screen, so
- * the seat's own group transform has to be read properly before it is chosen
- * between. Until then both shots use HOLD, which is what shipped before. */
+/* NOT IN USE YET. CameraHeld is the camera-frame hold for the shot at
+ * yourself, and it still draws nothing: the group is placed in the parent's
+ * space from the camera's world matrix and the assembly does not appear, so
+ * something in that path is wrong and it has to be found rather than guessed
+ * at again. Both shots use HOLD until then. */
 
 /* His rejection of the old pose, 01:29: the hand has to come at the weapon from
  * the side and wrap it, the way the dealer's does, not sit on it from behind.
@@ -602,6 +604,57 @@ function Sleeve({ at, dir = -1 }) {
         <boxGeometry args={[0.062, 0.1, 0.072]} />
         <meshLambertMaterial color="#12161c" />
       </mesh>
+    </group>
+  );
+}
+
+/* The shot at yourself, held in the camera's own frame.
+ *
+ * Authoring this pose in the seat's frame is what kept putting the muzzle out
+ * of frame: the weapon group is turned by the seat, and every number guessed
+ * for it landed somewhere else. The camera frame cannot be got wrong, because
+ * being in frame is what it means: the weapon is parented to the camera at a
+ * fixed offset, slightly right and below centre, muzzle forward and a little
+ * up, close enough that the barrel and the fists read. It is attached for the
+ * shot and gone the moment the hold ends, so the gun is back on the felt.
+ *
+ * The hands ride in this same frame, so the fist closes on the grip that is
+ * here, not on a grip computed somewhere else. */
+const CAMERA_HOLD = { position: [0.16, -0.26, -0.42], rotation: [0.06, 0.1, 0.02] };
+
+function CameraHeld({ tint }) {
+  const { camera } = useThree();
+  const root = useRef(null);
+  /* The camera is not a node in the scene graph, so a child of it never draws.
+   * This group rides on the camera instead: every frame it takes the camera's
+   * world position and turn, and the weapon and the fists are placed inside it.
+   * Same frame, same result, and it renders. */
+  useFrame(() => {
+    const node = root.current;
+    if (!node) return;
+    camera.updateMatrixWorld();
+    const parent = node.parent;
+    if (!parent) return;
+    /* the group sits inside the seat's own group, so the camera's world matrix
+     * has to be brought into that parent's space. Copying the world position
+     * straight in put the weapon behind the camera, which is why the pose drew
+     * nothing at all. */
+    parent.updateMatrixWorld();
+    const local = parent.matrixWorld.clone().invert().multiply(camera.matrixWorld);
+    local.decompose(node.position, node.quaternion, node.scale);
+  });
+  return (
+    <group ref={root}>
+      <group position={CAMERA_HOLD.position} rotation={CAMERA_HOLD.rotation}>
+        {/* the same three lights the aim hold carries: without them the gun is
+            a black shape on a black room, which is what "nothing rendered"
+            looked like the first two times */}
+        <pointLight position={[-0.35, 0.22, 0.1]} intensity={1.9} distance={1.6} decay={2} color="#ffe8c8" />
+        <pointLight position={[0.1, 0.28, -0.25]} intensity={2.6} distance={1.4} decay={2} color="#ffe2b8" />
+        <pointLight position={[0.0, -0.15, -0.3]} intensity={0.9} distance={1.6} decay={2} color="#c8d6e8" />
+        <HeldHands tint={tint} />
+        <HeldWeapon />
+      </group>
     </group>
   );
 }

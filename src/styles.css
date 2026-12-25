@@ -1378,6 +1378,14 @@ main { height: 100%; }
 .duel-plate-me { color: #dfe8f4; }
 .duel-plate-them { color: #b9c6d8; }
 
+.duel-round-line {
+  position: absolute; left: 16px; top: 14px;
+  font-family: 'Oswald', 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-size: 11px; letter-spacing: .24em; color: rgba(233, 238, 246, .74);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, .8);
+}
+.duel-round-sep { margin: 0 8px; color: rgba(147, 166, 189, .8); }
+
 .duel-stats {
   position: absolute; left: 18px; top: 16px; width: min(300px, 74vw);
   color: #f6f3ea; font-family: 'Oswald', 'Barlow Condensed', 'Arial Narrow', sans-serif;

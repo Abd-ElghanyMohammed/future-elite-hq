@@ -73,6 +73,24 @@ export function useItemCard(match) {
   return card;
 }
 
+/* The round and the score, in one line.
+ *
+ * The plate that used to sit here carried both healths as well, and the blood
+ * belongs on the counter in the room now. The round number and the score are
+ * game information, so they stay - as a line, without a panel behind them. */
+function RoundLine({ match }) {
+  const you = match.you;
+  if (you === null || you === undefined) return null;
+  const wins = match.roundWins || [0, 0];
+  return (
+    <div className="duel-round-line" aria-label="Round">
+      ROUND {match.round}
+      <span className="duel-round-sep">·</span>
+      {wins[you]}–{wins[1 - you]}
+    </div>
+  );
+}
+
 /* The end of the match: five counters and a headline, in white caps. */
 function Stats({ match }) {
   const you = match.you;
@@ -144,6 +162,7 @@ export default function DuelHud({ match = null, lastEvent = null }) {
           <div className="duel-card-line">{copy[1]}</div>
         </div>
       )}
+      {match.phase === 'playing' && <RoundLine match={match} />}
       {match.phase === 'over' && <Stats match={match} />}
       {flash > 0 && <div className="duel-flash" key={flash} />}
     </div>
