@@ -305,8 +305,8 @@ function WeaponHands({ tint = '#8d6a52', sleeve = '#2a313a', up = false, rest = 
  * -z and up is +y in both - so they drop in without conversion. The held
  * assembly is a child of the camera, which is what a first-person weapon is. */
 export const HOLD = {
-  position: [0.12545, -0.25745, -0.7081],
-  quaternion: [-0.01264, -0.51157, -0.85894, 0.01877],
+  position: [0.12545, -0.25745, -0.70809],
+  quaternion: [-0.00433, 0.9691, 0.24563, -0.02221],
   scale: 1,
 };
 
@@ -712,12 +712,10 @@ function HeldRig({ pose, pickupAt = null }) {
     host.add(held);
   }, [held]);
   if (!held) return <HeldHands />;
-  /* The hold's rotation was solved for a weapon whose local -y runs to the
-   * muzzle. This file's shotgun runs along +z with the muzzle forward, so the
-   * assembly takes a quarter turn about x to put those two conventions on top
-   * of each other. It is applied here, to the frame around the node, so the
-   * shotgun node itself stays at identity and nothing downstream moves it. */
-  return <group ref={hostRef} rotation={[Math.PI / 2, 0, 0]} />;
+  /* One transform on the assembly and no axis bridge: the hold above is the
+   * shotgun node expressed directly in the camera's frame, in the file's own
+   * axes, so the node sits at identity inside this frame. */
+  return <group ref={hostRef} />;
 }
 
 function HeldHands({ tint = '#c9c0b4' }) {
@@ -952,6 +950,38 @@ function PickProbe() {
         rigLpos: rigL.position.toArray().map((q) => Number(q.toFixed(4))),
         rigRpos: rigR.position.toArray().map((q) => Number(q.toFixed(4))),
       };
+    };
+    /* __verify - project the five points the render was checked against, so the
+     * camera can be judged before anyone looks at a picture. */
+    window.__verify = () => {
+      const W = window.innerWidth;
+      const H = window.innerHeight;
+      const px = (v) => {
+        const n = v.clone().project(camera);
+        return [Number(((n.x * 0.5 + 0.5) * W).toFixed(1)), Number(((-n.y * 0.5 + 0.5) * H).toFixed(1))];
+      };
+      const gun = scene.getObjectByName('shotgun');
+      const out = {};
+      const camQ = camera.quaternion;
+      out.camera = {
+        position: camera.position.toArray().map((q) => Number(q.toFixed(4))),
+        quaternion: camQ.toArray().map((q) => Number(q.toFixed(5))),
+        fov: camera.fov,
+      };
+      if (gun) {
+        const node = { position: gun.position.toArray().map((q) => Number(q.toFixed(5))), quaternion: gun.quaternion.toArray().map((q) => Number(q.toFixed(5))) };
+        out.shotgunNode = node;
+        const at = (p3) => px(gun.localToWorld(new THREE.Vector3(...p3)));
+        out.muzzle = { got: at([0, 0.0691, 0.3853]), want: [694.9, 366.8] };
+        out.leftGrip = { got: at([-0.0138, -0.0429, 0.18]), want: [715.9, 481.3] };
+        out.rightGrip = { got: at([-0.0145, -0.0315, -0.098]), want: [756.3, 627.3] };
+      }
+      out.opponentHead = { got: px(new THREE.Vector3(0, 1.29, -21.15)), want: [640.0, 177.5] };
+      out.tableCentre = { got: px(new THREE.Vector3(0, 0.75, -19.6)), want: [640.0, 370.6] };
+      for (const k of ['muzzle', 'leftGrip', 'rightGrip', 'opponentHead', 'tableCentre']) {
+        if (out[k] && out[k].got) out[k].delta = [Number((out[k].got[0] - out[k].want[0]).toFixed(1)), Number((out[k].got[1] - out[k].want[1]).toFixed(1))];
+      }
+      return out;
     };
     window.__gun = () => {
       const gun = scene.getObjectByName('heldWeapon');
