@@ -196,16 +196,29 @@ function HoldView({ seat }) {
  * seat's life already down - the same move the swing runs, stepped for a
  * capture instead of streamed, because the headless renderer paints at 2 fps */
 const frameRaw = params.get('frame');
-const frameT = frameRaw != null && Number.isFinite(Number(frameRaw)) ? Number(frameRaw) : null;
+const frameStart = frameRaw != null && Number.isFinite(Number(frameRaw)) ? Number(frameRaw) : null;
 const hurtSeat = Number(params.get('hurt') || 0);
 const dprRaw = Number(params.get('dpr') || 0);
 const dpr = dprRaw > 0 ? dprRaw : [1, 2];
 
 function Page() {
-  const [life, setLife] = useState(() => {
+  /* the frozen instant of the damage move, moved from outside so a capture can
+     step it without reloading the page (a reload costs a shader compile) */
+  const [frameT, setFrameT] = useState(frameStart);
+  useEffect(() => {
+    window.__setSwing = (t) => setFrameT(Number(t));
+    window.__swingReady = true;
+  }, []);
+  const [life, setLife] = useState(() => (cam.life ? cam.life.split(',').map(Number) : match.seats.map((s) => s.hp)));
+  /* a frozen move still has to show the drop: the count follows the instant, so
+     the number is still up while the camera is on its way and comes down while
+     the camera holds on the board */
+  useEffect(() => {
+    if (frameT == null) return;
     const base = cam.life ? cam.life.split(',').map(Number) : match.seats.map((s) => s.hp);
-    return frameT == null ? base : base.map((v, i) => (i === hurtSeat ? Math.max(0, v - 1) : v));
-  });
+    const dropAt = Number(params.get('drop') || 600);
+    setLife(base.map((v, i) => (i === hurtSeat && frameT >= dropAt ? Math.max(0, v - 1) : v)));
+  }, [frameT]);
   /* ?swing=<ms>&hurt=<seat>: drop that seat's life at that time, which is what
      a landed shot looks like to the seat view */
   useEffect(() => {
