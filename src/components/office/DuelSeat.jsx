@@ -905,6 +905,126 @@ function PickProbe() {
     /* __hands - every mesh in the held assembly, with where it came from, so a
      * stray hand from another file or one sitting at bind pose shows up as a
      * row instead of a shape to argue about. */
+    /* __gun - the weapon measured in its own frame, because the render's
+     * numbers were measured in a frame with a different origin. Slices along
+     * the long axis give the barrel's centreline and its radius. */
+    /* __placeHands - move the pair onto the barrel the mesh actually has.
+     * The left palm goes to the barrel's underside 180 mm back from the muzzle,
+     * measured from the slice centroids; both rigs move by the same delta, so
+     * the render's 278 mm spacing and its twist are untouched. */
+    window.__placeHands = (o = {}) => {
+      const gun = scene.getObjectByName('heldWeapon');
+      if (!gun) return { error: 'no gun' };
+      const host = gun.parent;
+      const handMeshes = (name) => {
+        const out = [];
+        scene.traverse((c) => { if (c.isSkinnedMesh && c.name && c.name.indexOf(name) === 0) out.push(c); });
+        return out;
+      };
+      const boxOf = (list) => {
+        const b = new THREE.Box3();
+        for (const m of list) b.expandByObject(m);
+        return b;
+      };
+      const rigOf = (mesh) => {
+        let r = mesh;
+        while (r.parent && r.parent !== host && r.parent.parent) r = r.parent;
+        return r;
+      };
+      const rs = handMeshes('hand_R_1');
+      const ls = handMeshes('hand_L_1');
+      if (!rs.length || !ls.length) return { error: 'hands not found' };
+      const rigR = rigOf(rs[0]);
+      const rigL = rigOf(ls[0]);
+      const cr = boxOf(rs).getCenter(new THREE.Vector3());
+      const cl = boxOf(ls).getCenter(new THREE.Vector3());
+      const r = o.radius ?? 0.0255;
+      const cy = o.cy ?? 0.0415;
+      const cz = o.cz ?? 0.2073;
+      const targetW = gun.localToWorld(new THREE.Vector3(0, cy - r, cz));
+      const d = targetW.clone().sub(cl);
+      rigL.position.add(d);
+      rigR.position.add(d);
+      rigL.updateMatrixWorld(true);
+      rigR.updateMatrixWorld(true);
+      const b2 = new THREE.Box3();
+      const cr2 = boxOf(rs).getCenter(new THREE.Vector3());
+      const cl2 = boxOf(ls).getCenter(new THREE.Vector3());
+      return {
+        delta: d.toArray().map((q) => Number(q.toFixed(4))),
+        leftBefore: gun.worldToLocal(cl.clone()).toArray().map((q) => Number(q.toFixed(4))),
+        leftAfter: gun.worldToLocal(cl2.clone()).toArray().map((q) => Number(q.toFixed(4))),
+        rightAfter: gun.worldToLocal(cr2.clone()).toArray().map((q) => Number(q.toFixed(4))),
+        rigLpos: rigL.position.toArray().map((q) => Number(q.toFixed(4))),
+        rigRpos: rigR.position.toArray().map((q) => Number(q.toFixed(4))),
+      };
+    };
+    window.__gun = () => {
+      const gun = scene.getObjectByName('heldWeapon');
+      if (!gun) return { error: 'no gun' };
+      gun.updateMatrixWorld(true);
+      const inv = new THREE.Matrix4().copy(gun.matrixWorld).invert();
+      const pts = [];
+      gun.traverse((m) => {
+        if (!m.isMesh || !m.geometry || !m.geometry.attributes.position) return;
+        const pos = m.geometry.attributes.position;
+        const rel = new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld);
+        for (let i = 0; i < pos.count; i += 1) {
+          pts.push(new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(rel));
+        }
+      });
+      const box = new THREE.Box3().setFromPoints(pts);
+      const size = box.getSize(new THREE.Vector3());
+      const axisName = size.x >= size.y && size.x >= size.z ? 'x' : size.y >= size.z ? 'y' : 'z';
+      const slice = (from, to) => {
+        const sel = pts.filter((v) => v[axisName] >= from && v[axisName] <= to);
+        if (!sel.length) return null;
+        const c = new THREE.Vector3();
+        for (const v of sel) c.add(v);
+        c.multiplyScalar(1 / sel.length);
+        let maxR = 0;
+        const radial = { x: 0, y: 0, z: 0 };
+        for (const v of sel) {
+          const d = v.clone().sub(c);
+          maxR = Math.max(maxR, d.length());
+          if (axisName !== 'x') radial.x += Math.abs(d.x);
+          if (axisName !== 'y') radial.y += Math.abs(d.y);
+          if (axisName !== 'z') radial.z += Math.abs(d.z);
+        }
+        const n = sel.length;
+        return {
+          n, centre: c.toArray().map((q) => Number(q.toFixed(4))),
+          maxR: Number(maxR.toFixed(4)),
+          meanAbs: [Number((radial.x / n).toFixed(4)), Number((radial.y / n).toFixed(4)), Number((radial.z / n).toFixed(4))],
+        };
+      };
+      const lo = box.min[axisName];
+      const hi = box.max[axisName];
+      const w = 0.004;
+      const ends = { atMin: slice(lo, lo + w), atMax: slice(hi - w, hi) };
+      /* the muzzle is the thin end */
+      const muzzleAtMax = (ends.atMax ? ends.atMax.maxR : 1) < (ends.atMin ? ends.atMin.maxR : 1);
+      const sign = muzzleAtMax ? 1 : -1;
+      const at = (d) => slice(muzzleAtMax ? hi - d - w : lo + d, muzzleAtMax ? hi - d : lo + d + w);
+      const world = (d) => {
+        const p3 = new THREE.Vector3();
+        p3[axisName] = muzzleAtMax ? hi - d : lo + d;
+        return gun.localToWorld(p3.clone()).toArray().map((q) => Number(q.toFixed(4)));
+      };
+      const originWorld = gun.getWorldPosition(new THREE.Vector3()).toArray().map((q) => Number(q.toFixed(4)));
+      return {
+        verts: pts.length,
+        box: { min: box.min.toArray().map((q) => Number(q.toFixed(4))), max: box.max.toArray().map((q) => Number(q.toFixed(4))), size: size.toArray().map((q) => Number(q.toFixed(4))) },
+        axis: axisName,
+        muzzleAtMax,
+        ends,
+        s180: at(0.18),
+        s300: at(0.30),
+        world180: world(0.18),
+        world300: world(0.30),
+        originWorld,
+      };
+    };
     window.__hands = () => {
       const g = scene.getObjectByName('weaponHold');
       if (!g) return { error: 'no hold' };
