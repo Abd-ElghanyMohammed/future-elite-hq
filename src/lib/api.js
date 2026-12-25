@@ -55,6 +55,21 @@ async function fetchJson(url, ms) {
   }
 }
 
+/* A backend on the page's own origin, asked the way probeConnection asks it:
+ * any answer below 500 means it is there and talking. Only a network failure
+ * counts as "no backend", which is the demo build's real shape. */
+async function backendNextToPage() {
+  try {
+    const res = await withDeadline(
+      (signal) => fetch('/api/meta', { cache: 'no-store', signal }),
+      4000,
+    );
+    return hostAlive(res.status);
+  } catch {
+    return false;
+  }
+}
+
 async function fetchLocalConfig() {
   const root = (import.meta.env && import.meta.env.BASE_URL) || '/';
   // deadline and a busting query: a config served from a cache, or a CDN that
@@ -116,9 +131,14 @@ async function loadConfigOnce({ force = false } = {}) {
   const localBase = local && typeof local.apiBase === 'string' ? local.apiBase.trim() : '';
 
   if (!local) {
-    // no config.json at all: the demo build, no backend
+    // No config.json next to the page. That is the demo build, but it is also
+    // what a cache that kept an older response, or one blip on a slow host,
+    // looks like on a deployment that does have a backend. The demo roster
+    // paints a member nobody signed in as (an admin, with a Sign out button),
+    // so the page must not fall into it on a host that is right there and
+    // answering. Ask that host before choosing.
     base = '';
-    baseSource = 'none';
+    baseSource = (await backendNextToPage()) ? 'same-origin' : 'none';
     return base;
   }
   if (localBase === '') {

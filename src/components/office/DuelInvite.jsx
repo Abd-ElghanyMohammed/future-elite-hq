@@ -61,6 +61,10 @@ export default function DuelInvite({
   onLeave = null,
   onShoot = null,
   onItem = null,
+  /* The rematch button reads this prop and it was never handed over, so the
+   * whole row was skipped and a finished match had no way back to a second
+   * game. Bound here, and sent by the panel with the other handlers. */
+  onRematch = null,
 }) {
   const others = inviteable({ online, match }, self);
   const actions = match ? myActions({ match }) : [];
