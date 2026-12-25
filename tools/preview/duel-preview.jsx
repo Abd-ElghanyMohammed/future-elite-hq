@@ -190,6 +190,7 @@ function HoldView({ seat }) {
       lookAt={cam.lookAt}
       counterAt={cam.counter ? { x: cam.counter[0], z: cam.counter[1] } : null}
       fov={cam.fov ? Number(cam.fov) : null}
+      probe={params.get('pick') === '1'}
     />
   );
 }

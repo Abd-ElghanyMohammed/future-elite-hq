@@ -33,10 +33,9 @@ const page = await browser.newPage();
 page.on('pageerror', (e) => console.log('pageerror: ' + e.message));
 await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1 });
 await page.goto(`http://127.0.0.1:5299${PAGE}${base}&dpr=1&pick=1`, { waitUntil: 'load', timeout: 60000 });
-await page.waitForFunction('window.__swingReady === true', { timeout: 60000 });
 await page.waitForFunction('typeof window.__pick === "function"', { timeout: 60000 });
 await new Promise((r) => setTimeout(r, 4000));
-await page.evaluate(() => window.__setSwing && window.__setSwing(1400));
+await page.evaluate(() => (window.__setSwing ? window.__setSwing(1400) : null));
 await new Promise((r) => setTimeout(r, 800));
 for (const pt of pts) {
   const [x, y] = pt.split(',').map(Number);
