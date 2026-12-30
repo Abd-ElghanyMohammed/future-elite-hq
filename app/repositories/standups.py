@@ -96,11 +96,16 @@ def count_new(cur: RealDictCursor, *, since: dt.datetime | None) -> int:
     A row is one per member per day, so re-posting the same day updates it in
     place: the row that changed after the leader looked is what is new, which is
     why the later of created_at and updated_at is the timestamp that counts.
+
+    Rows from a deleted member are not counted: the inbox list joins members on
+    deleted_at IS NULL and never shows them, so counting them here would leave a
+    badge the leader can only clear by marking a list they cannot see as read.
     """
     cur.execute(
-        "SELECT count(*) AS n FROM standups "
+        "SELECT count(*) AS n FROM standups s "
+        "JOIN members m ON m.id = s.member_id AND m.deleted_at IS NULL "
         "WHERE (%s::timestamptz IS NULL"
-        " OR GREATEST(created_at, updated_at) > %s::timestamptz)",
+        " OR GREATEST(s.created_at, s.updated_at) > %s::timestamptz)",
         (since, since),
     )
     return int(cur.fetchone()["n"])

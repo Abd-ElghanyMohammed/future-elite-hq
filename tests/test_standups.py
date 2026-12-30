@@ -140,6 +140,21 @@ def test_the_leader_sees_everyone_and_the_new_count_clears_after_seen(client):
     assert client.get("/api/standups", headers=admin).json()["new_count"] == 1
 
 
+def test_a_deleted_members_standup_does_not_stay_new_forever(client):
+    admin = _leader(client)
+    member, token = new_active_member(client, admin)
+    client.post("/api/standups", json=_lines("Gone soon"), headers=auth(token))
+
+    removed = client.delete(f"/api/admin/members/{member['id']}", headers=admin)
+    assert removed.status_code == 204, removed.text
+
+    # The inbox never lists a deleted member's row, so the badge must not count it:
+    # otherwise new_count stays at 1 with an empty list and nothing to read.
+    body = client.get("/api/standups", headers=admin).json()
+    assert body["entries"] == []
+    assert body["new_count"] == 0
+
+
 def _next_of_type(websocket, wanted: str, *, tries: int = 6) -> dict:
     """Read until an event of the wanted type arrives; presence deltas may interleave."""
     seen = []
