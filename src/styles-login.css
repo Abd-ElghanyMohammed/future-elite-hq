@@ -14,10 +14,8 @@
 .login-veil{position:absolute;top:0;right:0;bottom:0;left:0;background:radial-gradient(120% 80% at 50% 0%,#0a101c1a,#060a128c 82%),linear-gradient(180deg,#060a1238,#060a126b);-webkit-backdrop-filter:blur(1.5px) saturate(112%);backdrop-filter:blur(1.5px) saturate(112%)}
 .login-wrap-scene{position:relative;z-index:2;align-content:center}
 .login-wrap-scene .login-card{background:#0d1320d1;-webkit-backdrop-filter:blur(16px) saturate(140%);backdrop-filter:blur(16px) saturate(140%);border:1px solid rgba(255,255,255,.14);box-shadow:0 24px 60px #03070f8c}
-.login-tries{margin:-4px 0 0}
 .login-card.login-locked{gap:8px;padding:20px 20px 18px}
 .login-card.login-locked h1{font-size:19px}
-.login-count{font-size:40px;line-height:1.05;letter-spacing:.5px;font-variant-numeric:tabular-nums;color:var(--text);padding:4px 0 2px}
 .login-greeter{position:absolute;left:0;right:0;bottom:0;height:44vh;z-index:1;pointer-events:none;transition:filter .4s ease}
 .login-greeter.is-annoyed{filter:saturate(.9)}
 .login-mute{position:absolute;z-index:3;top:14px;right:14px;padding:8px 14px;border-radius:999px;font-size:12px;letter-spacing:.4px;color:var(--text);background:#0f1523b3;border:1px solid rgba(255,255,255,.16);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}

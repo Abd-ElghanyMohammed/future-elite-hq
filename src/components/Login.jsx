@@ -22,7 +22,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Canvas, useThree } from '@react-three/fiber';
 import Figure from './Figure.jsx';
-import { clock, localLock } from '../lib/loginAttempts.js';
+import { localLock } from '../lib/loginAttempts.js';
 import { lookOf } from '../office/look.js';
 import mapDesktop from '../assets/login/map-desktop.jpg';
 import mapPhone from '../assets/login/map-phone.jpg';
@@ -106,18 +106,11 @@ function Greeter({ gesture }) {
   );
 }
 
-function attemptLine(mood) {
-  if (!mood || !mood.n) return '';
-  if (mood.kind === 'locked') {
-    return mood.wait ? `Locked. Try again in ${Math.ceil(mood.wait / 60)} min.` : 'Locked.';
-  }
-  if (mood.kind === 'throttled') return '';
-  return `Attempt ${mood.n}.`;
-}
-
 export default function Login({ onLogin, error, busy, hint, mood = null }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const userField = useRef(null);
+  const passField = useRef(null);
   const [lock, setLock] = useState(localLock);
   const [now, setNow] = useState(Date.now());
   const [wait, setWait] = useState(null);
@@ -235,7 +228,16 @@ export default function Login({ onLogin, error, busy, hint, mood = null }) {
   const submit = (e) => {
     e.preventDefault();
     if (lock.locked || left > 0) return;
-    onLogin(username.trim(), password);
+    /* A password manager, or iOS autofill, can put the username and password in
+     * the fields without React ever hearing an input event: the boxes look full
+     * while this component's state is still empty. Take what the DOM actually
+     * holds at the moment of the submit, so a filled form is never sent blank. */
+    const typedUser = (userField.current && userField.current.value) || username;
+    const typedPass = (passField.current && passField.current.value) || password;
+    if (!typedUser.trim() || !typedPass) return;
+    setUsername(typedUser);
+    setPassword(typedPass);
+    onLogin(typedUser.trim(), typedPass);
   };
 
   const throttled = left > 0 && wait && wait.kind === 'throttled';
@@ -247,9 +249,6 @@ export default function Login({ onLogin, error, busy, hint, mood = null }) {
       <p className="muted">
         {lockedByServer ? 'The server has locked this account for now.' : 'Too many wrong attempts.'}
       </p>
-      <div className="login-count" role="timer">
-        {clock(lockedByServer ? left * 1000 : lock.left)}
-      </div>
       <p className="muted small">The sign-in form comes back on its own when the wait ends.</p>
     </div>
   ) : (
@@ -259,15 +258,19 @@ export default function Login({ onLogin, error, busy, hint, mood = null }) {
       <label>
         <span>USERNAME</span>
         <input
+          ref={userField}
           value={username}
           onChange={(e) => setUsername(e.target.value)}
           autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           autoComplete="username"
         />
       </label>
       <label>
         <span>PASSWORD</span>
         <input
+          ref={passField}
           type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
@@ -275,17 +278,16 @@ export default function Login({ onLogin, error, busy, hint, mood = null }) {
         />
       </label>
       {throttled ? (
-        <div className="error-bar" role="timer">
-          Try again in {left} seconds.
+        <div className="error-bar">
+          Too many wrong attempts. Wait a moment and try again.
         </div>
       ) : error ? (
         <div className="error-bar">{error}</div>
       ) : null}
-      <button className="primary wide" type="submit" disabled={busy || !username || !password || left > 0}>
-        {busy ? 'Signing in...' : throttled ? `Try again in ${left}s` : 'Sign in'}
+      <button className="primary wide" type="submit" disabled={busy || left > 0}>
+        {busy ? 'Signing in...' : 'Sign in'}
       </button>
       {hint && <p className="muted small">{hint}</p>}
-      {attemptLine(mood) && <p className="muted small login-tries">{attemptLine(mood)}</p>}
     </form>
   );
 
