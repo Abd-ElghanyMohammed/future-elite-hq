@@ -21,7 +21,6 @@ import { hasPickedLook, lookOf, toAvatar } from '../office/look.js';
 import { layOut } from '../office/layout.js';
 import { setSound, play, unlock } from '../lib/sound.js';
 import Login from '../components/Login.jsx';
-import { clearAttempts, liveTries, localLock, moodFromLoginError } from '../lib/loginAttempts.js';
 import ThreeOffice from '../components/ThreeOffice.jsx';
 import Board from '../components/Board.jsx';
 import TasksPanel from '../components/TasksPanel.jsx';

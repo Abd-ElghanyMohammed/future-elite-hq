@@ -25,7 +25,8 @@ import { hasPickedLook, lookOf, toAvatar } from './office/look.js';
 import { layOut } from './office/layout.js';
 import { setSound, play, unlock } from './lib/sound.js';
 import Login from './components/Login.jsx';
-import { clearAttempts, liveTries, localLock, moodFromLoginError } from './lib/loginAttempts.js';
+import { clearAttempts, localLock, moodFromLoginError } from './lib/loginAttempts.js';
+import { playClip, SUCCESS_CLIP } from './lib/loginClips.js';
 import ThreeOffice from './components/ThreeOffice.jsx';
 import Board from './components/Board.jsx';
 import TasksPanel from './components/TasksPanel.jsx';
@@ -851,10 +852,8 @@ export default function App() {
     };
   }, [conn, store, refreshMe]);
 
-  /* The count of wrong passwords is kept across refreshes, so closing the tab is
-   * not a way to get a fresh set of tries. It decays on its own; a good password
-   * clears it. See lib/loginAttempts.js. */
-  const attemptsRef = useRef(liveTries());
+  /* The count of wrong passwords lasts only as long as this visit: leaving the
+   * screen or reloading starts again at one. See lib/loginAttempts.js. */
   const [loginMood, setLoginMood] = useState(null);
 
   const login = async (username, password) => {
@@ -863,9 +862,11 @@ export default function App() {
     setAuthError('');
     try {
       const out = await store.login(username, password);
-      attemptsRef.current = 0;
       clearAttempts();
       setLoginMood(null);
+      /* the one clip that belongs to a good sign-in, played while the room is
+       * being drawn, so it is heard as the door opens */
+      playClip(SUCCESS_CLIP);
       // the room is drawn from this member record alone: nothing is awaited
       // before it, so the office is on screen while the data is still coming
       adopt({ ...out.member, must_change_password: out.mustChangePassword || out.member.must_change_password, profile_completed: out.profileCompleted });
@@ -873,8 +874,7 @@ export default function App() {
     } catch (e) {
       // account_locked / too_many_attempts come from the server's ladder, and
       // retry_after_seconds is how long it wants the screen to wait
-      const mood = moodFromLoginError(e, attemptsRef.current);
-      attemptsRef.current = mood.n;
+      const mood = moodFromLoginError(e);
       setLoginMood(mood);
       setAuthError(mood.kind === 'throttled' || mood.kind === 'locked' ? '' : e.message || 'That username and password did not work.');
     } finally {

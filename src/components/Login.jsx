@@ -13,44 +13,21 @@
  *     bytes that shipped, pulled out of the old bundle into src/assets/login/.
  *   - the greeter is this repo's own Figure, standing in its own small canvas:
  *     the shipped one was a bundle-only component that this tree never had.
- *   - the lines under the character are ours. The shipped ones lived inside the
- *     bundle as a lookup table; the voice clips are the part he actually hears.
- *   - the behaviour is the part that was recovered on 14 Dec and must survive
- *     any rebuild: a wrong password counts against the browser even after a
- *     refresh, and the wait the server asks for is shown and counted down.
+ *   - the character never speaks in text: he plays a clip and changes his face,
+ *     and nothing else. The four clips and their order live in lib/loginClips.js.
+ *   - the attempt count is this visit's only: leaving the screen or reloading
+ *     starts again at one. See lib/loginAttempts.js.
  */
 import { useEffect, useRef, useState } from 'react';
 import { Canvas, useThree } from '@react-three/fiber';
 import Figure from './Figure.jsx';
 import { localLock } from '../lib/loginAttempts.js';
+import { clipForAttempt, isMuted, playClip, MUTE_KEY } from '../lib/loginClips.js';
 import { lookOf } from '../office/look.js';
 import mapDesktop from '../assets/login/map-desktop.jpg';
 import mapPhone from '../assets/login/map-phone.jpg';
 import musicClip from '../assets/login/music.mp3';
-import welcomeClip from '../assets/login/welcome.ogg';
-import wrongA from '../assets/login/wrong-a.ogg';
-import wrongB from '../assets/login/wrong-b.ogg';
-import wrongC from '../assets/login/wrong-c.ogg';
-import wrongD from '../assets/login/wrong-d.ogg';
 import '../styles-login.css';
-
-/* The mute preference outlives a reload, under the key the shipped screen used
- * so a member who muted it before stays muted now. */
-const MUTE_KEY = 'fe.login.muted.v1';
-
-const WRONG_SOUNDS = [wrongA, wrongB, wrongC, wrongD];
-
-/* What he says when the password is wrong. The clips are the real thing; these
- * are the words on screen under him, in the order the clips play. */
-const WRONG_LINES = [
-  'غلط يا باشا. ركز شوية',
-  'تاني؟ بص على الكيبورد قبل ما تكتب',
-  'يا عم انت بتكتب بإيدك الشمال ولا ايه',
-  'خلاص، خد نفس وارجع تاني',
-];
-const LOCKED_LINE = 'قفلنا الباب. استنى شوية وارجع';
-const THROTTLE_LINE = 'استنى ثانية، السيرفر مشغول';
-const WELCOME_LINE = 'أهلاً بيك يا نجم';
 
 const GREETER = lookOf({ id: 'greeter-lobby', avatar: { gender: 'boy' } });
 
@@ -114,14 +91,9 @@ export default function Login({ onLogin, error, busy, hint, mood = null }) {
   const [lock, setLock] = useState(localLock);
   const [now, setNow] = useState(Date.now());
   const [wait, setWait] = useState(null);
-  const [muted, setMuted] = useState(() => {
-    try { return localStorage.getItem(MUTE_KEY) === '1'; } catch { return false; }
-  });
+  const [muted, setMuted] = useState(isMuted);
   const [gesture, setGesture] = useState('idle');
-  const [line, setLine] = useState('');
   const musicRef = useRef(null);
-  const voiceRef = useRef(null);
-  const lineTimer = useRef(null);
 
   /* The local lock is not armed by this build — the server answers 429 and the
    * screen counts that down — but a lock left by an older build still reads. */
@@ -155,12 +127,6 @@ export default function Login({ onLogin, error, busy, hint, mood = null }) {
     if (wait && left <= 0) setWait(null);
   }, [wait, left]);
 
-  const say = (text, ms) => {
-    setLine(text);
-    if (lineTimer.current) clearTimeout(lineTimer.current);
-    lineTimer.current = setTimeout(() => setLine(''), ms);
-  };
-
   /* The music. Browsers refuse to start audio before a gesture, so a refused
    * play is retried on the first touch or key, once, and never fights him. */
   useEffect(() => {
@@ -182,48 +148,22 @@ export default function Login({ onLogin, error, busy, hint, mood = null }) {
     };
   }, [muted]);
 
-  const playVoice = (src) => {
-    if (muted) return;
-    try {
-      if (!voiceRef.current) voiceRef.current = new Audio();
-      const v = voiceRef.current;
-      v.pause();
-      v.currentTime = 0;
-      v.src = src;
-      v.play().catch(() => {});
-    } catch { /* no audio is a soft failure */ }
-  };
-
-  /* The mood the shell reports becomes a face and a line: a wrong password
-   * picks his clip by attempt number, a welcome makes him dance, a lock sits
-   * him down. */
+  /* The mood the shell reports becomes a face and a clip, and never a line of
+   * text: a wrong password plays the clip that belongs to this attempt number,
+   * a lock sits him down, a cooldown makes him cross. */
   useEffect(() => {
     if (!mood || !mood.kind) { setGesture('idle'); return undefined; }
-    if (mood.kind === 'welcome') {
-      setGesture('dance');
-      say(WELCOME_LINE, 6600);
-      playVoice(welcomeClip);
-      const t = setTimeout(() => setGesture('idle'), 6600);
-      return () => clearTimeout(t);
-    }
-    if (mood.kind === 'locked') { setGesture('locked'); say(LOCKED_LINE, 6000); return undefined; }
-    if (mood.kind === 'throttled') { setGesture('annoyed'); say(THROTTLE_LINE, 5000); return undefined; }
+    if (mood.kind === 'locked') { setGesture('locked'); return undefined; }
+    if (mood.kind === 'throttled') { setGesture('annoyed'); return undefined; }
     if (mood.kind === 'wrong') {
-      const n = Math.min(WRONG_LINES.length, Math.max(1, Number(mood.n) || 1));
       setGesture('annoyed');
-      say(WRONG_LINES[n - 1], 4200);
-      playVoice(WRONG_SOUNDS[(n - 1) % WRONG_SOUNDS.length]);
+      playClip(clipForAttempt(Number(mood.n) || 0), muted);
       const t = setTimeout(() => setGesture('idle'), 4200);
       return () => clearTimeout(t);
     }
     setGesture('idle');
     return undefined;
   }, [mood, muted]);
-
-  useEffect(() => () => {
-    if (lineTimer.current) clearTimeout(lineTimer.current);
-    if (voiceRef.current) { try { voiceRef.current.pause(); } catch { /* gone */ } }
-  }, []);
 
   const submit = (e) => {
     e.preventDefault();
@@ -306,9 +246,7 @@ export default function Login({ onLogin, error, busy, hint, mood = null }) {
           <directionalLight position={[-2.6, 1.6, -1.4]} intensity={0.35} />
           <Greeter gesture={gesture} />
         </Canvas>
-        {/* the line belongs to the character, not the page: it sits on his
-            shoulder, which is where the shipped screen put it */}
-        {line && <div className="login-bubble" role="status">{line}</div>}
+        {/* the character speaks in clips only: no text ever sits over him */}
       </div>
       <div className="login-wrap login-wrap-scene">{card}</div>
       <button
